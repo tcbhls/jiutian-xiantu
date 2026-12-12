@@ -285,7 +285,7 @@ function openTalk(n) {
   if (P.fly) setFly(false);
   G.RD.meet(n.d.relId || n.id);
   const fn = OPEN_TALK[n.id] || TALK[n.id];
-  const r = C4.talk(n.id) || fn(S, API); talkNpc = n; sfx.open();
+  const r = G.C5.talk(n.id) || C4.talk(n.id) || fn(S, API); talkNpc = n; sfx.open();
   n.face = Math.atan2(P.x - n.x, P.z - n.z); P.face = Math.atan2(n.x - P.x, n.z - P.z);
   let ops = r.ops;
   if (!r.end && !r.story && !OPEN_TALK[n.id]) ops = injectNpcOps(n.id, S, API, G, ops);
@@ -296,7 +296,7 @@ function openTalk(n) {
     if (giftables().length) extra.push(["赠礼", () => defer(() => openGift(n), 0)]);
     ops = [...extra, ...COMP.talkOps(n), ...G.RD.talkOps(n), ...rest];
   }
-  if (ops && (r.chapter4 || mapId === "penglai" || mapId === "sea")) {
+  if (ops && (r.chapter5 || r.chapter4 || mapId === "penglai" || mapId === "sea")) {
     ops = ops.map(([label,fn]) => [label,fn && (() => { talkNpc = null; fn(); save(); })]);
   }
   ui.talk(r.who, r.lines, ops, () => { if (r.end) r.end(); endTalk(); });
@@ -388,7 +388,7 @@ function damageFoe(f, dmg, crit, kx, kz, kb = 3, options = {}) {
     }
   }
   f.hp = Math.max(0, f.hp - dmg);
-  if ((f.kind === "tide_avatar" || f.kind === "hanchong_boss") && f.phase === 1 && f.hp <= f.mhp / 2) { f.hp = f.mhp / 2; AI.rage(f); }
+  if ((f.kind === "tide_avatar" || f.kind === "hanchong_boss" || f.kind === "blood_lord") && f.phase === 1 && f.hp <= f.mhp / 2) { f.hp = f.mhp / 2; AI.rage(f); }
   f.hurtT = 0.22; f.a.flash = 1; f.kb = kb * (f.d.boss ? 0.25 : f.d.elite ? 0.5 : 1); f.kbx = kx; f.kbz = kz;
   if (!armor) f.stun = Math.max(f.stun, heavy ? 0.32 : 0.07);
   if (f.state === "idle" || (f.state === "return" && Math.hypot(f.x - f.hx, f.z - f.hz) < 10)) f.state = "chase";
@@ -450,7 +450,7 @@ function hurtPlayer(dmg, fromX, fromZ, melee = null, element = null) {
     P.vx = (P.x - fromX) / d * 5; P.vz = (P.z - fromZ) / d * 5;
   }
   ui.float("-" + Math.round(dmg), { x: P.x, y: P.y + 1.9, z: P.z }, "hurt"); fx.blood(P.x, P.y + 0.9, P.z); sfx.hurt(); gfx.shake = Math.max(gfx.shake, 0.28); hitStop = Math.max(hitStop, 0.05);
-  if (P.hp <= 0) { ui.closePanel(); P.hp = 0; P.dead = true; P.deadT = 0; resetCombat(true); sfx.lose(); deathTimer = setTimeout(onDeath, 1700); }
+  if (P.hp <= 0) { ui.closePanel(); P.hp = 0; P.dead = true; P.deadT = 0; G.WAR.reset(); resetCombat(true); sfx.lose(); deathTimer = setTimeout(onDeath, 1700); }
   refreshHud();
 }
 async function onDeath() {
@@ -477,7 +477,7 @@ async function onDeath() {
 /* ---------- 问剑台切磋：点到为止（气血见底判负、对手打到一成认输），出台算输 ---------- */
 let duel = null;
 function startDuel(rematch, npcId = "ql") {
-  if (duel || G.busy() || C3.defending() || C4.defending()) return;
+  if (duel || G.busy() || C3.defending() || C4.defending() || G.WAR.active()) return;
   const n = npcs.find((m) => m.id === npcId); if (!n) return;
   const cliff = npcId === "ycs_pl";
   resetCombat(); S.duelOn = true; markNpcs();
@@ -663,7 +663,7 @@ function updatePlayer(dt) {
 const AI = createFoeAI({
   P, foes, fx, sfx, ui, gfx, hurtPlayer, spawnFoe, removeFoe,
   get MA() { return MA; }, get EQ() { return EQ; }, get S() { return S; },
-  busy: () => traveling, safe: (m) => nearAltar(m), dlgOpen: () => ui.dlgOpen,
+  busy: () => traveling, safe: (m) => !G.WAR?.active() && nearAltar(m), dlgOpen: () => ui.dlgOpen,
   onAggro(f) { if (f.d.quad && f.d.quad !== "rat" && Math.random() < 0.4) sfx.howl(); if (f.d.intro) { sfx.warn(); ui.zone(...f.d.intro); } }
 });
 
@@ -785,7 +785,7 @@ mountExtensions(G);
 const trib = createTribulation(G, value => { breaking = value; }, breakthrough);
 const { canBreak, openBreak, meditate } = trib;
 const OPEN_TALK = buildOpenTalk(G);
-Object.assign(window.__jt, { MA, C4, trib, REALMS, GATES, C3, EQ, PANELS, OPEN_TALK, DEV, openDev: DEV.openDev, openBoard: PANELS.openBoard, openTreasury: PANELS.openTreasury, openAlchemy: PANELS.openAlchemy, PETS, COMP, ACH, DG, G });
+Object.assign(window.__jt, { updatePlayer, MA, C4, trib, REALMS, GATES, C3, EQ, PANELS, OPEN_TALK, DEV, openDev: DEV.openDev, openBoard: PANELS.openBoard, openTreasury: PANELS.openTreasury, openAlchemy: PANELS.openAlchemy, PETS, COMP, ACH, DG, G });
 switchMap("town");
 toTitle();
 requestAnimationFrame(frame);

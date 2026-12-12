@@ -1,10 +1,11 @@
 import { activeSlot, readSlot, writeSlot, validSlot } from "./slot-storage.js";
 import { load, migrateSave, newSave } from "./save-state.js";
+import { ensureEquip } from "./equip.js";
 import { REALMS } from "./data.js";
 import { record } from "./runtime.js";
 
 const names=["","存档一","存档二","存档三"];
-function decode(raw) {
+function parseCode(raw) {
   if (typeof raw!=="string" || raw.length>2000000) return null;
   try {
     const data=JSON.parse(raw,(key,v)=>{
@@ -27,6 +28,12 @@ function describe(s) {
 export function createSlots(G) {
   const {ui}=G;
   const fail=msg=>{ ui.toast(msg); return false; };
+  // 旧式装备表由当前存档驱动；预览别卷不得污染本卷棍法、器灵或数值。
+  function preview(read) {
+    try { return read(); }
+    finally { if(G.S) ensureEquip(G.S); }
+  }
+  const decode=raw=>preview(()=>parseCode(raw));
   function flush() { return !G.isPlay() || (!G.busy() && G.save()); }
   function code(n) {
     if (!validSlot(n) || (activeSlot()===n && !flush())) return "";
@@ -37,7 +44,7 @@ export function createSlots(G) {
     const input=action==="import" ? decode(raw) : null;
     if(action==="import" && !input) return fail("存档码无效，原卷未改动");
     if(!flush()) return fail("当前卷未能保存，请检查空间");
-    const next=action==="new"?newSave():input||load(n);
+    const next=action==="new"?newSave():input||preview(()=>load(n));
     if(!next) return fail("此卷无法读取，请导入备份");
     if(action!=="load" && readSlot(n) && !confirm("将覆盖"+names[n]+"，是否继续？")) return false;
     if(!writeSlot(n,next,true)) return fail("没有足够的存储空间，切换已取消");
@@ -75,7 +82,7 @@ export function createSlots(G) {
     const acts=[], btn=(text,fn)=>'<button class="op" data-i="'+(acts.push(fn)-1)+'">'+text+'</button>';
     let body="";
     for(let n=1;n<=3;n++) {
-      const s=load(n);
+      const s=preview(()=>load(n));
       body+='<div class="li"><div><b>'+names[n]+(n===activeSlot()?" · 当前":"")+'</b><div class="sub">'+
         (s?describe(s):readSlot(n)?"数据异常 · 可导出备份":"尚无记录")+
         '</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">'+

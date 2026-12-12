@@ -50,7 +50,7 @@ export function createCompanion(G) {
   function update(dt) {
     if (!(dt>0) || !Number.isFinite(dt) || G.ui.dlgOpen || G.ui.panelOpen || G.busy()) return;
     const c = info();
-    if (!c || G.inDuel() || (current() === "ycs" && G.mapId === "penglai" && !G.C3.defending())) { despawn(); return; }
+    if (!c || G.WAR?.deployed(current()) || G.inDuel() || (current() === "ycs" && G.mapId === "penglai" && !G.C3.defending())) { despawn(); return; }
     if (!ent || ent.id !== current()) spawn();
     if (G.combatEpoch!==lastEpoch) { lastEpoch=G.combatEpoch; jointCd=2; }
     const P = G.P, id = ent.id;

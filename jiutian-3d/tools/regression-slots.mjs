@@ -8,6 +8,8 @@ export async function slots({j,G,ui,start,ok,close}) {
     keys.forEach(k=>localStorage.removeItem(k));
     const s=await start({name:"青岳",coin:51});
     G.save();
+    const look=j.EQUIP.w_ruyi.look;
+    ok(slots.decode(JSON.stringify({...s,ruyi:6})).ruyi===6 && look===j.EQUIP.w_ruyi.look,"预览高阶神棒不串档");
     ok(slots.active()===1 && localStorage.getItem(keys[1])===slots.code(1),"一卷兼容双主键");
     j.openMenu("设置"); button("存档管理").click();
     ok(ui.panel.textContent.includes("存档三")&&ui.panel.textContent.includes("青岳"),"设置页三卷摘要");

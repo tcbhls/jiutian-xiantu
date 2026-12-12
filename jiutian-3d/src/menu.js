@@ -16,6 +16,7 @@ import { missionLog } from "./objectives.js";
 const DEST = [
   { n: "中州 · 天机城观星台", map: "tianji", x: 0, z: 11, face: Math.PI, need: "chapter3" },
   { n: "中州 · 天工城地火桥", map: "tiangong", x: 0, z: 11, face: Math.PI, need: "chapter3" },
+  { n: "魔渊 · 血煞裂谷", map:"moyuan", x:0, z:20, face:Math.PI, need:"chapter4" },
   { n: "西陲 · 黄沙城鬼灯巷", map: "huangsha", x: -13, z: 9, face: Math.PI, need: "chapter3" },
   { n: "青云镇 · 城门", map: "town", x: 0, z: 15.4, face: Math.PI },
   { n: "青云镇 · 观云灵台", map: "town", x: ALTAR.x - 3.4, z: ALTAR.z + 1.4, face: 0.6 },

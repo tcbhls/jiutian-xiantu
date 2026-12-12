@@ -1,6 +1,8 @@
 // 游戏数据：境界、敌人、人物、对话、任务。想加内容主要改这里。
 import { ALTAR, CAMP } from "./world.js";
 import { FOES2, SPAWNS2, CHESTS2, NPCS2, QUESTS2, TALK2, LIKES1 } from "./data-ch2.js";
+import { NPCS5, QUESTS5 } from "./data-ch5.js";
+import { FOES5, SPAWNS5 } from "./foes-ch5.js";
 import { NPCS4, QUESTS4, REALMS4 } from "./data-ch4.js";
 import { FOES4, SPAWNS4 } from "./foes-ch4.js";
 import { REALMS3, GATES, FOES3, SPAWNS3, CHESTS3, NPCS3, QUESTS3, TALK3 } from "./data-ch3.js";
@@ -8,6 +10,12 @@ import { OPEN_NPCS, OPEN_QUESTS } from "./open-world.js";
 export { GATES };
 
 /* ---------- 境界：炼气四重 → 筑基（本篇上限） ---------- */
+export const REALMS5 = [
+  {n:"化神初期",hp:1700,mp:630,atk:200,need:8200},
+  {n:"化神中期",hp:1920,mp:695,atk:223,need:10200},
+  {n:"化神后期",hp:2160,mp:765,atk:248,need:12600},
+  {n:"化神圆满",hp:2420,mp:840,atk:275,need:15600,gate:"炼虚"}
+];
 export const REALMS = [
   { n: "凡人",     hp: 100, mp: 40,  atk: 10, need: 30 },
   { n: "炼气初期", hp: 130, mp: 55,  atk: 13, need: 70 },
@@ -19,7 +27,7 @@ export const REALMS = [
   { n: "筑基后期", hp: 450, mp: 190, atk: 54, need: 800 },
   { n: "筑基圆满", hp: 520, mp: 215, atk: 62, need: 1000, gate: "金丹" },     // 圆满之后要在打坐处手动结丹（第三章开放）
   ...REALMS3,
-  ...REALMS4
+  ...REALMS4, ...REALMS5
 ];
 export const SKILLS = { s1: { n: "御剑术", mp: 12, cd: 2.2, mul: 1.7, unlock: 0 }, s2: { n: "万剑归宗", mp: 30, cd: 10, mul: 0.75, unlock: 2 }, s3: { n: "五雷咒", mp: 35, cd: 7, mul: 3.0, unlock: 5, r: 2.4 } };
 
@@ -31,7 +39,7 @@ export const FOES = {
   archer: { n: "劫修弓手",   model: "archer", ai: "ranged", hp: 80,  atk: 15, spd: 3.0, xp: 16, coin: [8, 15],  r: 0.4,  range: 9,   wind: 0.8,  cd: 2.4, aggro: 12, ranged: 1 },
   boss:   { n: "劫修首领·厉坤", model: "boss", ai: "likun", hp: 1500, atk: 26, spd: 3.5, xp: 160, coin: [180, 220], r: 0.62, range: 2.3, wind: 0.62, cd: 1.5, aggro: 14, boss: 1, once: "bossDead", intro: ["劫修首领 · 厉坤", "“又来一个送死的。”"], slain: ["厉坤伏诛", "南坡劫修营地已破"], rage: "厉坤暴怒 · 攻势更急" }
 };
-Object.assign(FOES, FOES2, FOES3, FOES4);
+Object.assign(FOES, FOES2, FOES3, FOES4, FOES5);
 /* 敌人字段：once 击杀后置该旗标且不再出现 / respawn 秒后重生 / countAs 计数归到哪类 / slain 首领倒下时的大字 / rage 二阶段提示 */
 
 /* 刷怪点：按地图分组，[类型, x, z, 出现条件(S)?] */
@@ -42,7 +50,7 @@ export const SPAWNS = { town: [
   ["bandit", -3, 48.5], ["archer", 4.5, 49.5],
   ["bandit", CAMP.x - 3.5, CAMP.z - 3], ["bandit", CAMP.x + 3.5, CAMP.z - 2.5], ["archer", CAMP.x - 5, CAMP.z + 1.5], ["archer", CAMP.x + 5.2, CAMP.z + 1],
   ["boss", CAMP.x, CAMP.z + 2.6]
-], sect: SPAWNS2.sect, ...SPAWNS3, ...SPAWNS4 };
+], sect: SPAWNS2.sect, ...SPAWNS3, ...SPAWNS4, ...SPAWNS5 };
 SPAWNS.town.push(...SPAWNS2.town);
 
 /* 宝箱：id 存档用，不可重复 */
@@ -65,7 +73,7 @@ export const NPCS = {
 };
 NPCS.ysr = { n: "苗姑", tt: "驭兽人", look: "ysr", x: 10.4, z: 6.4, face: -0.6, like: "c" };
 for (const id in LIKES1) NPCS[id].like = LIKES1[id];
-Object.assign(NPCS, NPCS2, NPCS3, NPCS4, OPEN_NPCS);
+Object.assign(NPCS, NPCS2, NPCS3, NPCS4, NPCS5, OPEN_NPCS);
 for (const id of ["ay","jxm","lsn","jsh","ycs","gqh"]) NPCS[id].romance = 1;
 
 /* ---------- 任务：主线四环 + 支线 ---------- */
@@ -91,7 +99,7 @@ export const QUESTS = {
     { d: "把青灵草交给柳三娘", at: () => [1.6, -5.2] }
   ] }
 };
-Object.assign(QUESTS, QUESTS2, QUESTS3, QUESTS4, OPEN_QUESTS);
+Object.assign(QUESTS, QUESTS2, QUESTS3, QUESTS4, QUESTS5, OPEN_QUESTS);
 
 /* ---------- 对话 ----------
  * 每个 NPC 一个函数：收到存档 S 和接口 A，返回 { who, lines:[...], ops:[[文案, 回调]] }。

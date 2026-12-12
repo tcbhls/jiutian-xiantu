@@ -8,6 +8,7 @@ import { migrateAbode } from "./abode.js";
 import { migrateBounties } from "./bounty-rumors.js";
 import { migrateEncounters } from "./world-encounters.js";
 import { migrateDust } from "./red-dust.js";
+import { migrateChapter5 } from "./data-ch5.js";
 import { migrateChapter4 } from "./data-ch4.js";
 import { ensureEquip } from "./equip.js";
 import { owns, finite, clamp, record } from "./runtime.js";
@@ -58,9 +59,11 @@ export function migrateSave(input) {
     const step = S.q[id];
     if (step != null && step !== "done") S.q[id] = Math.floor(clamp(Number(step), 0, QUESTS[id].steps.length - 1));
   }
+  if (S.q.c5m4 === "done") S.flags.chapter5=1;
+  if (S.flags.chapter5) S.flags.chapter4=1;
   if (S.flags.chapter4) S.flags.chapter3 = 1;
   repairStory(S);
-  migrateChapter4(S);
+  migrateChapter4(S); migrateChapter5(S);
   if (S.flags.chapter3) S.flags.fly = 1;
   // 赤炎灵珠也可能来自敲诈秦家；仅在旧档缺少交易记录且排除这条来源时补记熟客资格。
   if (S.flags.ghostBought == null && S.flags.dk2_done !== "extort" &&

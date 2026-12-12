@@ -2,10 +2,11 @@ import { LINES } from "./ch3-lines.js";
 // 成长型本命神兵 · 「如意金箍棒」（棍道流派 rod）与原作核心角色【阿萤】【石小锤】第 1、2 章早期游历线。
 // 每次升阶同步蜕变三大维度：① 3D 武器外观（含三阶起脱战缩成金针藏于右耳）；② 分阶普攻连段与出招实时伸长；③ 专属 Q/E 主动神通。
 import { THREE, VB, makeActorMat, glowMat, LAYER_FX } from "./gfx.js";
-import { ITEMS, bagCount, bagAdd, itemIcon, svgSlotIcon, coinIcon } from "./items.js";
+import { ITEMS, bagCount, bagAdd, svgSlotIcon, coinIcon } from "./items.js";
 import { buildGiantRuyiCoreGeo } from "./ruyi-meshes.js";
 
 import { apeStrike, flameLane, apeArray } from "./ruyi-hunyuan.js";
+import { HONGMENG, breakRealm, nineSeals } from "./gear-ch5.js";
 import { repeat, strip, within } from "./combat-shapes.js";
 import { rnd, angDiff } from "./runtime.js";
 const mkSvg = (b) => "data:image/svg+xml;utf8," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">${b}</svg>`);
@@ -23,7 +24,7 @@ const ROD_ICONS = {
   e3:   mkSvg(`<rect x="52" y="10" width="24" height="84" rx="8" fill="#c82418" stroke="#1c1816" stroke-width="5"/><rect x="48" y="10" width="32" height="18" rx="4" fill="#ffd858"/><rect x="48" y="76" width="32" height="18" rx="4" fill="#ffd858"/><path d="M14,108 Q64,82 114,108" fill="none" stroke="#fff6c4" stroke-width="10" stroke-linecap="round"/>`)
 };
 
-/* ---------- 五阶实装成长表 + 后续地图升级蓝图 ---------- */
+/* ---------- 六阶实装成长表 ---------- */
 export const RUYI_STAGES = {
   1: {
     stage: 1, tier: 1, mapName: "第一章 · 青云镇",
@@ -114,16 +115,12 @@ export const RUYI_STAGES = {
     ],
     q: { n: "混元·如意破天", lb: "破天", mp: 18, cd: 3.2, ic: ROD_ICONS.q3, d: "十米赤金巨棒贯空，破甲震晕，三秒流火灼烧沿途敌人" },
     e: { n: "身外化身·千钧棒阵", lb: "千钧", mp: 34, cd: 10, ic: ROD_ICONS.e3, d: "三尊金猿齐擎巨棒轰落，引爆混元地火" },
-    nextCost: null
-  }
+    nextCost: { coin:0, mats:[["ruyi_mat5",1]], clue:"与祝绯烟断尽三座副阵眼，携太古混元金精去天工城找石小锤，免收灵石。" }
+  },
+  6: HONGMENG
 };
 
-/* 后续章节地图预留升级路线 */
-export const RUYI_FUTURE = [
-  { stage: 6, map: "第五/六章 · 万妖谷 / 归元天墟", mat: "太古混元金精", desc: "神棒终极形态，解锁法天象地真身与破界一棍" }
-];
-
-export const ruyiStage = (S) => Math.max(1, Math.min(5, Math.trunc(S?.ruyi) || 1));
+export const ruyiStage = (S) => Math.max(1, Math.min(6, Math.trunc(S?.ruyi) || 1));
 
 /** 根据存档当前阶数 S.ruyi 实时刷新 EQUIP.w_ruyi 与 STYLES.rod */
 export function syncRuyiEquip(S, EQUIP, STYLES) {
@@ -141,7 +138,7 @@ export function syncRuyiEquip(S, EQUIP, STYLES) {
   if (S && S.ruyi >= 1 && Array.isArray(S.gear) && !S.gear.includes("w_ruyi")) S.gear.unshift("w_ruyi");
 }
 
-/* ---------- 3D 实体巨棒暴涨特效（供三至五阶器灵神通调用） ---------- */
+/* ---------- 三至六阶器灵神通共用巨棒 ---------- */
 export function spawnGiantRod(G, opts) {
   const stg = opts.stage || ruyiStage(G.S);
   const { x, y, z, face, len = 8.4, radius = 0.22, mode = "thrust", life = 0.42 } = opts;
@@ -276,7 +273,7 @@ export function handleRodAttack(G, i, helpers) {
   if (!a) return;
   const face = P.face, dx0 = Math.sin(face), dz0 = Math.cos(face);
   const fin = i === frames.length - 1, hits = a.hits || 1;
-  const twin = stg === 5 && (i === 2 || fin);
+  const twin = stg >= 5 && (i === 2 || fin);
   if (twin) apeStrike(G,face,fin);
   let restored = false;
   // 舞花与旋风每击重新判定，最后一下才击退。一次出招只回灵一次。
@@ -331,6 +328,7 @@ export function handleRodAttack(G, i, helpers) {
 }
 
 export function castRodQ(G, helpers) {
+  if (ruyiStage(G.S) === 6) return breakRealm(G,helpers,spawnGiantRod);
   const { dealHit, breakWind } = helpers;
   const S = G.S, P = G.P, stg = ruyiStage(S), dx = Math.sin(P.face), dz = Math.cos(P.face);
   if (stg === 1) {
@@ -384,6 +382,7 @@ export function castRodQ(G, helpers) {
 }
 
 export function castRodE(G, helpers) {
+  if (ruyiStage(G.S) === 6) return nineSeals(G,helpers,spawnGiantRod);
   if (ruyiStage(G.S) === 5) return apeArray(G, helpers, spawnGiantRod);
   const { dealHit, breakWind, startSpin } = helpers;
   const S = G.S, P = G.P, stg = ruyiStage(S), dx = Math.sin(P.face), dz = Math.cos(P.face);
@@ -458,7 +457,7 @@ export function openRuyiPanel(G) {
   if (nx && cur.nextCost) {
     const c = cur.nextCost;
     const matHtml = c.mats.map(([m, n]) => `${ITEMS[m].n} <b>${bagCount(S, m)}/${n}</b>`).join(" · ");
-    const atForge = () => nx.stage !== 5 || (G.mapId === "tiangong" && Math.hypot(G.P.x - 13,G.P.z - 3) <= 3);
+    const atForge = () => nx.stage < 5 || (G.mapId === "tiangong" && Math.hypot(G.P.x - 13,G.P.z - 3) <= 3);
     const ok = atForge() && S.coin >= c.coin && c.mats.every(([m, n]) => bagCount(S, m) >= n);
     const k = acts.length;
     acts.push(() => {
@@ -476,14 +475,9 @@ export function openRuyiPanel(G) {
     body += `<p style="margin-top:.8em"><b class="tag">下一阶蜕变预览 · ${nx.mapName}</b></p>`
       + `<div class="li">${svgSlotIcon("rod")}<div><b>第 ${nx.stage} 阶 · ${nx.n}</b>（攻+${nx.atk} · 血+${nx.hp} · 暴击+${Math.round(nx.crit * 100)}%）<br>`
       + `<small>✦ 外观与动作：${nx.styleDesc}<br>✦ 技能进化：Q《${nx.q.n}》 / E《${nx.e.n}》<br>✦ 所需材料：${matHtml} · ${coinIcon()} ${c.coin}<br>✦ 寻材线索：${c.clue}</small></div>`
-      + `<button class="op${ok ? "" : " dis"}" data-i="${k}">重铸升阶</button></div>`;
+      + `<button class="op${ok ? "" : " dis"}" data-i="${k}">${nx.stage===6 ? "铸就鸿蒙" : "重铸升阶"}</button></div>`;
   } else {
-    body += `<p style="margin-top:.8em"><b class="tag">当前篇章已铸至圆满（第五阶 · 混元大圣）</b></p>`;
-  }
-
-  body += `<p style="margin-top:.8em"><b class="tag">后续地图进化蓝图（随新章节同步开放）</b></p>`;
-  for (const f of RUYI_FUTURE) {
-    body += `<div class="li">${itemIcon("ruyi_mat3")}<div><b>第 ${f.stage} 阶 · ${f.map}</b><br><small>核心奇物：【${f.mat}】 — ${f.desc}</small></div></div>`;
+    body += `<p style="margin-top:.8em"><b class="tag">六阶圆满 · 鸿蒙定海，九环归一</b></p>`;
   }
   G.ui.openPanel("石小锤 · 如意神兵淬炼", body, [["收起神兵谱", () => G.ui.closePanel()]], null, acts);
 }

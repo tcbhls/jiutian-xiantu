@@ -3,18 +3,20 @@ import { QUESTS } from "./data.js";
 import { taskProgress } from "./sect.js";
 import { bagCount } from "./items.js";
 
-export function missionLog({ S, DG }) {
+export function missionLog({ S, DG, WAR }) {
+  if (WAR?.active()) return WAR.status();
   let out = "";
   for (const id in QUESTS) { const st = S.q[id]; if (st == null || st === "done") continue; const q = QUESTS[id], s = q.steps[st]; const d = typeof s.d === "function" ? s.d(S) : s.d; out += `<div><b>${q.side ? "支线" : "主线"} · ${q.n}</b><br><small>${d}</small></div>`; }
   const dgs = DG.status(); if (dgs) return dgs;
   const p = S.sect && taskProgress(S); if (p) out += `<div><b>宗门 · ${p.T.n}</b><br><small>${p.T.d}（${p.have}/${p.need}）${p.ok ? " · 可交付" : ""}</small></div>`;
+  if (S.flags.chapter5) out = "<b>第五章 · 七十二峰长明</b><br><small>" + (S.flags.c5Grade || "青云护山告捷") + "</small>" + out;
   if (!out && S.flags.chapter4) out = `<b>第四章 · 百城风云</b><br><small>青云镇守城告捷 · 持令牌追查血煞余党</small>`;
   if (!out && S.flags.chapter3) out = `<b>第三章 · 东海蓬莱</b><br><small>东海潮平 · 持海盟密函待赴中州</small>`;
   else if (!out && S.flags.chapter1) out = `<b>第一章 完</b><br><small>自由游历中</small>`;
   return out;
 }
 
-export function updateMarkers({ S, npcs, mapId, C3, C4 }) {
+export function updateMarkers({ S, npcs, mapId, C3, C4, C5, WAR }) {
   const want = {};
   for (const id in QUESTS) { const st = S.q[id]; if (st == null || st === "done") continue; const s = QUESTS[id].steps[st]; if (s.done && !s.done(S)) continue; const at = s.at && s.at(); if (!at || (s.map || "town") !== mapId) continue; for (const n of npcs) if (Math.hypot(n.x - at[0], n.z - at[1]) < 0.3) want[n.id] = QUESTS[id].side ? "？" : "！"; }
   if (S.q.s1 == null && S.q.m1 !== 0 && mapId === "town") want.lsn = want.lsn || "？";
@@ -40,7 +42,7 @@ export function updateMarkers({ S, npcs, mapId, C3, C4 }) {
     if (S.flags.cellarMet && !S.flags.lzwSeaDone) want.lzw_pl = "？";
     if (!S.flags.c3_bond) want.ycs_pl = "？";
   }
-  for (const n of npcs) { const hid = C4.hidden(n.id) || (n.d.hidden && n.d.hidden(S)) || S.comp === n.id ||
+  for (const n of npcs) { const hid = WAR?.active() || C5?.hidden(n.id) || C4.hidden(n.id) || (n.d.hidden && n.d.hidden(S)) || S.comp === n.id ||
     (n.id === "ycs_pl" && C3.defending()) || (n.id === "jxm" && C3.engaged("revenge")); n.a.root.visible = !hid; n.label.on = !hid; n.label.e.querySelector("i").textContent = want[n.id] || ""; }
 }
 

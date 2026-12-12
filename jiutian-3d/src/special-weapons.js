@@ -3,6 +3,7 @@ import { fxSwordRushGhost, fxSlaySwordLotusBloom, fxMageIceSpikes, fxMageThunder
 import { dist, point, live, within, strip, moveTo, lift, repeat, heal, shield, glyph } from "./combat-shapes.js";
 import { VB, glowMat } from "./gfx.js";
 import { stepCityGear } from "./gear-visuals.js";
+import { bloodLotus, createLotus, stepFinalGear } from "./gear-ch5.js";
 import { angDiff } from "./runtime.js";
 import { SPECIAL_ICONS, DEFAULT_SPECIAL_VFX, spawnWuyaSwordFormation, spawnGuixuGiantDrop } from "./special-weapon-vfx.js";
 
@@ -28,6 +29,7 @@ export const RELICS4 = {
     proc: "furnace", d: "太阳精金辟火镇煞，所受火焰、魔煞伤害降低25%，每秒自然回血增强。", look: { cityRelic: "furnace" } }
 };
 export const SPECIAL_WEAPONS = {
+  xuelian: bloodLotus(weapon),
   pojun: weapon("w_pojun", "pojun", "sword", "仙兵 · 破军庚金剑", "破军冲阵", "#ffe67c",
     { tier: 4, atk: 56, crit: .18, mp: 45, ic: "sword" }, { weapon: "sword", swordKind: "qingfeng", blade: 0xffeda0, sheath: 0x76552b },
     [
@@ -144,6 +146,7 @@ function giant(G, c) {
 
 export function createSpecialRuntime(G, { dealHit, breakWind, nearestFoe }) {
   const { P, fx, sfx } = G;
+  const lotus = createLotus(G,strike);
   // 以 DEFAULT_SPECIAL_VFX 为原型挂载表现钩子：默认播放高精 3D 器灵特效，同时 100% 兼容测试自有属性覆盖与 delete 还原。
   if (!fx.specialVfx || Object.getPrototypeOf(fx.specialVfx) !== DEFAULT_SPECIAL_VFX) {
     fx.specialVfx = Object.assign(Object.create(DEFAULT_SPECIAL_VFX), fx.specialVfx);
@@ -277,6 +280,7 @@ export function createSpecialRuntime(G, { dealHit, breakWind, nearestFoe }) {
     if (a.motion === "qm_backstab_x") backstepTo(target);
     cue(w, "attack", c, i);
     const front = () => within(G, P, a.range).filter(f => Math.abs(angDiff(Math.atan2(f.x - P.x, f.z - P.z), P.face)) <= a.arc);
+    if (w.special === "xuelian") return lotus.attack(i,a,front());
     if (w.special === "pojun") {
       if (i === 2) fx.spiralThrust(P.x, P.y, P.z, P.face, {palette:"gold",color:0xffed9f,length:a.range});
       else arc("gold", a.range, i === 3 ? 2*Math.PI : a.arc*1.6);
@@ -421,6 +425,7 @@ export function createSpecialRuntime(G, { dealHit, breakWind, nearestFoe }) {
     const yaw = target ? Math.atan2(c.x - P.x, c.z - P.z) : face;
     P.face = yaw; P.castT = q ? .34 : .58; P.combat = 4; sfx.cast();
     cue(SPECIAL_WEAPONS[w], slot, c);
+    if (w === "xuelian") return lotus.cast(q,c,yaw);
     if (w === "pojun" && q) {
       armor = .35;
       fxSwordRushGhost(G,P.x,P.y,P.z,yaw,3);
@@ -587,6 +592,7 @@ export function createSpecialRuntime(G, { dealHit, breakWind, nearestFoe }) {
     },
     update(dt) {
       stepCityGear(G.hero,P,dt);
+      stepFinalGear(G,dt); lotus.update(dt);
       rage -= dt; armor -= dt; furyT -= dt; haste -= dt; storm -= dt;
       if (moon && (moon.t -= dt) <= 0) moon = null;
       if (camp) {
@@ -607,6 +613,7 @@ export function createSpecialRuntime(G, { dealHit, breakWind, nearestFoe }) {
       }
     },
     reset() {
+      lotus.reset();
       if (camp) camp.flag.life = 1e-6;
       rage = armor = fury = furyT = haste = storm = 0; camp = moon = null;
       for (const f of G.foes) {

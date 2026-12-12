@@ -1,4 +1,6 @@
 // 玩法模块只接收当前会话上下文；切档时不留存旧档引用。
+import { createChapter5 } from "./chapter5.js";
+import { createWar } from "./sect-war.js";
 import { createMinimap } from "./minimap.js";
 import { createCodex } from "./codex-book.js";
 import { createSlots } from "./save-slots.js";
@@ -13,7 +15,8 @@ export function mountExtensions(G) {
   G.BOARD = createBounties(G);
   G.WE = createWorldEncounters(G);
   G.radar = createMinimap(G); G.atlas = createCodex(G); G.SLOTS = createSlots(G);
-  const plugins = [G.radar,G.atlas,G.SLOTS,G.RD,G.HOME,G.BOARD,G.WE];
+  G.WAR = createWar(G); G.C5 = createChapter5(G);
+  const plugins = [G.WAR,G.C5,G.radar,G.atlas,G.SLOTS,G.RD,G.HOME,G.BOARD,G.WE];
   G.ext = {
     update(dt) { for (const p of plugins) p.update?.(dt); },
     sync() { for (const p of plugins) p.sync?.(); },

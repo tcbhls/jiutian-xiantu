@@ -8,11 +8,12 @@ import { penglaiMap } from "./map-penglai.js";
 import { seaMap } from "./map-sea.js";
 import { tianjiMap } from "./map-tianji.js";
 import { tiangongMap } from "./map-tiangong.js";
+import { moyuanMap } from "./map-moyuan.js";
 import { huangshaMap } from "./map-huangsha.js";
 import { abyssMap } from "./map-abyss.js";
 
 export const MAPS = { town: townMap, abode:abodeMap, sect: sectMap, sea: seaMap, penglai: penglaiMap, abyss: abyssMap,
-  tianji:tianjiMap, tiangong:tiangongMap, huangsha:huangshaMap };
+  tianji:tianjiMap, tiangong:tiangongMap, huangsha:huangshaMap, moyuan:moyuanMap };
 let cur = townMap;
 export const curMap = () => cur;
 

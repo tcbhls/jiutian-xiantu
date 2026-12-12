@@ -178,7 +178,7 @@ export function createChapter4(G) {
   function smith(f) {
     const lost = f.c4_star === "take_fire", ops = [];
     if (!f.c4_yuwen) ops.push(["击退宇文家供奉",() => fight("guard","yuwen_guard",9,6)]);
-    ops.push(["五阶混元金箍棒重铸",() => G.EQ.openRuyi()],["天工名器锻造",() => G.EQ.openForge()]);
+    ops.push([G.S.ruyi>=5 ? "六阶鸿蒙 · 定海神珍" : "五阶混元金箍棒重铸",() => G.EQ.openRuyi()],["天工名器锻造",() => G.EQ.openForge()]);
     const lines = lost ? L.estranged : f.c4_yuwen ? L.hammer :
       [...(f.sxcSketch ? L.hammerOld : L.hammerNew),...L.hammerHelp];
     return dialog("石小锤",lines,ops,lost);
