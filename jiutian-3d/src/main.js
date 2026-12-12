@@ -61,7 +61,7 @@ function save() {
   if (!S || P.dead || traveling || mode !== "play") return;
   const ok = persist(S,P,mapId,mapId === "abyss" ? DG.ret() : null);
   if (!ok && !saveFailed) ui.toast("本机存档未写入，请检查可用空间");
-  saveFailed = !ok;
+  saveFailed = !ok; return ok;
 }
 const today = () => timeOf(S ? S.clock : DAY_LEN * 0.3).day;
 
@@ -396,7 +396,7 @@ function damageFoe(f, dmg, crit, kx, kz, kb = 3, options = {}) {
   const y = f.a.root.position.y + (f.d.quad ? 0.5 * f.a.scale : 0.95);
   fx.hit(f.x, y, f.z, crit); fx.blood(f.x, y, f.z, f.d.quad ? 0x8a2a22 : f.d.model === "puppet" || f.d.model === "ironpuppet" ? 0x9a6a3e : f.d.model === "shadow" ? 0x6a3a9a : 0xa82a22);
   ui.float(String(Math.round(dmg)), { x: f.x, y: y + 0.7, z: f.z }, crit ? "crit" : "");
-  sfx.hit(crit); hitStop = Math.max(hitStop, crit ? 0.085 : 0.045, finite(options.hitStop)); gfx.shake = Math.max(gfx.shake, crit ? 0.22 : 0.1);
+  sfx.hit(crit,P.weaponId); hitStop = Math.max(hitStop, crit ? 0.085 : 0.045, finite(options.hitStop)); gfx.shake = Math.max(gfx.shake, crit ? 0.22 : 0.1);
   f.label.e.querySelector(".eb i").style.width = Math.max(0, f.hp / f.mhp * 100) + "%";
   if (f.duel) { if (f.hp <= f.mhp * 0.12) endDuel(true); else if (duel) ui.boss(f.d.n, f.hp / f.mhp); return; }
   if (f.hp <= 0) killFoe(f);
@@ -513,7 +513,7 @@ function startAttack(i) {
   clearCombo(P); P.atkI = i; P.medT = 0;
   const t = EQ.nearestFoe(st.ranged ? a.range : 3.8); if (t) P.face = Math.atan2(t.x - P.x, t.z - P.z);
   P.vx = Math.sin(P.face) * a.lunge; P.vz = Math.cos(P.face) * a.lunge;
-  sfx.swing(i); heroTrail.on = !st.ranged;
+  sfx.swing(i,st.atkStyle || P.weaponId); heroTrail.on = !st.ranged;
 }
 const castS1 = () => EQ.castQ();
 const castS2 = () => EQ.castE();
@@ -678,7 +678,7 @@ function toTitle() {
   if (S) switchMap("town");
   mode = "title"; ui.hud(false); ui.closePanel(); ui.boss(null); setMood("town"); hero.root.visible = false; guide.visible = false; PETS.despawn(); COMP.despawn();
   const has = !!load();
-  ui.title([...(has ? [["继续仙途", () => begin(load())]] : []), [has ? "重新开始" : "踏入仙途", () => { if (has && !confirm("重新开始会覆盖现有进度，确定？")) return; begin(newSave()); }], ["⚡ 调试选关直入", () => DEV.openTitlePresets()]]);
+  ui.title([...(has ? [["继续仙途", () => begin(load())]] : []), [has ? "重新开始" : "踏入仙途", () => { if (has && !confirm("重新开始会覆盖现有进度，确定？")) return; begin(newSave()); }], ["存档管理", () => G.SLOTS.open()], ["⚡ 调试选关直入", () => DEV.openTitlePresets()]]);
 }
 async function begin(s) {
   const ticket = ++transition;
@@ -756,7 +756,7 @@ function tick(dt, draw) {
     if (z === "后山剑冢" && S.q.c2m4 === 1 && !S.flags.tombSeen && tm.night > 0.5) { S.flags.tombSeen = 1; ui.talk("旁白", ["（剑冢里插满了残剑，紫黑色的雾贴着地面流淌。断剑碑前站着一个人，背对着你）", "（他身上的外门服已经被血浸透，脖颈上爬满了黑色的鳞片）"], null, () => { checkQuests(); endTalk(); }); }
     const fighting = !P.dead && foes.some((f) => !f.dead && (f.state === "chase" || f.state === "wind" || f.state === "strike")), bossOn = !P.dead && foes.some((f) => !f.dead && (f.d.boss || f.duel) && f.state !== "idle" && f.state !== "return");
     if (fighting) P.combat = Math.max(P.combat, 1.5);
-    setMood(bossOn ? "boss" : fighting ? "battle" : curMap().calm.includes(z) ? "town" : "wild");
+    setMood(bossOn ? "boss" : fighting ? "battle" : curMap().calm.includes(z) ? "town" : "wild",mapId,breaking);
     // 镜头（御剑时稍微拉远）
     const lead = P.fly ? 1.8 : 1.1, vs = Math.min(1, Math.hypot(P.vx, P.vz) / 5); followPos.set(P.x + Math.sin(P.face) * lead * vs, P.y + 0.9, P.z + Math.cos(P.face) * lead * vs);
     gfx.target.lerp(followPos, 1 - Math.pow(0.002, dt)); gfx.setZoom(gfx.zoom + ((ui.dlgOpen ? 1.25 : P.medT > 0 ? 1.15 : bossOn ? 0.86 : P.fly ? 0.82 : 1) - gfx.zoom) * Math.min(1, dt * 3));
@@ -780,7 +780,7 @@ const G = { get S() { return S; }, P, foes, fx, sfx, ui, gfx, API, get hero() { 
   inDuel: () => !!duel, refreshNpcs: () => markNpcs(), refreshQuest: () => ui.setQuest(questHtml()), onPetChange: () => { applyRealm(false); refreshHud(); }, petChestMul: () => PETS.chestMul() };
 const EQ = createEquipRuntime(G), PANELS = createPanels(G), PETS = createPets(G), COMP = createCompanion(G), ACH = createAchieve(G), DG = createDungeon(G), DEV = createDevTools(G);
 const C3 = createChapter3(G), C4 = createChapter4(G), MA = createMovement(G);
-Object.assign(G, { C4, MA, EQ, PANELS, DEV, PETS, COMP, DG, C3, ACH, npcs, applyRealm, toTitle });
+Object.assign(G, { C4, MA, EQ, PANELS, DEV, PETS, COMP, DG, C3, ACH, npcs, herbs, chests, applyRealm, toTitle });
 mountExtensions(G);
 const trib = createTribulation(G, value => { breaking = value; }, breakthrough);
 const { canBreak, openBreak, meditate } = trib;

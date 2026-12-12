@@ -30,7 +30,7 @@ export class Input {
     bind("b-atk", "atk"); bind("b-dash", "dash"); bind("b-s1", "s1"); bind("b-s2", "s2"); bind("b-s3", "s3"); bind("b-pot", "pot"); bind("b-use", "use"); bind("b-fly", "fly");
 
     const KM = { KeyJ: "atk", KeyK: "dash", Space: "dash", KeyQ: "s1", KeyE: "s2", KeyU: "s3", KeyV: "fly", KeyR: "pot", KeyF: "use", Enter: "use", Escape: "menu", KeyM: "menu" };
-    addEventListener("keydown", (e) => { if (e.repeat) return; this.keys[e.code] = true; const n = KM[e.code]; if (n) { this.pressed[n] = true; this.held[n] = true; } if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) e.preventDefault(); });
+    addEventListener("keydown", (e) => { if (e.repeat || e.target?.matches?.("textarea,input,[contenteditable]")) return; this.keys[e.code] = true; const n = KM[e.code]; if (n) { this.pressed[n] = true; this.held[n] = true; } if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) e.preventDefault(); });
     addEventListener("keyup", (e) => { this.keys[e.code] = false; const n = KM[e.code]; if (n) this.held[n] = false; });
     this.reset = () => {
       this.keys = {}; this.held = {}; this.pressed = {}; end();

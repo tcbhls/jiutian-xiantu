@@ -1,3 +1,4 @@
+import { readSlot, writeSlot } from "./slot-storage.js";
 import { DAY_LEN } from "./daytime.js";
 import { REALMS, QUESTS } from "./data.js";
 import { RANKS, TASKS } from "./sect.js";
@@ -129,12 +130,11 @@ function repairStory({ flags: f, q, bag }) {
   if (f.dsouAsked && q.sq_dsou == null) q.sq_dsou = f.dsouDone ? "done" : 0;
 }
 
-const SAVE_KEY = "jt3d.save.v1";
-export function load() {
+export function load(slot) {
   try {
-    const s = JSON.parse(localStorage.getItem(SAVE_KEY));
-    if (s && (s.v === 1 || s.v === 0 || s.v == null) && typeof s === "object" && !Array.isArray(s)) return migrateSave(s);
-  } catch { return null; }
+    const s=JSON.parse(readSlot(slot));
+    if (record(s) && (s.v===1 || s.v===0 || s.v==null)) return migrateSave(s);
+  } catch {}
   return null;
 }
 
@@ -146,6 +146,5 @@ export function persist(S,P,mapId,ret) {
   S.z = +finite(pos.z, MAPS[S.map].spawn.z).toFixed(2);
   S.hp = Math.round(clamp(finite(P.hp, P.maxHp), 1, P.maxHp));
   S.mp = Math.round(clamp(P.mp, 0, P.maxMp));
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); return true; }
-  catch { return false; }
+  return writeSlot(undefined,S);
 }
