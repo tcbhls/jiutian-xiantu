@@ -1,18 +1,18 @@
 // 传世神兵固定成品。style 用于道统加成，atkStyle 与 look.special 用于动作及模型替换。
-import { THREE, LAYER_FX, glowMat } from "./gfx.js";
-import { getSwordBladeGeo } from "./vfx-meshes.js";
 import { fxSwordRushGhost, fxSlaySwordLotusBloom, fxMageIceSpikes, fxMageThunderCloud, fxBodySlamImpact } from "./gongfa-vfx.js";
 import { dist, point, live, within, strip, moveTo, lift, repeat, heal, shield, glyph } from "./combat-shapes.js";
 import { angDiff } from "./runtime.js";
+import { SPECIAL_ICONS, DEFAULT_SPECIAL_VFX, spawnWuyaSwordFormation, spawnGuixuGiantDrop } from "./special-weapon-vfx.js";
 
 function weapon(id, special, style, n, name, color, stats, look, frames, q, e, desc) {
   const icon = (word, i) => glyph(word[0], color, i);
-  const skill = ([n, lb, mp, cd, d], i) => ({ n, lb, mp, cd, d, ic: icon(lb, i) });
+  const skill = ([n, lb, mp, cd, d], i, slotKey) => ({ n, lb, mp, cd, d, ic: SPECIAL_ICONS[special + "_" + slotKey] || icon(lb, i) });
   const atk = frames.map(([dur, hit, lunge, range, mul, arc = Math.PI]) => ({ dur, hit, lunge, range, mul, arc }));
   const atkStyle = "sb_" + special;
   const gear = { slot: "w", tier: 3, style, n, special, ...stats, d: desc + " · 器灵 " + q[0] + " / " + e[0], look: { ...look, atkStyle, special } };
-  return { id, special, gear, n: name, short: name.slice(0, 2), atkStyle, desc, atk, atkIc: icon(name, 0),
-    ranged: style === "gourd" || style === "mage", q: skill(q, 1), e: skill(e, 2) };
+  return { id, special, gear, n: name, short: name.slice(0, 2), atkStyle, desc, atk,
+    atkIc: SPECIAL_ICONS[special + "_atk"] || icon(name, 0),
+    ranged: style === "gourd" || style === "mage", q: skill(q, 1, "q"), e: skill(e, 2, "e") };
 }
 export const SPECIAL_WEAPONS = {
   duanyue: weapon("w_likun_saber", "duanyue", "saber", "凶兵 · 黑鳞断岳刀", "黑鳞断岳", "#ff7353",
@@ -57,38 +57,20 @@ const byId = new Map(Object.values(SPECIAL_WEAPONS).map(w => [w.id, w]));
 export const specialOf = S => byId.get(S?.eq?.w);
 export const spiritSlots = S => !!specialOf(S) || S?.eq?.w === "w_ruyi";
 
-// 美术接入点：参数为招式标识、坐标和生命期，所有占位特效走场景统一回收。
+// 美术接入点：委托至 special-weapon-vfx.js 中的 Blender 5.3 + Google Flow 高精 3D 器灵演出模块。
 function swords(G, c, count, life, mode) {
-  const group = new THREE.Group(), y = G.groundH(c.x, c.z);
-  group.position.set(c.x, y, c.z);
-  const mat = glowMat(0xffda79, .92);
-  for (let i = 0; i < count; i++) {
-    const m = new THREE.Mesh(getSwordBladeGeo(), mat);
-    m.layers.set(LAYER_FX); m.userData.sharedGeo = true;
-    m.rotation.x = Math.PI / 2; group.add(m);
-  }
-  G.fx.spawnMesh(group, { life, sharedGeo: true, update(_, k) {
-    const merge = mode === "merge";
-    for (let i = 0; i < count; i++) {
-      const a = i * 2 * Math.PI / count + (merge ? k * 3 : 0);
-      const r = merge ? 3.8 * (1 - k) : 3.1;
-      group.children[i].position.set(Math.sin(a) * r, merge ? 1 + k * 7 : .7 + Math.max(0, 3 - k * 40), Math.cos(a) * r);
-    }
-  } });
+  spawnWuyaSwordFormation(G, c, count, life, mode);
 }
 function giant(G, c) {
-  const m = new THREE.Mesh(getSwordBladeGeo(), glowMat(0xffefaf, .96));
-  m.scale.set(7, 7, 12); m.rotation.x = Math.PI / 2;
-  G.fx.spawnMesh(m, { life: .78, sharedGeo: true, update(_, k) {
-    m.position.set(c.x, G.groundH(c.x, c.z) + 6 + Math.max(0, 9 - k * 33), c.z);
-    m.material.opacity = Math.min(1, (1 - k) * 3);
-  } });
+  spawnGuixuGiantDrop(G, c);
 }
 
 export function createSpecialRuntime(G, { dealHit, breakWind, nearestFoe }) {
   const { P, fx, sfx } = G;
-  // 美术可向 fx.specialVfx.sb_流派 注册表现回调；只传坐标快照，伤害仍由本模块结算。
-  fx.specialVfx ||= Object.create(null);
+  // 以 DEFAULT_SPECIAL_VFX 为原型挂载表现钩子：默认播放高精 3D 器灵特效，同时 100% 兼容测试自有属性覆盖与 delete 还原。
+  if (!fx.specialVfx || Object.getPrototypeOf(fx.specialVfx) !== DEFAULT_SPECIAL_VFX) {
+    fx.specialVfx = Object.assign(Object.create(DEFAULT_SPECIAL_VFX), fx.specialVfx);
+  }
   function cue(w, action, target, index) {
     const draw = fx.specialVfx[w.atkStyle];
     if (draw) draw({ fx, action, index, look: w.gear.look, face: P.face,
@@ -281,9 +263,6 @@ export function createSpecialRuntime(G, { dealHit, breakWind, nearestFoe }) {
       });
     } else if (w === "bihai") {
       moon = { ...origin, t: 6 }; domain(origin, 5, 6);
-      const m = new THREE.Mesh(new THREE.SphereGeometry(.6, 16, 12), glowMat(0xd6faff, .85));
-      m.position.set(P.x, P.y + 3.5, P.z);
-      fx.spawnMesh(m, { life: 6, disposeGeo: true });
       repeat(G, 6, 1, () => { if (dist(P, origin) <= 5) heal(G, 0, 5); }, 1);
     } else if (w === "wuya" && q) {
       swords(G, c, 6, 4, "net"); domain(c, 3.2, 4, "fire");

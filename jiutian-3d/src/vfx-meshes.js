@@ -6,7 +6,7 @@ const _cache = new Map();
 /** 带缓存取几何体：避免战斗高频释放技能时重复分配 BufferGeometry */
 function cached(key, factory) {
   let g = _cache.get(key);
-  if (!g) { g = factory(); _cache.set(key, g); }
+  if (!g) { g = factory(); g.userData.sharedGeo = true; _cache.set(key, g); }
   return g;
 }
 

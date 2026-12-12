@@ -15,14 +15,16 @@ import {
 const MAXP = 700;
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _p = new THREE.Vector3(), _c = new THREE.Color(), _c2 = new THREE.Color(), _e = new THREE.Euler();
 
-/** 全部 Google Flow 云端生成并经 tools/flow-to-spritesheet.py 转换的像素资产清单（总计 91.5 KB） */
+/** 全部 Google Flow 云端生成并经 tools/flow-to-spritesheet.py 转换的像素资产清单 */
 export const VFX_ASSETS = {
   thunderRune:   { url: "./vfx/rune_thunder.png" },
   abyssRune:     { url: "./vfx/rune_abyss.png" },
+  oceanRune:     { url: "./vfx/rune_ocean.png" },
   slashMask:     { url: "./vfx/slash_mask.png" },
   thunderBurst:  { url: "./vfx/thunder_burst.png", cols: 4, rows: 4, frames: 16 },
   abyssEruption: { url: "./vfx/abyss_eruption.png", cols: 4, rows: 4, frames: 16 },
-  alchemyBoom:   { url: "./vfx/alchemy_boom.png", cols: 4, rows: 4, frames: 16 }
+  alchemyBoom:   { url: "./vfx/alchemy_boom.png", cols: 4, rows: 4, frames: 16 },
+  tideBurst:     { url: "./vfx/tide_burst.png", cols: 4, rows: 4, frames: 16 }
 };
 
 /** 十六进制颜色自动推断最贴合的修仙色板，兼容旧调用方只传 color 数值 */
@@ -75,13 +77,15 @@ export class Fx {
       this.lights.push({ light: l, t: 0, life: 0, maxI: 0 });
     }
 
-    // 预热全部 6 套 Google Flow 云端像素资产（文件缺失时静默回退程序化 Shader）
+    // 预热全部 8 套 Google Flow 云端像素资产（文件缺失时静默回退程序化 Shader）
     loadPixelTex(VFX_ASSETS.thunderRune.url);
     loadPixelTex(VFX_ASSETS.abyssRune.url);
+    loadPixelTex(VFX_ASSETS.oceanRune.url);
     loadPixelTex(VFX_ASSETS.slashMask.url, { repeat: true });
     loadPixelTex(VFX_ASSETS.thunderBurst.url);
     loadPixelTex(VFX_ASSETS.abyssEruption.url);
     loadPixelTex(VFX_ASSETS.alchemyBoom.url);
+    loadPixelTex(VFX_ASSETS.tideBurst.url);
   }
 
   /** 确定性帧调度定时器：兼容正常播放与 window.__jt.sim() 自动化截屏 */

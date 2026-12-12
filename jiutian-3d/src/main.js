@@ -38,7 +38,13 @@ const ui = new UI(gfx);
 const input = new Input();
 document.getElementById("load").remove();
 // 对话头像：按说话人名字找到人物外观（主角同步当前服装外观），优先高清透明立绘，其余用 3D 模型渲染
-const LOOK_BY_NAME = { "沈墨": "sm", "黑鳞附体·沈墨": "sm", "厉坤": "boss", "劫修首领·厉坤": "boss" }; for (const id in NPCS) LOOK_BY_NAME[NPCS[id].n] = NPCS[id].look;
+const LOOK_BY_NAME = {
+  "沈墨": "sm", "黑鳞附体·沈墨": "sm", "厉坤": "boss", "劫修首领·厉坤": "boss",
+  "地窖酒剑仙": "lzw", "酒剑仙": "lzw", "酒剑仙·陆醉翁": "lzw", "无归": "lzw",
+  "直钩钓叟": "dsou", "蓬莱岛主·沧海真人": "chzr"
+};
+for (const id in NPCS) LOOK_BY_NAME[NPCS[id].n] = NPCS[id].look;
+LOOK_BY_NAME["守祠人"] = "scr";
 ui.portraitFor = (who) => { const k = LOOK_BY_NAME[who] || (who === P.name ? heroKind : null); return k ? portrait(gfx.renderer, k) : null; };
 
 /* ---------- 存档 ---------- */
