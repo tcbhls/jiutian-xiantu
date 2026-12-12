@@ -150,30 +150,30 @@ export function buildOpenTalk(G) {
     },
 
     hss(S, A) {
-      const who = "鬼市货郎";
+      const who = "鬼市货郎", price = n => Math.ceil(n * G.BOARD.discount("black"));
       const ops = [
-        ["买【赤炎灵珠】法器（260 灵石）", () => {
+        ["买【赤炎灵珠】法器（" + price(260) + " 灵石）", () => {
           if (hasGear(S, "b_fire_orb")) return A.say(who, ["（他嘿嘿低笑）赤炎珠只有一颗，已经在客官身上了。"]);
-          if (S.coin < 260) return A.say(who, ["鬼市规矩，一手交灵石一手交货，概不讲价。"]);
-          S.flags.ghostBought = 1; S.coin -= 260; rewardGear(G, "b_fire_orb", true);
+          if (S.coin < price(260)) return A.say(who, ["鬼市规矩，一手交灵石一手交货，概不讲价。"]);
+          S.flags.ghostBought = 1; S.coin -= price(260); rewardGear(G, "b_fire_orb", true);
           A.say(who, ["（一团火光自他袖中飞出，化作赤红宝珠绕你肩头盘旋）天工城流出来的好货，攻伐时自带火煞！"]);
         }],
-        ["淘古剑丸秘卷 · 《斩仙飞剑引》（180 灵石）", () => {
+        ["淘古剑丸秘卷 · 《斩仙飞剑引》（" + price(180) + " 灵石）", () => {
           if (S.gf && S.gf.gf_gourd_slay) return A.say(who, ["那卷斩仙剑诀孤本你已经参透了，贪多嚼不烂。"]);
-          if (S.coin < 180) return A.say(who, ["古剑修斩首秘术，一百八十灵石分文不让。"]);
-          S.flags.ghostBought = 1; S.coin -= 180; G.EQ.learnGongfa("gf_gourd_slay");
+          if (S.coin < price(180)) return A.say(who, ["古剑修斩首秘术，还差些灵石。"]);
+          S.flags.ghostBought = 1; S.coin -= price(180); G.EQ.learnGongfa("gf_gourd_slay");
           A.say(who, ["（他摸出一卷泛黄兽皮塞入你袖中）此诀专攻首领死穴，剑出必暴击！可在菜单「功法」页装入任意技能槽。"]);
         }],
-        ["赌石盲盒 · 摸一件蒙尘古物（90 灵石）", () => {
-          if (S.coin < 90) return A.say(who, ["九十灵石买不了吃亏，凑够再来。"]);
-          S.flags.ghostBought = 1; S.coin -= 90; const r = Math.random();
+        ["赌石盲盒 · 摸一件蒙尘古物（" + price(90) + " 灵石）", () => {
+          if (S.coin < price(90)) return A.say(who, ["小赌怡情，凑够再来。"]);
+          S.flags.ghostBought = 1; S.coin -= price(90); const r = Math.random();
           if (r < 0.28 && !hasGear(S, "w_chitong_saber")) { rewardGear(G, "w_chitong_saber", false); A.say(who, ["（石壳剥落，竟露出一口赤光凛凛的【赤铜战刀】！货郎眼角直抽）……客官好毒的眼力！"]); }
           else if (r < 0.55) { bagAdd(S, "iceiron", 2); G.ui.toast("切出 寒冰铁 ×2"); A.say(who, ["寒气森森——竟是两块青云山才有的二阶【寒冰铁】，赚大了！"]); }
           else if (r < 0.8) { bagAdd(S, "cuiti", 1); bagAdd(S, "copper", 2); G.ui.toast("获得 淬体丹×1 · 赤铜矿×2"); A.say(who, ["一枚淬体宝丹加两块赤铜，不算亏！"]); }
           else { bagAdd(S, "iron", 1); G.ui.toast("切出一块凡铁…"); A.say(who, ["（石壳里只有一块锈凡铁）嘿嘿，赌石嘛，总有走眼的时候。"]); }
           G.refreshHud();
         }],
-        ["买寒冰铁×1（65 灵石）", () => { if (S.coin < 65) return A.say(who, ["灵石不够。"]); S.flags.ghostBought = 1; S.coin -= 65; bagAdd(S, "iceiron", 1); G.ui.toast("购得 寒冰铁 +1"); G.refreshHud(); }],
+        ["买寒冰铁×1（" + price(65) + " 灵石）", () => { if (S.coin < price(65)) return A.say(who, ["灵石不够。"]); S.flags.ghostBought = 1; S.coin -= price(65); bagAdd(S, "iceiron", 1); G.ui.toast("购得 寒冰铁 +1"); G.refreshHud(); }],
         ["告辞", null]
       ];
       return { who, lines: ["（斗篷人缩在西墙阴影里，压着嗓子）黄沙城独眼老七门下走货，天亮即散。客官瞧上哪件，莫问出处。"], ops };

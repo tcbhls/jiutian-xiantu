@@ -60,20 +60,20 @@ export function createMarket4(G,{commit,show,teach,move,fight,dialog}) {
     ]);
   }
   function broker() {
-    const s = G.S, f = s.flags, ops = [], cost = f.ghostBought ? 150 : 300;
+    const s = G.S, f = s.flags, ops = [], price = n => Math.ceil(n*G.BOARD.discount("black")), cost = price(f.ghostBought ? 150 : 300);
     if (!f.c4_dyq) ops.push(["买暗账线索 · " + cost + " 灵石",() => {
       if (f.c4_dyq || !pay(s,cost)) return;
       f.c4_dyq = 1; commit(); show(dyq,L.clue);
     }],["打服黑市护卫",() => fight("thug","black_thug",-9,0)]);
     else ops.push(["再问暗账去向",() => show(dyq,L.clue)]);
-    if (!s.moveArts.ma_shadow) ops.push(["购血影瞬步 · 360 灵石",() => {
-      if (!s.moveArts.ma_shadow && pay(s,360)) { move("ma_shadow"); commit(); }
+    if (!s.moveArts.ma_shadow) ops.push(["购血影瞬步 · " + price(360) + " 灵石",() => {
+      if (!s.moveArts.ma_shadow && pay(s,price(360))) { move("ma_shadow"); commit(); }
     }]);
-    if (!s.gf.gf_misc_dragon_trap) ops.push(["购天机困龙阵 · 420 灵石",() => {
-      if (!s.gf.gf_misc_dragon_trap && pay(s,420)) { teach("gf_misc_dragon_trap"); commit(); }
+    if (!s.gf.gf_misc_dragon_trap) ops.push(["购天机困龙阵 · " + price(420) + " 灵石",() => {
+      if (!s.gf.gf_misc_dragon_trap && pay(s,price(420))) { teach("gf_misc_dragon_trap"); commit(); }
     }]);
-    ops.push(["黑市原石赌石 · 80 灵石",() => {
-      if (!pay(s,80)) return;
+    ops.push(["黑市原石赌石 · " + price(80) + " 灵石",() => {
+      if (!pay(s,price(80))) return;
       const roll = Math.random(), id = roll < .18 ? "star_iron" : roll < .55 ? "iceiron" : "iron";
       A.give({bag:{[id]:1}}); commit();
     }]);

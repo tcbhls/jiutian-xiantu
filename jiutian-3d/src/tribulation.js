@@ -58,7 +58,7 @@ export function createTribulation(G, setBreaking, breakthrough) {
       }
       else if (S.realm > 0 && P.medT > 1) {
         const R = REALMS[S.realm], need = R.need || 1000, lm = curMap().id === "sect" ? 1.6 : 1, rk = S.sect ? 1 + RANKS[S.sect.rank].bonus : 1, dl = S.flags.daolv ? 1.1 : 1;
-        P.medXp += need / (30 + 14 * S.realm) / 16 * 3 * lm * rk * dl * (1 + eq.cult + (S.dust?.cult||0)) * dt;
+        P.medXp += need / (30 + 14 * S.realm) / 16 * 3 * lm * rk * dl * (1 + eq.cult + (S.dust?.cult||0)) * (1+G.HOME.stats().cult) * G.BOARD.trainMul() * dt;
         if (P.medXp >= 5) { const n = Math.floor(P.medXp); P.medXp -= n; gainXp(n, true); ui.float("+" + n + " 修为", { x: P.x, y: P.y + 2.0, z: P.z }, "info"); }
       }
       refreshHud();

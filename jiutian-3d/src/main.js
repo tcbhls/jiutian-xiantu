@@ -91,9 +91,9 @@ function setHeroLook(kind, force) {
 }
 setHeroLook("hero");
 function applyRealm(full) {
-  const r = REALMS[S.realm], eq = calcEquipStats(S);
-  P.maxHp = r.hp + eq.hp; P.maxMp = r.mp + eq.mp;
-  P.atk = Math.round((r.atk + eq.atk) * (typeof PETS !== "undefined" && PETS.active() ? 1.08 : 1));
+  const r = REALMS[S.realm], eq = calcEquipStats(S), home = G.HOME.stats();
+  P.maxHp = r.hp + eq.hp + home.hp; P.maxMp = r.mp + eq.mp;
+  P.atk = Math.round((r.atk + eq.atk + home.atk) * (typeof PETS !== "undefined" && PETS.active() ? 1.08 : 1));
   if (full) { P.hp = P.maxHp; P.mp = P.maxMp; }
   P.hp = clamp(finite(P.hp, P.maxHp), 0, P.maxHp); P.mp = clamp(P.mp, 0, P.maxMp); P.shield = clamp(P.shield, 0, P.maxHp);
 }
@@ -408,7 +408,7 @@ function killFoe(f) {
   const coin = Math.round(rnd(f.d.coin[0], f.d.coin[1])); if (coin) { S.coin += coin; ui.float("+" + coin + " 灵石", { x: f.x, y: f.a.root.position.y + 1.4, z: f.z }, "info"); sfx.coin(); }
   gainXp(f.d.xp);
   if (Math.random() < (f.d.elite || f.d.boss ? 1 : 0.14)) { S.pot++; ui.toast("拾得回春丹"); }
-  for (const [id, p] of f.d.drop || []) if (Math.random() < p) { bagAdd(S, id, 1); ui.toast("拾得 " + ITEMS[id].n); }
+  for (const [id, p] of f.d.drop || []) if (Math.random() < p * G.BOARD.dropMul()) { bagAdd(S, id, 1); ui.toast("拾得 " + ITEMS[id].n); }
   if (f.kind === "boss") {
     if (grantGear(S, "w_likun_saber", false)) ui.toast("夺得神兵 · 【凶兵·黑鳞断岳刀】（菜单「装备」可换刀修）");
     EQ.learnGongfa("gf_saber_blood");
@@ -562,11 +562,12 @@ function doUse() {
   if (u.t === "herb") {
     const k = u.h.kind, itemId = k === "red" ? "redherb" : ORE_KINDS[k] ? k : "herb", isOre = !!ORE_KINDS[k];
     u.h.g.visible = false; u.h.respawn = k === "iceiron" ? 110 : k === "red" ? 90 : 70;
-    bagAdd(S, itemId, 1);
-    if (PETS.active() && Math.random() < 0.5) { bagAdd(S, itemId, 1); ui.toast("灵兽多寻得一份"); }
+    const extra = PETS.active() && Math.random()<.5 ? 1 : 0;
+    const amount = 1 + extra + (isOre ? 0 : G.BOARD.harvest());
+    bagAdd(S,itemId,amount); if (extra) ui.toast("灵兽多寻得一份");
     isOre ? sfx.hit(false) : sfx.pickup();
     isOre ? fx.sparkle(u.h.x, u.h.g.position.y + 0.35, u.h.z, 0xffe29a, 10) : fx.leaves(u.h.x, u.h.g.position.y + 0.3, u.h.z);
-    ui.float(`${ITEMS[itemId].n} +1`, { x: u.h.x, y: u.h.g.position.y + 1, z: u.h.z }, "info");
+    ui.float(`${ITEMS[itemId].n} +${amount}`, { x: u.h.x, y: u.h.g.position.y + 1, z: u.h.z }, "info");
     checkQuests(); return;
   }
   if (u.t === "chest") { const c = u.c; c.open = true; S.chest[c.id] = 1; sfx.open(); sfx.quest(); fx.sparkle(c.x, c.g.position.y + 0.6, c.z, 0xffe9a0, 18); API.give(c.loot); save(); return; }
