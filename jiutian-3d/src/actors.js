@@ -3,7 +3,7 @@
 //       交领右衽、宽袖、长裙下摆随腿摆动；剑客佩剑鞘，脱战收剑、入战拔剑；
 //       NPC 各有待机神态（叉腰、拢手、负手、抱臂、按剑、拄杖捋须、持枪），对话时有手势、点头与口型。
 // 四足：狼带颈、可张合的下颌、两节腿、三节尾，小跑为对角步态。
-import { THREE, VB, makeActorMat, glowMat, LAYER_FX } from "./gfx.js";
+import { THREE, VB, vcMat, makeActorMat, glowMat, LAYER_FX } from "./gfx.js";
 import { getRuyiStageGeo } from "./ruyi-meshes.js";
 import { getV080MeshGeo } from "./special-weapon-meshes.js";
 
@@ -542,7 +542,8 @@ function buildRelic(kind, mat, body, chest, d) {
 export function makeHumanoid(kind, over) {
   const L = Object.assign({}, lookOf(kind), over), mat = makeActorMat();
   if (L.ghost) { mat.transparent = true; mat.opacity = 0.62; }                // 黑影：半透明
-  const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
+  const root = new THREE.Group(), bodyPivot = new THREE.Group(), body = new THREE.Group();
+  root.add(bodyPivot); bodyPivot.add(body);
   const sc = L.big || 1; body.scale.setScalar(sc);
   const SK = L.skin || SKIN, SK2 = L.skin2 || SKIN2;
   const fem = !!L.fem, w = fem ? 0.34 : 0.4, d = fem ? 0.22 : 0.25, none = L.skirt === "none", long = !none && L.skirt !== "mid";
@@ -1037,7 +1038,7 @@ export function makeHumanoid(kind, over) {
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.34 * sc, 10), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.28, depthWrite: false }));
   shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.03; shadow.layers.set(LAYER_FX); root.add(shadow);
 
-  const A = { root, body, pelvis, hip: pelvis, torso: chest, chest, head, eyes, mouth, ribbon, hairBack, cape, relic, gourd, gourdGlow, gourdSwords, swordBoxObj, flap, flapR0,
+  const A = { root, bodyPivot, body, pelvis, hip: pelvis, torso: chest, chest, head, eyes, mouth, ribbon, hairBack, cape, relic, gourd, gourdGlow, gourdSwords, swordBoxObj, flap, flapR0,
     armL: armL.sh, armR: armR.sh, foreL: armL.el, foreR: armR.el, legL: legL.hip, legR: legR.hip, shinL: legL.knee, shinR: legR.knee,
     weapon, blade, sheath, hilt, earPin, rodFx, whiskTail, leftFingerFx, superArmorFx, offhandSword, specialWeaponFx, mat, scale: sc, kind, look: L, t: Math.random() * 10, clock: Math.random() * 10, flash: 0,
     blink: 1 + Math.random() * 3, drawn: hilt ? 0 : 1, sheathable: !!hilt };
@@ -1052,7 +1053,7 @@ const HOLD = { spear: 1, trident: 1, staff: 1, fish_rod: 1, jade_ruyi: 1, bow: 1
 const isPole = (w) => w === "spear" || w === "trident" || w === "staff" || w === "fish_rod" || w === "mage_staff" || w === "broom" || w === "hoe" || w === "ruyi";
 
 /* 关节姿态：s* 肩，e* 肘，h* 髋，k 膝；L/R 为左右；wx/wy/wz 为右手兵器三维握角 */
-function newPose() { return { bob: 0, by: 0, lean: 0, brz: 0, brx: 0, tw: 0, cx: 0, cz: 0, hx: 0, hy: 0, hz: 0,
+function newPose() { return { spinY: 0, shiftZ: 0, bob: 0, by: 0, lean: 0, brz: 0, brx: 0, tw: 0, cx: 0, cz: 0, hx: 0, hy: 0, hz: 0,
   lsx: 0, lsy: 0, lsz: -0.08, lex: -0.15, lez: 0, rsx: 0, rsy: 0, rsz: 0.08, rex: -0.15, rez: 0,
   lhx: 0, lhz: 0, lk: 0.04, rhx: 0, rhz: 0, rk: 0.04, wx: 0, wy: 0, wz: 0, eye: 1, mouth: 0 }; }
 const ARMK = ["lsx", "lsy", "lsz", "lex", "lez", "rsx", "rsy", "rsz", "rex", "rez"];
@@ -1128,9 +1129,17 @@ function demeanor(p, A, T, armed) {
   }
 }
 
-/** 每帧姿态。st = { speed 0..1, attack: {i 第几段, t 0..1} | null, dash, hurt, dead, cast, sit, aim 0..1,
- *  armed 拔剑, talk 在对话中, speak 正在说话, look 头部偏转（弧度） } */
+// 未接入新招式的动作沿用既有的关键帧与握姿。
+const LEGACY_POSE = {
+  spin_cleave: 1, leap_execution: 2, staff_sky_ritual: 2, whisk_turn: 0,
+  iron_heavy_sweep: 1, iron_overhead_crush: 2, rod_down: 2, rod_spin360: 1,
+  rod_extend_thrust: 0, ruyi_vault: 0, ruyi_spin360: 1, ruyi_pillar_smash: 2,
+  duanyue_abyss_slam: 2, qm_backstab_x: 1, qm_sheath_detonate: 0, lh_dragon_judgement: 2
+};
 const SPIRIT_POSES = { sb_duanyue: "greatsaber", sb_qingming: "sword", sb_bihai: "sword", sb_wuya: "gourd", sb_longhun: "staff_cast", sb_zhenhai: "fist" };
+/** 每帧姿态。主角 st.attack = { i, n, t, hitAt, motion, weaponId, styleId }，非攻击时为 null。
+ *  i 从 0 开始，t 与 hitAt 均为归一化进度；旧角色仍可只传 i、t。
+ *  A.driveMotion(p, attack, A) 可按招式覆盖姿态，p.spinY 为弧度，p.shiftZ 为局部前移量。 */
 export function animateHumanoid(A, dt, st) {
   const L = A.look, sp = st.speed || 0;
   A.t += dt * (0.6 + sp * 1.4); A.clock += dt;
@@ -1221,8 +1230,10 @@ export function animateHumanoid(A, dt, st) {
     if (L.weapon === "broom") aimW(p, -1.15);
     p.lean = lerp(p.lean, -0.1, k); p.bob += k * 0.05; p.mouth = Math.max(p.mouth, k * 0.4);
   }
-  if (st.attack) {         // 三段攻势：剑/刀/拳/法各有发力动作（wy>0 外展避头、转腰避胸腹裙摆、悬锋避地）
-    const a = clamp01(st.attack.t), i = st.attack.i, style = SPIRIT_POSES[L.atkStyle] || L.atkStyle || "sword";
+  if (st.attack) {
+    // 仅为旧关键帧选兼容姿态，不改动作接口收到的真实段号。
+    const i = LEGACY_POSE[st.attack.motion] ?? st.attack.i;
+    const a = clamp01(st.attack.t), style = SPIRIT_POSES[L.atkStyle] || L.atkStyle || "sword";
     const wind = clamp01(a / 0.28), hit = clamp01((a - 0.28) / 0.3), rec = clamp01((a - 0.58) / 0.42);
     if (style === "fist") {
       // 体修专属五段贴身武道：寸拳直轰 → 拧腰摆拳 → 铁山靠沉肩顶肘 → 旋身提膝鞭腿 → 跃空双拳崩山震地！
@@ -1622,8 +1633,11 @@ export function animateHumanoid(A, dt, st) {
   A.blink -= dt;
   if (A.blink < 0) { p.eye = Math.min(p.eye, 0.12); if (A.blink < -0.12) A.blink = 1.8 + Math.random() * 3.5; }
 
-  // 应用
+  // 动作层按 motion 和 hitAt 驱动整身。旋转用连续弧度，位移沿角色局部前向，不改变逻辑坐标。
+  if (st.attack) A.driveMotion?.(p, st.attack, A);
   const sc = A.scale;
+  A.bodyPivot.rotation.y = p.spinY;
+  A.bodyPivot.position.z = p.shiftZ * sc;
   A.body.position.y = (p.bob + p.by) * sc;
   A.body.rotation.set(p.brx + p.lean, 0, p.brz);
   A.pelvis.rotation.set(0, p.tw * 0.3, 0);
@@ -1937,11 +1951,61 @@ export function makeFlyingSword(blade = 0xcfe6f2) {
 }
 
 /* ---------- 遮挡剪影 ---------- */
-export function addSilhouette(A, color) {
-  const mat = new THREE.MeshBasicMaterial({ color, depthFunc: THREE.GreaterDepth, depthWrite: false });
-  const list = [];
-  A.root.traverse((o) => { if (o.isMesh && o.material === A.mat && o.userData.sil) list.push(o); });
-  for (const m of list) { m.renderOrder = 2; const s = new THREE.Mesh(m.geometry, mat); s.renderOrder = 1; s.layers.set(LAYER_FX); s.frustumCulled = false; m.parent.add(s); }
+// 0 留给场景，1 留给主角。其余角色轮用 2～254；只在挂接时处理，不逐帧遍历。
+let nextStencil = 2;
+const stencilOwner = new WeakMap(), localParts = new WeakSet();
+function bindPartMaterial(mat, owner) {
+  if (!mat || mat.transparent || !mat.depthWrite) return mat;
+  if (owner.materials.has(mat)) return owner.materials.get(mat);
+  // 躯干用角色独占材质（受击闪白仍操作 A.mat）。其余部件可能使用场景共享材质。
+  if (localParts.has(mat) && mat.stencilRef === owner.ref) return mat;
+  const ownBody = mat === owner.body && mat !== vcMat && !mat.userData.sharedMat && !localParts.has(mat);
+  const local = ownBody ? mat : mat.clone();
+  delete local.userData.sharedMat;
+  local.stencilWrite = true; local.stencilRef = owner.ref;
+  local.stencilFunc = THREE.AlwaysStencilFunc; local.stencilZPass = THREE.ReplaceStencilOp;
+  owner.materials.set(mat, local); localParts.add(local);
+  return local;
+}
+
+function onPartAdded(event) {
+  bindPart(event.child, stencilOwner.get(event.target));
+}
+
+function bindPart(node, owner) {
+  if (node.userData.isSilhouette || stencilOwner.get(node) === owner) return;
+  stencilOwner.set(node, owner);
+  // 子节点事件不冒泡：手腕、背饰挂点以及换装后重新挂接的飞剑都要继承归属。
+  node.addEventListener("childadded", onPartAdded);
+  if (node.isMesh) {
+    const mat = node.material;
+    node.material = Array.isArray(mat) ? mat.map(m => bindPartMaterial(m, owner)) : bindPartMaterial(mat, owner);
+    if (node.material !== mat) delete node.userData.sharedMat;
+    // 场景先写深度，所有角色再写最近片元的身份，最后统一画剪影。
+    node.renderOrder = 2;
+    if (node.userData.sil) {
+      let proxy = node.children.find(c => c.userData.isSilhouette);
+      if (!proxy) {
+        proxy = new THREE.Mesh(node.geometry, owner.silMat);
+        proxy.userData.isSilhouette = proxy.userData.sharedGeo = true;
+        proxy.renderOrder = 3; proxy.layers.set(LAYER_FX);
+        node.add(proxy);
+      } else proxy.material = owner.silMat;
+    }
+  }
+  for (const child of node.children) bindPart(child, owner);
+}
+
+export function addSilhouette(A, color, ref) {
+  if (ref == null) { ref = nextStencil; nextStencil = nextStencil === 254 ? 2 : nextStencil + 1; }
+  const silMat = new THREE.MeshBasicMaterial({
+    color, depthFunc: THREE.GreaterDepth, depthWrite: false,
+    stencilWrite: true, stencilWriteMask: 0, stencilRef: ref, stencilFunc: THREE.NotEqualStencilFunc,
+    polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -1
+  });
+  const owner = { ref, body: A.mat, materials: new WeakMap(), silMat };
+  A.mat = bindPartMaterial(A.mat, owner);
+  bindPart(A.root, owner);
 }
 
 /* ---------- 可采集的灵草与三阶差异化矿脉 ---------- */

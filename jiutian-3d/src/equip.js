@@ -1,5 +1,6 @@
+import { live, within, strip } from "./combat-shapes.js";
 import { SPECIAL_WEAPONS, specialOf, spiritSlots, createSpecialRuntime } from "./special-weapons.js";
-// 装备与六大修行路线普攻系统：剑修(4段) / 刀修(3段霸体破甲) / 棍修(如意金箍棒进化) / 养剑葫芦(4段剑意齐射) / 纯法修(3段灵阵天象) / 体修(5段拳肘腿肉搏)。
+// 装备与六大修行路线普攻系统：剑修(4段) / 刀修(4段破军) / 棍修(如意金箍棒进化) / 养剑葫芦(4段剑意齐射) / 纯法修(灵杖2段/拂尘4段) / 体修(5段拳肘腿肉搏)。
 // 主动神通解耦准则：普通武器仅决定「修行路线与普攻形态」，Q/E/U 三槽技能由【功法系统】(gongfa.js) 自由修炼与装配；唯【如意金箍棒】等特殊奇兵自带器灵专属 Q/E 神通。
 import { ITEMS, bagCount, bagAdd, svgSlotIcon, coinIcon, resolveIconUrl } from "./items.js";
 import { VFX_ASSETS } from "./fx.js";
@@ -25,20 +26,21 @@ export const STYLES = {
     desc: "【四段轻灵剑诀】斜削 → 反腕挑云 → 弓步穿心直刺(高暴破招) → 旋身剑花斩出离体半月剑气！",
     atkIc: resolveIconUrl("icons/skills/atk.svg"),
     atk: [
-      { dur: 0.29, hit: 0.11, range: 2.05, arc: 1.25, mul: 0.92, lunge: 3.2, kb: 2.6 },
-      { dur: 0.30, hit: 0.12, range: 2.15, arc: 1.55, mul: 1.02, lunge: 3.2, kb: 2.8 },
-      { dur: 0.34, hit: 0.13, range: 2.85, arc: 0.72, mul: 1.38, lunge: 5.4, kb: 4.5, thrust: 1 },
-      { dur: 0.52, hit: 0.22, range: 2.45, arc: 2.10, mul: 1.65, lunge: 3.6, kb: 5.8, wave: 1 }
+      { motion: "slash_r", dur: 0.29, hit: 0.11, range: 2.05, arc: 1.25, mul: 0.92, lunge: 3.2, kb: 2.6 },
+      { motion: "upward_l", dur: 0.30, hit: 0.12, range: 2.15, arc: 1.55, mul: 1.02, lunge: 3.2, kb: 2.8 },
+      { motion: "lunge_thrust", dur: 0.34, hit: 0.13, range: 2.85, arc: 0.72, mul: 1.38, lunge: 5.4, kb: 4.5, thrust: 1 },
+      { motion: "spin_wave", dur: 0.52, hit: 0.22, range: 2.45, arc: 2.10, mul: 1.65, lunge: 3.6, kb: 5.8, wave: 1 }
     ]
   },
   saber: {
     n: "刀修", short: "霸刀",
-    desc: "【三段霸体破甲刀】挥刀期间自带三成霸体减伤；拖刀沉劈 → 反手撩天碎甲 → 踏步断岳十字烈焰斩！",
+    desc: "【四段破军刀】挥刀霸体减伤三成；沉劈碎甲 → 贴身反撩 → 旋身横扫 → 跃步断岳！",
     atkIc: ATK_ICONS.saber,
     atk: [
-      { dur: 0.42, hit: 0.17, range: 2.30, arc: 1.50, mul: 1.28, lunge: 3.4, kb: 4.8 },
-      { dur: 0.44, hit: 0.18, range: 2.50, arc: 1.95, mul: 1.46, lunge: 3.8, kb: 5.4 },
-      { dur: 0.66, hit: 0.31, range: 2.90, arc: 1.75, mul: 2.48, lunge: 5.8, kb: 8.5 }
+      { motion: "heavy_open", dur: .46, hit: .23, range: 2.4, arc: 1.55, mul: 1.48, lunge: 3.8, kb: 3.2, brk: 3 },
+      { motion: "swift_up", dur: .23, hit: .08, range: 2.35, arc: 1.7, mul: .83, lunge: 4.4, kb: 2.4 },
+      { motion: "spin_cleave", dur: .28, hit: .12, range: 2.55, arc: Math.PI, mul: .99, lunge: 2.8, kb: 3.5 },
+      { motion: "leap_execution", dur: .68, hit: .34, range: 2.95, arc: 1.75, mul: 2.38, lunge: 6, kb: 8.5, brk: 4.5 }
     ]
   },
   gourd: {
@@ -46,20 +48,19 @@ export const STYLES = {
     desc: "【四段逍遥御剑指】右手负后、左手剑指遥控飞剑穿刺回灵；每命中 4 次凝聚【满盈剑意】自动齐射三柄破空灵剑！",
     atkIc: ATK_ICONS.gourd,
     atk: [
-      { dur: 0.28, hit: 0.09, range: 9.2, mul: 0.88, lunge: 0.3, kb: 2.2 },
-      { dur: 0.28, hit: 0.09, range: 9.2, mul: 0.94, lunge: 0.3, kb: 2.4 },
-      { dur: 0.38, hit: 0.13, range: 9.5, mul: 0.78, count: 2, lunge: -0.4, kb: 3.0 },
-      { dur: 0.46, hit: 0.16, range: 9.8, mul: 1.28, pierce: 3, lunge: -1.4, kb: 4.2 }
+      { motion: "finger_point", dur: 0.28, hit: 0.09, range: 9.2, mul: 0.88, lunge: 0.3, kb: 2.2 },
+      { motion: "finger_flick", dur: 0.28, hit: 0.09, range: 9.2, mul: 0.94, lunge: 0.3, kb: 2.4 },
+      { motion: "finger_taiji", dur: 0.38, hit: 0.13, range: 9.5, mul: 0.78, count: 2, lunge: -0.4, kb: 3.0 },
+      { motion: "finger_volley_backstep", dur: 0.46, hit: 0.16, range: 9.8, mul: 1.28, pierce: 3, lunge: -1.4, kb: 4.2 }
     ]
   },
   mage: {
     n: "纯法修", short: "引灵", ranged: 1,
-    desc: "【三段天地引灵术】双星交错灵弹(回灵) → 顿杖/拂尘引爆目标脚下扩散灵环 → 擎杖召唤天降五行法阵轰炸！",
+    desc: "【两段玄法】挥杖点射三颗追踪星弹回灵 → 驻足擎杖，天降五行大阵！",
     atkIc: ATK_ICONS.mage,
     atk: [
-      { dur: 0.34, hit: 0.12, range: 9.6, mul: 0.62, count: 2, lunge: 0.1, kb: 2.0 },
-      { dur: 0.40, hit: 0.15, range: 9.6, mul: 1.18, pulse: 2.2, lunge: -0.5, kb: 3.5 },
-      { dur: 0.54, hit: 0.22, range: 10.0, mul: 1.78, sky: 2.6, lunge: -1.2, kb: 5.0 }
+      { motion: "staff_point_volley", dur: .38, hit: .09, range: 9.6, mul: .465, count: 3, lunge: .1, kb: 1.25 },
+      { motion: "staff_sky_ritual", dur: .67, hit: .39, range: 10, mul: 2.05, sky: 2.6, lunge: 0, kb: 5 }
     ]
   },
   body: {
@@ -67,11 +68,34 @@ export const STYLES = {
     desc: "【五段狂暴贴身武道】寸拳 → 摆拳 → 铁山靠沉肩破招 → 旋风扫腿 → 双拳气血崩山！拳拳回血，极速压制。",
     atkIc: ATK_ICONS.body,
     atk: [
-      { dur: 0.22, hit: 0.08, range: 1.75, arc: 1.30, mul: 0.86, lunge: 4.4, kb: 3.0 },
-      { dur: 0.23, hit: 0.09, range: 1.80, arc: 1.50, mul: 0.96, lunge: 4.0, kb: 3.2 },
-      { dur: 0.28, hit: 0.11, range: 1.95, arc: 1.40, mul: 1.28, lunge: 5.6, kb: 5.5, shoulder: 1 },
-      { dur: 0.31, hit: 0.12, range: 2.25, arc: 3.14, mul: 1.22, lunge: 3.2, kb: 4.2, kick: 1 },
-      { dur: 0.50, hit: 0.22, range: 2.70, arc: 3.14, mul: 2.28, lunge: 5.0, kb: 8.0, fin: 1 }
+      { motion: "jab_r", dur: 0.22, hit: 0.08, range: 1.75, arc: 1.30, mul: 0.86, lunge: 4.4, kb: 3.0 },
+      { motion: "hook_l", dur: 0.23, hit: 0.09, range: 1.80, arc: 1.50, mul: 0.96, lunge: 4.0, kb: 3.2 },
+      { motion: "shoulder_ram", dur: 0.28, hit: 0.11, range: 1.95, arc: 1.40, mul: 1.28, lunge: 5.6, kb: 5.5, shoulder: 1 },
+      { motion: "spin_kick", dur: 0.31, hit: 0.12, range: 2.25, arc: 3.14, mul: 1.22, lunge: 3.2, kb: 4.2, kick: 1 },
+      { motion: "sky_double_slam", dur: 0.50, hit: 0.22, range: 2.70, arc: 3.14, mul: 2.28, lunge: 5.0, kb: 8.0, fin: 1 }
+    ]
+  }
+};
+
+// 同一道统共用功法与加成，武器只覆盖招式。重战刀的蓄力和伤害同步增长。
+const weaponStyles = {
+  w_chitong_saber: {
+    ...STYLES.saber, short: "战刀",
+    atk: [
+      { ...STYLES.saber.atk[0], dur: .56, hit: .3, mul: 1.81, range: 2.6 },
+      { ...STYLES.saber.atk[1], dur: .27, hit: .1, mul: .87 },
+      { ...STYLES.saber.atk[2], dur: .32, hit: .14, mul: 1.16, range: 2.8 },
+      { ...STYLES.saber.atk[3], dur: .76, hit: .42, mul: 2.72, range: 3.2, kb: 9.5 }
+    ]
+  },
+  w_fuchen: {
+    ...STYLES.mage, short: "云帚",
+    desc: "【四段太极云帚】柔挥引气 → 圈云震风退敌 → 回身洒尘 → 太清破障灵波！",
+    atk: [
+      { motion: "whisk_sweep", dur: .30, hit: .11, range: 9.6, mul: .87, count: 1, lunge: .5, kb: 2 },
+      { motion: "whisk_circle_wind", dur: .34, hit: .14, range: 9.6, mul: 1.03, pulse: 2.2, lunge: -.5, kb: 3.5 },
+      { motion: "whisk_turn", dur: .32, hit: .12, range: 9.6, mul: .54, count: 2, lunge: .4, kb: 2 },
+      { motion: "whisk_palm_wave", dur: .47, hit: .22, range: 10, mul: 1.70, lunge: -1.2, kb: 5 }
     ]
   }
 };
@@ -165,7 +189,12 @@ export function curStyleId(S) {
   if (!S?.eq || EQUIP[S.eq.w]?.slot !== "w") ensureEquip(S);
   return (EQUIP[S.eq.w] && EQUIP[S.eq.w].style) || "sword";
 }
-export const curStyle = (S) => specialOf(S) || STYLES[curStyleId(S)] || STYLES.sword;
+export function styleForWeapon(id) {
+  const it = EQUIP[id];
+  if (it?.slot !== "w") return STYLES.sword;
+  return SPECIAL_WEAPONS[it.special] || weaponStyles[id] || STYLES[it.style] || STYLES.sword;
+}
+export const curStyle = S => styleForWeapon(S?.eq?.w);
 export function hasGear(S, id) { ensureEquip(S); return S.gear.includes(id); }
 
 const STYLE_LEARN_HINTS = {
@@ -344,10 +373,11 @@ export function createEquipRuntime(G) {
 
   /** 六大修行路线差异化普攻命中帧 */
   function onAttackHit(i) {
-    const S = G.S, P = G.P, sid = curStyleId(S), st = STYLES[sid];
-    if (specialOf(S)) return special.attack(i);
+    const S = G.S, P = G.P, sid = curStyleId(S), st = curStyle(S);
+    if (!st.atk[i]) return;
+    if (st.special) return special.attack(i);
     if (sid === "rod") return handleRodAttack(G, i, { dealHit });
-    const a = st.atk[i] || st.atk[0];
+    const a = st.atk[i];
     const dx0 = Math.sin(P.face), dz0 = Math.cos(P.face);
 
     // 1. 养剑葫芦：四段左手剑指御剑（自背部葫芦口绕弧线穿刺）+ 4层【剑意】品字形鎏金三剑齐飞！
@@ -403,78 +433,67 @@ export function createEquipRuntime(G) {
       return;
     }
 
-    // 2. 纯法修：一式太极双星弹 → 二式顿杖立体符文灵环/拂尘清风 → 三式立体八卦天象阵盘+灵柱轰落
+    // 2. 灵杖、拂尘共用法修道统，以当前招式决定弹道和结算。
     if (sid === "mage") {
-      const w = EQUIP[S.eq.w], isThunder = w && w.proc === "thunder", isWhisk = w && w.look.weapon === "whisk";
-      const tg = nearestFoe(10.2, 1.25);
+      const w = EQUIP[S.eq.w], thunder = w.proc === "thunder", whisk = w.proc === "whisk_wind";
+      const tg = nearestFoe(a.range, 1.25);
+      const tx = tg?.x ?? P.x + dx0 * 4.2, tz = tg?.z ?? P.z + dz0 * 4.2, ty = G.groundH(tx, tz);
+      const col = thunder ? 0xd09eff : whisk ? 0xa8f4ff : 0x7fe8ff;
+      function magicHit(f, dx, dz, mp) {
+        P.combat = 4; P.mp = Math.min(P.maxMp, P.mp + mp);
+        dealHit(f, a.mul, dx, dz, a.kb);
+      }
       G.sfx.cast();
-      if (i === 0) {
-        for (const sgn of [-1, 1]) {
-          const ang = P.face + sgn * 0.16, dx = Math.sin(ang), dz = Math.cos(ang);
+      if (a.count) {
+        // 灵杖三弹依次出膛，拂尘回身时双弧并发。飞行物统一由换装、切图清理。
+        const aim = tg ? Math.atan2(tx - P.x, tz - P.z) : P.face;
+        if (a.motion === "whisk_turn") G.fx.slashArc(P.x, P.y, P.z, P.face, { palette: "sword", radius: 2, arc: Math.PI * 1.6, dir: -1, life: .24 });
+        for (let n = 0; n < a.count; n++) {
+          const side = n - (a.count - 1) / 2, angle = aim + side * .16;
+          const dx = Math.sin(angle), dz = Math.cos(angle);
           G.fx.projectile({
-            kind: "starbolt", spinDir: sgn, curve: sgn * 0.24,
-            x: P.x + dx * 0.45, y: P.y + 1.12, z: P.z + dz * 0.45, dx, dz, speed: 17.8, life: 0.72, h: 1.05,
-            color: isThunder ? 0xd09eff : isWhisk ? 0xa8f4ff : 0x7fe8ff,
-            homing: tg ? () => (tg.dead ? null : tg) : null,
+            kind: "starbolt", spinDir: side < 0 ? -1 : 1, curve: side * (whisk ? .64 : .22),
+            delay: whisk ? 0 : n * .065, color: col,
+            x: P.x + dx * .45, y: P.y + 1.12, z: P.z + dz * .45, dx, dz, speed: 17.8, life: .72, h: 1.05,
+            homing: () => live(tg) ? tg : nearestFoe(a.range, 1.25),
             hitTest(x, z, p) {
-              for (const f of [...G.foes]) {
-                if (!f.dead && Math.hypot(f.x - x, f.z - z) < f.d.r + 0.54) {
-                  P.combat = 4; P.mp = Math.min(P.maxMp, P.mp + 3);
-                  dealHit(f, a.mul, p.dx, p.dz, a.kb, false); G.refreshHud(); return true;
+              for (const f of G.foes) {
+                if (live(f) && Math.hypot(f.x - x, f.z - z) < f.d.r + .54) {
+                  magicHit(f, p.dx, p.dz, whisk ? 3 : 2); G.refreshHud(); return true;
                 }
               }
               return false;
             }
           });
         }
-      } else if (i === 1) {
-        // 第二段：脚下顿杖灵环 + 目标处立体扩散符文阵环（太清拂尘额外挥出清风扇面推开近敌）
-        let tx = P.x + dx0 * 3.6, tz = P.z + dz0 * 3.6;
-        if (tg) { tx = tg.x; tz = tg.z; }
-        const ty = G.groundH(tx, tz);
-        const pal = isThunder ? "thunder" : isWhisk ? "sword" : "wood";
-        const col = isThunder ? 0xc896ff : isWhisk ? 0xa6f2ff : 0x7fe8ff;
-        if (isWhisk) {
-          G.fx.slashArc(P.x, P.y, P.z, P.face, { palette: "sword", radius: 2.45, arc: Math.PI * 1.38, life: 0.26 });
-          for (const f of [...G.foes]) if (!f.dead && Math.hypot(f.x - P.x, f.z - P.z) < 2.4 + f.d.r) dealHit(f, 0.55, f.x - P.x, f.z - P.z, 5.0, false);
-        } else {
-          // 顿杖脚下扩开震波符环
-          G.fx.ring(P.x, P.y + 0.08, P.z, 1.55, col, 0.28, true);
+      } else if (a.pulse) {
+        // 圈云劲保留拂尘近身震退和远端符环两重效果。
+        G.fx.slashArc(P.x, P.y, P.z, P.face, { palette: "sword", radius: 2.45, arc: Math.PI * 1.38, life: .26 });
+        G.fx.runeCircle(tx, ty, tz, a.pulse * 1.05, .52, { palette: "sword", texUrl: VFX_ASSETS.thunderRune.url, rotSpeed: 2.8 });
+        G.fx.ring(tx, ty + .14, tz, a.pulse, col, .34, true);
+        G.fx.sparkle(tx, ty + .78, tz, col, 14);
+        for (const f of within(G, { x: tx, z: tz }, a.pulse)) magicHit(f, f.x - tx, f.z - tz, 4);
+        // 主目标恰在符环圆心，最后从施术者向外震退，避免零向量覆盖击退方向。
+        for (const f of within(G, P, 2.4)) {
+          const dx = f.x - P.x, dz = f.z - P.z, d = Math.hypot(dx, dz) || 1;
+          dealHit(f, .55, dx / d, dz / d, 5);
         }
-        G.fx.runeCircle(tx, ty, tz, a.pulse * 1.05, 0.52, { palette: pal, texUrl: VFX_ASSETS.thunderRune.url, rotSpeed: 2.8 });
-        G.fx.ring(tx, ty + 0.14, tz, a.pulse, col, 0.34, true);
-        G.fx.sparkle(tx, ty + 0.78, tz, col, 14);
-        for (const f of [...G.foes]) {
-          if (!f.dead && Math.hypot(f.x - tx, f.z - tz) <= a.pulse + f.d.r) {
-            P.combat = 4; P.mp = Math.min(P.maxMp, P.mp + 4);
-            dealHit(f, a.mul, f.x - tx, f.z - tz, a.kb, false);
-          }
-        }
-        G.refreshHud();
-      } else {
-        // 第三段：立体八卦/五行天象阵盘高空投影 + 灵柱轰落（雷杖天雷 / 拂尘寒潮 / 桃木天火）
-        let tx = P.x + dx0 * 4.2, tz = P.z + dz0 * 4.2;
-        if (tg) { tx = tg.x; tz = tg.z; }
-        const ty = G.groundH(tx, tz);
+      } else if (a.sky) {
         G.sfx.boom();
-        const pal = isThunder ? "thunder" : isWhisk ? "ice" : "fire";
-        const col = isThunder ? 0xd29cff : isWhisk ? 0x9ef0ff : 0xffaa48;
-        G.fx.baguaSkyStrike(tx, ty, tz, a.sky * 0.95, { palette: pal, color: col, life: 0.78 });
-        if (isThunder) G.fx.thunderStrike(tx, ty, tz, a.sky * 0.85);
-        else if (isWhisk) G.fx.petKunTide(tx, ty, tz, a.sky * 0.9);
-        else G.fx.bossLeapSlam(tx, ty, tz, a.sky * 0.88, "fire");
-        for (const f of [...G.foes]) {
-          if (!f.dead && Math.hypot(f.x - tx, f.z - tz) <= a.sky + f.d.r) {
-            P.combat = 4; P.mp = Math.min(P.maxMp, P.mp + 5);
-            dealHit(f, a.mul, f.x - tx, f.z - tz, a.kb, false);
-          }
-        }
-        G.refreshHud();
+        G.fx.baguaSkyStrike(tx, ty, tz, a.sky * .95, { palette: thunder ? "thunder" : "fire", color: thunder ? 0xd29cff : 0xffaa48, life: .78 });
+        if (thunder) G.fx.thunderStrike(tx, ty, tz, a.sky * .85);
+        else G.fx.bossLeapSlam(tx, ty, tz, a.sky * .88, "fire");
+        for (const f of within(G, { x: tx, z: tz }, a.sky)) magicHit(f, f.x - tx, f.z - tz, 5);
+      } else if (a.motion === "whisk_palm_wave") {
+        G.fx.spiralThrust(P.x, P.y, P.z, P.face, { palette: "sword", color: col, length: a.range, rBase: 1.25, life: .38 });
+        G.fx.petKunTide(tx, ty, tz, 2.3);
+        for (const f of strip(G, P, P.face, a.range, 1.6)) magicHit(f, dx0, dz0, 5);
       }
+      G.refreshHud();
       return;
     }
 
-    // 3. 近战三系（剑修4段 / 刀修3段 / 体修5段）
+    // 3. 近战三系（剑修4段 / 刀修4段 / 体修5段）
     let any = false;
     for (const f of [...G.foes]) {
       if (f.dead || f.hiddenT > 0) continue;
@@ -483,7 +502,7 @@ export function createEquipRuntime(G) {
       if (d > 0.88 && Math.abs(angDiff(Math.atan2(dx, dz), P.face)) > a.arc) continue;
       dealHit(f, a.mul, dx / (d || 1), dz / (d || 1), a.kb, false, a.thrust ? 0.22 : 0);
       if (sid === "sword" && a.thrust && !f.dead) breakWind(f, "刺破", 0.5);
-      if (sid === "saber" && i >= 1 && !f.dead) f.brk = Math.max(f.brk || 0, i === 2 ? 4.5 : 2.5);
+      if (a.brk && !f.dead) f.brk = Math.max(f.brk || 0, a.brk);
       if (sid === "body" && a.shoulder && !f.dead) breakWind(f, "铁靠", 0.6);
       if (sid === "body" && a.fin && !f.dead) f.stun = Math.max(f.stun, f.d.boss ? 0.3 : 0.75);
       any = true;
@@ -528,9 +547,9 @@ export function createEquipRuntime(G) {
         G.fx.slashArc(P.x, P.y, P.z, P.face, { palette: "sword", radius: 2.02, arc: Math.PI * 0.92, dir: i === 1 ? -1 : 1, tilt: i === 1 ? -0.26 : 0.2, life: 0.21 });
       }
     } else if (sid === "saber") {
-      const gt = EQUIP[S.eq.w] && EQUIP[S.eq.w].look.weapon === "greatsaber";
-      G.fx.slashArc(P.x, P.y, P.z, P.face, { palette: i === 2 ? "blood" : "fire", radius: (i === 2 ? 2.9 : 2.38) * (gt ? 1.08 : 1), arc: i === 1 ? Math.PI * 1.28 : Math.PI * 1.06, dir: i === 1 ? -1 : 1, tilt: i === 1 ? -0.28 : 0.14, life: 0.28 });
-      if (i === 2) {
+      const gt = S.eq.w === "w_chitong_saber", fin = a.motion === "leap_execution";
+      G.fx.slashArc(P.x, P.y, P.z, P.face, { palette: fin ? "blood" : "fire", radius: a.range, arc: a.arc * 2, dir: i === 1 ? -1 : 1, tilt: i === 1 ? -0.28 : 0.14, life: Math.min(.28, a.dur) });
+      if (fin) {
         G.fx.slashArc(P.x, P.y, P.z, P.face, { palette: "fire", radius: 2.75, arc: Math.PI * 0.98, dir: -1, tilt: -0.24, life: 0.26 });
         G.fx.moltenSlash(P.x + dx0 * 0.55, P.y, P.z + dz0 * 0.55, P.face, { length: gt ? 3.55 : 3.0, life: 0.82 });
         G.fx.bossLeapSlam(P.x + dx0 * 1.45, P.y, P.z + dz0 * 1.45, gt ? 2.45 : 2.05, "fire");
@@ -726,13 +745,13 @@ export function createEquipRuntime(G) {
           if (S.eq[slot]) {
             const hasSchoolGf = !it.style || it.special || it.style === "rod" || Object.keys(GONGFA).some((gk) => S.gf && S.gf[gk] && GONGFA[gk].school === it.style);
             const hint = !hasSchoolGf && STYLE_LEARN_HINTS[it.style] ? ` · 尚未习本系功法（${STYLE_LEARN_HINTS[it.style]}）` : "";
-            G.ui.toast(`装备 · ${it.n}${it.style ? `（普攻切换为${(SPECIAL_WEAPONS[it.special] || STYLES[it.style]).n}${hint}）` : ""}`);
+            G.ui.toast(`装备 · ${it.n}${it.style ? `（普攻切换为${styleForWeapon(id).n}${hint}）` : ""}`);
           } else {
             G.ui.toast(`卸下 · ${it.n}`);
           }
           reopen();
         });
-        const tag = it.style ? ` <span class="tag">[${(SPECIAL_WEAPONS[it.special] || STYLES[it.style]).n}]</span>` : "";
+        const tag = it.style ? ` <span class="tag">[${styleForWeapon(id).n}]</span>` : "";
         body += `<div class="li">${svgSlotIcon(it.ic)}<div><b>${it.n}</b>${tag}<br><small>${it.d}</small></div><button class="op${on ? " on" : ""}" data-i="${k}">${on ? (slot === "b" ? "卸下" : "已佩") : "装备"}</button></div>`;
       }
     }
@@ -766,7 +785,7 @@ export function createEquipRuntime(G) {
         G.ui.toast(`锻成并装备 · ${it.n}`);
         openForge();
       });
-      const tag = it.style ? ` <span class="tag">[${(SPECIAL_WEAPONS[it.special] || STYLES[it.style]).n}]</span>` : ` <span class="tag">[护具]</span>`;
+      const tag = it.style ? ` <span class="tag">[${styleForWeapon(r.id).n}]</span>` : ` <span class="tag">[护具]</span>`;
       body += `<div class="li">${svgSlotIcon(it.ic)}<div><b>${it.n}</b>${tag}<br><small>${it.d}<br>所需：${matStr} · ${cost} 灵石</small></div><button class="op${ok ? "" : " dis"}" data-i="${k}">${owned ? "已拥有" : "锻造"}</button></div>`;
     });
     G.ui.openPanel("王记铁铺 · 百兵锻造", body, [["离开炉台", () => G.ui.closePanel()]], null, acts);
@@ -776,7 +795,7 @@ export function createEquipRuntime(G) {
     syncSkillBar, onAttackHit, castQ, castE, castU, update, modifyHurt, menuPage, openForge,
     gongfaPage: (reopen) => GF.menuPage(reopen),
     learnGongfa: (id, quiet) => learnGongfa(G, id, quiet),
-    nearestFoe, special, armored: () => special.armored() || GF.sea.armored(),
+    nearestFoe, special, armored: () => special.armored() || GF.sea.armored() || (G.P.atkI >= 0 && curStyleId(G.S) === "saber"),
     reset(full = false) {
       clearOrbit(); GF.clearZones(); special.reset();
       spinT = spinHitT = orbitHitT = bodyBuffT = gourdIntent = fanMpT = 0;

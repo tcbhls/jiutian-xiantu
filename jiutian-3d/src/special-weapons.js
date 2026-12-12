@@ -7,7 +7,7 @@ import { SPECIAL_ICONS, DEFAULT_SPECIAL_VFX, spawnWuyaSwordFormation, spawnGuixu
 function weapon(id, special, style, n, name, color, stats, look, frames, q, e, desc) {
   const icon = (word, i) => glyph(word[0], color, i);
   const skill = ([n, lb, mp, cd, d], i, slotKey) => ({ n, lb, mp, cd, d, ic: SPECIAL_ICONS[special + "_" + slotKey] || icon(lb, i) });
-  const atk = frames.map(([dur, hit, lunge, range, mul, arc = Math.PI]) => ({ dur, hit, lunge, range, mul, arc }));
+  const atk = frames.map(([motion, dur, hit, lunge, range, mul, arc = Math.PI]) => ({ motion, dur, hit, lunge, range, mul, arc }));
   const atkStyle = "sb_" + special;
   const gear = { slot: "w", tier: 3, style, n, special, ...stats, d: desc + " · 器灵 " + q[0] + " / " + e[0], look: { ...look, atkStyle, special } };
   return { id, special, gear, n: name, short: name.slice(0, 2), atkStyle, desc, atk,
@@ -18,40 +18,70 @@ export const SPECIAL_WEAPONS = {
   duanyue: weapon("w_likun_saber", "duanyue", "saber", "凶兵 · 黑鳞断岳刀", "黑鳞断岳", "#ff7353",
     { atk: 26, hp: 45, def: 0.08, ic: "saber", unlockGf: "gf_saber_blood" },
     { weapon: "greatsaber", blade: 0xb83c28, sheath: 0x2b1924 },
-    [[.42,.16,3.4,2.9,1.4,1.55],[.49,.21,3,3.4,1.65,Math.PI*5/6],[.64,.29,5,3.1,1.9]],
+    [
+      ["duanyue_drag_up", .56, .29, 7.4, 3.4, 1.94, 1.72],
+      ["duanyue_abyss_slam", .78, .41, 5, 3.25, 2.37]
+    ],
     ["黑鳞噬血劈","噬血",14,3.4,"燃当前气血8%猛扑破盾，命中回复已损气血的15%～28%"],
     ["断岳崩天阵","崩天",26,9.2,"五米黑炎震飞，六秒霸体、攻速+30%并吸血"],
-    "攻击+26 · 气血+45 · 减伤8%。三式霸体减伤35%，碎甲横扫、追踪三裂，半血下增伤22%。"),
+    "攻击+26 · 气血+45 · 减伤8%。两式霸体减伤35%，拖刀碎甲、重劈追踪三裂，半血下增伤22%。"),
   qingming: weapon("w_qingming","qingming","sword","神兵 · 青冥幽影剑","幽冥魅影","#68f6b7",
     { atk: 28, crit: .15, spd: .08, ic: "sword" }, { weapon: "sword", swordKind: "qingming", blade: 0x4df5d0, sheath: 0x16383a },
-    [[.26,.1,3,2.4,1],[.31,.12,2,2.6,.76],[.35,.14,0,2.5,1.65],[.49,.2,2,3,1.5]],
+    [
+      ["qm_stab", .20, .07, 4, 2.4, .83, 1.25],
+      ["qm_cross", .21, .08, 2, 2.6, .93, 1.85],
+      ["qm_backstab_x", .27, .10, 0, 2.5, .81, 1.8],
+      ["qm_spin_ring", .28, .12, 0, 3, 1.15],
+      ["qm_sheath_detonate", .36, .20, -5.5, 3.4, .68]
+    ],
     ["青冥鬼步斩","鬼步",13,3,"闪至强敌背后施加冥蚀，斩杀立即刷新"],
     ["冥海剑影狱","剑狱",28,9.5,"五秒剑域，两道分身追斩回灵"],
-    "攻击+28 · 暴击+15% · 移速+8%。四式瞬步双斩，背刺必暴，收招引爆所有冥蚀。"),
+    "攻击+28 · 暴击+15% · 移速+8%。五式鬼步，背刺双斩必暴，旋刃后归鞘引爆全场冥蚀。"),
   bihai: weapon("w_bihai","bihai","sword","仙兵 · 碧海潮生剑","沧澜叠浪","#53d4ff",
     { atk: 42, mp: 55, crit: .12, cult: .12, ic: "sword" }, { weapon: "sword", swordKind: "hanyu", blade: 0x5ef3ff, sheath: 0x154671 },
-    [[.29,.12,3,2.6,1.1,1.5],[.33,.13,3.2,3,1.25,1.9],[.4,.16,1.6,4.2,1.32],[.52,.21,2.7,8,2.1]],
+    [
+      ["bh_wave_cut", .29, .12, 3, 2.6, 1.1, 1.5],
+      ["bh_willow_turn", .33, .13, 3.2, 3, 1.25, 1.9],
+      ["bh_glide_spin", .4, .16, 1.6, 4.2, 1.32],
+      ["bh_tsunami_cleave", .52, .21, 2.7, 8, 2.1]
+    ],
     ["潮汐剑涡","剑涡",16,4.2,"牵引切割2.5秒，收势击飞"],
     ["碧海明月夜","明月",32,10.5,"六秒月域内疾行、闪避、回灵，挥剑降雨"],
     "攻击+42 · 灵力+55 · 暴击、修炼+12%。四式叠潮，漩涡聚敌，八米剑潮冰封。"),
   wuya: weapon("w_wuya_box","wuya","gourd","奇兵 · 无涯三十六剑匣","天罡开匣","#f0b749",
     { atk: 45, crit: .14, mp: 40, ic: "gourd" }, { weapon: null, sheath: null, pose: "caster", swordBox: true, blade: 0xffda80 },
-    [[.31,.11,0,11,.65],[.42,.14,0,11,.35],[.48,.18,0,11,.42],[.66,.25,0,12,.33]],
+    [
+      ["wy_twin_swallow", .31, .11, 0, 11, .65],
+      ["wy_six_stream", .42, .14, 0, 11, .35],
+      ["wy_palm_wall", .48, .18, 0, 11, .42],
+      ["wy_levitate_peacock", .66, .25, 0, 12, .33]
+    ],
     ["天罡锁龙网","锁龙",18,5,"六剑钉地，四秒雷火剑网定身破甲"],
     ["无涯归墟剑","归墟",34,11,"三十六剑归一，巨剑暴击并激起余波"],
     "攻击+45 · 暴击+14% · 灵力+40。双燕、六合、八剑墙、天罡开屏远程贯杀。"),
   longhun: weapon("w_longhun_staff","longhun","mage","奇兵 · 沧溟龙魂杖","真龙唤潮","#b191ff",
     { atk: 40, mp: 85, crit: .1, cult: .15, ic: "staff" }, { weapon: "mage_staff", staffKind: "thunder", shaft: 0x344483, blade: 0xccadff, sheath: null, pose: "caster" },
-    [[.37,.15,0,11,.78],[.43,.17,0,11,1.35],[.59,.24,0,11,2.2]],
+    [
+      ["lh_twin_serpent", .35, .13, 0, 11, .72],
+      ["lh_stomp_prison", .42, .18, 0, 11, 1.27],
+      ["lh_chain_hover", .33, .13, 0, 11, 1.46],
+      ["lh_dragon_judgement", .69, .39, 0, 11, 2.41]
+    ],
     ["怒海蛟龙缚","蛟缚",18,4.6,"蛟龙卷敌至尽头，冰雷双爆"],
     ["紫霄龙王怒","龙怒",35,11.5,"五道紫金龙雷，对感电或潮湿者增伤35%"],
-    "攻击+40 · 灵力+85 · 暴击+10% · 修炼+15%。双蛟回灵，水牢禁锢，连锁感电。"),
+    "攻击+40 · 灵力+85 · 暴击+10% · 修炼+15%。双蛟回灵，水牢禁锢，雷链感电，真龙水雷轰顶。"),
   zhenhai: weapon("w_zhenhai_gauntlet","zhenhai","body","奇兵 · 镇海玄武拳铠","玄武重水","#6ae1da",
     { atk: 38, hp: 190, def: .2, ic: "fist" }, { weapon: null, sheath: null, gauntlet: 0x16475b, gauntletTrim: 0x61e7e0, gauntletKind: "iron", pose: "martial" },
-    [[.24,.09,2,2,1,1.3],[.27,.11,2.8,2.4,1.2,1.6],[.39,.15,7,2.6,1.5,1.6],[.34,.14,1,3.7,1.35],[.52,.22,3,4,2.1]],
+    [
+      ["zh_heavy_punch", .24, .09, 2, 2, 1, 1.3],
+      ["zh_elbow_crush", .27, .11, 2.8, 2.4, 1.2, 1.6],
+      ["zh_iron_wall_guard", .39, .15, 7, 2.6, 1.5, 1.6],
+      ["zh_quake_stomp", .34, .14, 1, 3.7, 1.35],
+      ["zh_xuanwu_meteor", .52, .22, 3, 4, 2.1]
+    ],
     ["玄武覆海撞","覆海",14,4,"霸体突进，每撞中一人叠一层玄水盾"],
     ["怒涛千钧破","千钧",26,9,"震碎护甲六秒，附加最大气血真伤"],
-    "攻击+38 · 气血+190 · 减伤20%。五式重水，铁壁靠免伤反震，终式获12%护盾。")
+    "攻击+38 · 气血+190 · 减伤20%。五式重水，铁壁靠免伤反震，震地聚敌，霸体终式获12%护盾。")
 };
 const byId = new Map(Object.values(SPECIAL_WEAPONS).map(w => [w.id, w]));
 export const specialOf = S => byId.get(S?.eq?.w);
@@ -73,29 +103,32 @@ export function createSpecialRuntime(G, { dealHit, breakWind, nearestFoe }) {
   }
   function cue(w, action, target, index) {
     const draw = fx.specialVfx[w.atkStyle];
-    if (draw) draw({ fx, action, index, look: w.gear.look, face: P.face,
+    // 内置旧演出仍以索引 2 表示断岳重劈；外部动作钩子始终收到真实段号。
+    const motion = action === "attack" ? w.atk[index]?.motion : null;
+    const legacySlam = draw === DEFAULT_SPECIAL_VFX.sb_duanyue && motion === "duanyue_abyss_slam";
+    if (draw) draw({ fx, action, motion, index: legacySlam ? 2 : index, look: w.gear.look, face: P.face,
       origin: { x:P.x, y:P.y, z:P.z }, target: { x:target.x, y:y(target), z:target.z } });
   }
   let rage = 0, armor = 0, moon = null;
   const key = () => specialOf(G.S)?.special;
   const wall = () => key() === "zhenhai" && P.atkI === 2 && P.atkT <= .39;
-  const armored = () => armor > 0 || rage > 0 || wall() || (key() === "duanyue" && P.atkI >= 0);
+  const armored = () => armor > 0 || rage > 0 || wall() || (key() === "zhenhai" && P.atkI === 4) || (key() === "duanyue" && P.atkI >= 0);
   const inMoon = () => moon && dist(P, moon) <= 5;
   const y = c => G.groundH(c.x, c.z);
   const ring = (c, r, color = 0x73dbff, life = .4) => fx.ring(c.x, y(c) + .12, c.z, r, color, life, true);
   const domain = (c, r, life, palette = "ice") => fx.runeCircle(c.x, y(c) + .07, c.z, r, life, { palette });
-  function strike(f, mul, kb = 2, skill = false, crit = 0, origin = P) {
+  function strike(f, mul, kb = 2, skill = false, crit = 0, origin = P, options) {
     if (!live(f)) return;
     const d = dist(f, origin) || 1;
-    dealHit(f, mul, (f.x - origin.x) / d, (f.z - origin.z) / d, kb, skill, crit);
+    dealHit(f, mul, (f.x - origin.x) / d, (f.z - origin.z) / d, kb, skill, crit, options);
   }
   function arc(palette, radius, arc = Math.PI, face = P.face) {
     fx.slashArc(P.x, P.y, P.z, face, { palette, radius, arc, life: .27 });
   }
-  function step(f, back) {
+  function backstepTo(f) {
     if (!live(f)) return;
     fxSwordRushGhost(G, P.x, P.y, P.z, P.face, 2);
-    moveTo(P, point(f, back ? -1.05 : 1.12, back ? f.face : Math.atan2(P.x - f.x, P.z - f.z)));
+    moveTo(P, point(f, -1.05, f.face));
     P.face = Math.atan2(f.x - P.x, f.z - P.z); P.y = y(P); P.vx = P.vz = 0;
   }
   function wave(c, face, length, color, scale = 1.6) {
@@ -132,6 +165,7 @@ export function createSpecialRuntime(G, { dealHit, breakWind, nearestFoe }) {
     const w = specialOf(G.S), a = w?.atk[i];
     if (!a) return;
     const target = nearestFoe(w.ranged ? 11 : 4.8), c = target ? point(target) : point(P, 3);
+    if (a.motion === "qm_backstab_x") backstepTo(target);
     cue(w, "attack", c, i);
     const front = () => within(G, P, a.range).filter(f => Math.abs(angDiff(Math.atan2(f.x - P.x, f.z - P.z), P.face)) <= a.arc);
     if (w.special === "wuya") return volley(i, a, target);
@@ -140,43 +174,55 @@ export function createSpecialRuntime(G, { dealHit, breakWind, nearestFoe }) {
       if (i === 1) {
         fx.shieldDome(c.x, y(c), c.z, 2.4, 1.6, { palette: "ice" });
         for (const f of within(G, c, 2.55)) { f.rootT = 1.6; f.slowT = 3; f.wet = 5; strike(f, a.mul, 0); }
-      } else {
+      } else if (i === 2) {
         fx.thunderStrike(c.x, y(c), c.z, 3);
         const chain = within(G, c, 2.9);
         for (const f of within(G, c, 5)) if (chain.some(o => dist(o, f) < 2.4) && !chain.includes(f)) chain.push(f);
         for (const f of chain) {
           f.shock = 5; f.stun = Math.max(f.stun, .72); fx.petLeopardZap(f.x, y(f), f.z); strike(f, a.mul);
         }
+      } else if (i === 3) {
+        // 水雷同落，刷新两种印记供紫霄龙王怒追击。
+        sfx.boom(); fx.petKunTide(c.x, y(c), c.z, 3.4);
+        fx.thunderStrike(c.x, y(c), c.z, 3.4, { palette: "gold" });
+        for (const f of within(G, c, 3.4)) {
+          f.wet = f.shock = 5; strike(f, a.mul, 4.5, false, 0, c);
+        }
       }
       return;
     }
     if (w.special === "duanyue") {
+      const slam = i === 1;
       arc("blood", a.range, a.arc * 2);
+      if (slam) sfx.boom();
       for (const f of front()) {
-        if (i === 1) f.brk = 4;
-        const hp = f.hp; strike(f, a.mul * (f.hp < f.mhp * .5 ? 1.22 : 1), i === 2 ? 5 : 2.5);
+        if (!slam) f.brk = Math.max(f.brk || 0, 4);
+        const hp = f.hp;
+        strike(f, a.mul * (hp < f.mhp * .5 ? 1.22 : 1), slam ? 5 : 3, false, 0, P, { hitStop: slam ? .105 : .075 });
         if (rage > 0) heal(G, Math.max(0, hp - f.hp) * .15);
       }
-      if (i === 2 && !G.ui.dlgOpen) {
+      if (slam && !G.ui.dlgOpen) {
         const origin = point(P), face = P.face;
         repeat(G, 3, .16, n => {
           const t = live(target) ? target : nearestFoe(8, 1.3);
           const d = t ? Math.min(dist(origin, t), 1.9 + n * 2.1) : 1.9 + n * 2.1;
           const b = point(origin, d, t ? Math.atan2(t.x - origin.x, t.z - origin.z) : face);
           fx.abyssEruption(b.x, y(b), b.z, 1.65);
-          for (const f of within(G, b, 1.7)) strike(f, f.hp < f.mhp / 2 ? .976 : .8, 1);
+          for (const f of within(G, b, 1.7)) strike(f, .68 * (f.hp < f.mhp / 2 ? 1.22 : 1), 1);
         });
       }
     } else if (w.special === "qingming") {
-      if (i === 0 || i === 2) step(target, i === 2);
-      arc("wood", a.range);
-      if (i === 1) arc("sword", 2.2, Math.PI, P.face + .68);
+      if (i === 4) ring(P, a.range, 0x68f6b7, .25);
+      else arc("wood", a.range, i === 3 ? Math.PI * 2 : Math.PI);
+      if (i === 2) arc("sword", 2.2, Math.PI, P.face + .68);
       for (const f of front()) {
-        if (i === 2) f.eclipse = 1;
-        strike(f, a.mul, 1, false, i === 2 ? 1 : 0);
-        if (i === 1) strike(f, a.mul, 1);
+        if (i === 2) {
+          f.eclipse = 1;
+          strike(f, a.mul, 0, false, 1);
+          strike(f, a.mul, 1, false, 1);
+        } else strike(f, a.mul, 1);
       }
-      if (i === 3) for (const f of [...G.foes]) if (live(f) && f.eclipse) {
+      if (i === 4) for (const f of [...G.foes]) if (live(f) && f.eclipse) {
         f.eclipse = 0; fxSlaySwordLotusBloom(G, f.x, y(f), f.z, 2);
         for (const o of within(G, f, 2.2)) strike(o, 1.55, 3);
       }
@@ -204,6 +250,7 @@ export function createSpecialRuntime(G, { dealHit, breakWind, nearestFoe }) {
     } else {
       arc("ice", a.range);
       if (i === 2) fx.petTurtleShield(P.x, P.y, P.z, () => P);
+      if (i === 3) { ring(P, a.range); fx.petKunTide(P.x, P.y, P.z, a.range); }
       if (i === 4) { shield(P, .12); fx.petKunTide(P.x, P.y, P.z, 4); }
       for (const f of front()) {
         if (!i) f.slowT = 3;
@@ -234,7 +281,7 @@ export function createSpecialRuntime(G, { dealHit, breakWind, nearestFoe }) {
       rage = 6; fx.abyssEruption(P.x, P.y, P.z, 5); ring(P, 5, 0xff6834);
       for (const f of within(G, P, 5)) { breakWind(f); lift(f); strike(f, 4.3, 7, true); }
     } else if (w === "qingming" && q) {
-      step(target, true); arc("wood", 2.8); arc("sword", 2.8, Math.PI, P.face + .65);
+      backstepTo(target); arc("wood", 2.8); arc("sword", 2.8, Math.PI, P.face + .65);
       if (target) { target.eclipse = 1; strike(target, 3.25, 2, true, 1); if (target.dead) P.cd1 = 0; }
     } else if (w === "qingming") {
       domain(origin, 5.5, 5, "wood");

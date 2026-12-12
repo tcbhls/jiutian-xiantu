@@ -1,10 +1,11 @@
 import { LINES } from "./ch3-lines.js";
 // 成长型本命神兵 · 「如意金箍棒」（棍道流派 rod）与原作核心角色【阿萤】【石小锤】第 1、2 章早期游历线。
-// 每次升阶同步蜕变三大维度：① 3D 武器外观（含三阶起脱战缩成金针藏于右耳）；② 三段普攻骨骼动作与出招实时伸长；③ 专属 Q/E 主动神通。
+// 每次升阶同步蜕变三大维度：① 3D 武器外观（含三阶起脱战缩成金针藏于右耳）；② 分阶普攻连段与出招实时伸长；③ 专属 Q/E 主动神通。
 import { THREE, VB, makeActorMat, glowMat, LAYER_FX } from "./gfx.js";
 import { ITEMS, bagCount, bagAdd, itemIcon, svgSlotIcon, coinIcon } from "./items.js";
 import { buildGiantRuyiCoreGeo } from "./ruyi-meshes.js";
 
+import { repeat, strip, within } from "./combat-shapes.js";
 import { rnd, angDiff } from "./runtime.js";
 const mkSvg = (b) => "data:image/svg+xml;utf8," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">${b}</svg>`);
 
@@ -28,13 +29,12 @@ export const RUYI_STAGES = {
     n: "乌铁定海杆", short: "铁棍",
     atk: 11, hp: 32, mp: 0, def: 0.05, crit: 0, spd: 0, proc: null,
     d: "【一阶成长神兵】自锁龙瀑寒潭拔出的乌黑铁杆，重逾百斤。随各章奇物淬炼可不断蜕变外观、动作与神通。",
-    styleName: "棍修·定海", styleDesc: "势大力沉的古法军棍，直捣破招，横扫荡群敌。",
+    styleName: "棍修·定海", styleDesc: "两式沉猛重杵：横抡重扫，垫步迎头重捣。",
     look: { weapon: "ruyi", rodStage: 1, earPin: 0, blade: 0xd8c29d, sheath: null, pose: "rod_guard", atkStyle: "rod1" },
     atkIc: ROD_ICONS.atk1,
     atkFrames: [
-      { dur: 0.38, hit: 0.15, range: 2.35, arc: 1.45, mul: 1.18, lunge: 3.4, kb: 4.2 },
-      { dur: 0.40, hit: 0.16, range: 2.50, arc: 1.95, mul: 1.34, lunge: 3.5, kb: 4.8 },
-      { dur: 0.60, hit: 0.28, range: 2.85, arc: 1.55, mul: 2.28, lunge: 5.0, kb: 7.5 }
+      { motion: "iron_heavy_sweep", dur: .48, hit: .23, range: 2.55, arc: 2.12, mul: 1.63, lunge: 3.8, kb: 4.2 },
+      { motion: "iron_overhead_crush", dur: .64, hit: .32, range: 2.9, arc: 1.55, mul: 2.27, lunge: 5.5, kb: 7.5 }
     ],
     q: { n: "当头棒喝", lb: "棒喝", mp: 12, cd: 2.6, ic: ROD_ICONS.q1, d: "踏步直捣闷头重劈，打断蓄力并眩晕前方敌人" },
     e: { n: "横扫千军", lb: "横扫", mp: 24, cd: 8.5, ic: ROD_ICONS.e1, d: "双手抡杆 360° 怒扫四方，震退群敌并破甲" },
@@ -45,13 +45,14 @@ export const RUYI_STAGES = {
     n: "赤铜盘龙棒", short: "盘龙",
     atk: 21, hp: 58, mp: 16, def: 0.07, crit: 0.08, spd: 0.03, proc: null,
     d: "【二阶成长神兵】洗去千年黑锈露出暗朱棒胎与双兽金箍。普攻化为旋腕棍花连环扫，暴击 +8%。",
-    styleName: "棍修·盘龙", styleDesc: "旋腕挽花，身随棍走，攻速与横扫范围大幅提升。",
+    styleName: "棍修·盘龙", styleDesc: "四式盘龙：挑棍、盖棍、旋风连扫、伸长直捅龙牙刺。",
     look: { weapon: "ruyi", rodStage: 2, earPin: 0, blade: 0xffb25c, sheath: null, pose: "rod_guard", atkStyle: "rod2" },
     atkIc: ROD_ICONS.atk2,
     atkFrames: [
-      { dur: 0.33, hit: 0.12, range: 2.50, arc: 1.60, mul: 1.28, lunge: 3.8, kb: 4.4 },
-      { dur: 0.35, hit: 0.14, range: 2.75, arc: 2.30, mul: 1.48, lunge: 4.0, kb: 5.2 },
-      { dur: 0.54, hit: 0.24, range: 3.05, arc: 1.80, mul: 2.55, lunge: 5.6, kb: 8.2 }
+      { motion: "rod_up", dur: .26, hit: .10, range: 2.5, arc: 1.6, mul: 1.03, lunge: 3.8, kb: 3.2 },
+      { motion: "rod_down", dur: .31, hit: .14, range: 2.75, arc: 1.7, mul: 1.25, lunge: 4, kb: 4.4 },
+      { motion: "rod_spin360", dur: .43, hit: .12, range: 3, arc: Math.PI, mul: .61, hits: 3, lunge: 1.6, kb: 4 },
+      { motion: "rod_extend_thrust", dur: .47, hit: .21, range: 4.65, width: .82, mul: 2.28, lunge: 4.6, kb: 8.2 }
     ],
     q: { n: "翻江搅海", lb: "搅海", mp: 14, cd: 2.8, ic: ROD_ICONS.q2, d: "旋棍疾突五米，双段赤金棍罡卷击并破甲沿途敌群" },
     e: { n: "盘龙旋风", lb: "旋风", mp: 26, cd: 8.5, ic: ROD_ICONS.e2, d: "化作移动黄金棍轮风暴连扫四段，期间减伤五成半" },
@@ -62,13 +63,15 @@ export const RUYI_STAGES = {
     n: "如意金箍棒", short: "如意",
     atk: 30, hp: 90, mp: 34, def: 0.10, crit: 0.13, spd: 0.05, proc: "ruyi",
     d: "【三阶本命神兵】两端龙凤金箍璀璨，脱战化金针藏于右耳！普攻可迎风暴涨化擎天巨柱，暴击 +13%。",
-    styleName: "棍修·如意神通", styleDesc: "大小如意，脱战藏耳；挥扫迎风暴涨，终结一棒化巨柱裂地！",
+    styleName: "棍修·如意神通", styleDesc: "脱战藏耳；反扫、舞花连击、撑杆飞踢、旋扫八荒，终式巨棒裂地！",
     look: { weapon: "ruyi", rodStage: 3, earPin: 1, blade: 0xffe066, sheath: null, pose: "relaxed", atkStyle: "rod3" },
     atkIc: ROD_ICONS.atk3,
     atkFrames: [
-      { dur: 0.31, hit: 0.11, range: 2.85, arc: 1.65, mul: 1.38, lunge: 4.0, kb: 4.8 },
-      { dur: 0.35, hit: 0.13, range: 3.35, arc: 2.35, mul: 1.65, lunge: 4.2, kb: 5.8 },
-      { dur: 0.58, hit: 0.26, range: 3.95, arc: 2.10, mul: 2.98, lunge: 5.8, kb: 9.5 }
+      { motion: "ruyi_sweep", dur: .30, hit: .11, range: 2.85, arc: 2.15, mul: 1.32, lunge: 4, kb: 3.4 },
+      { motion: "ruyi_flurry", dur: .33, hit: .10, range: 3.1, arc: 1.9, mul: .52, hits: 3, lunge: 3.8, kb: 3.5 },
+      { motion: "ruyi_vault", dur: .35, hit: .17, range: 3.25, arc: 1.4, mul: 1.54, lunge: 6, kb: 5 },
+      { motion: "ruyi_spin360", dur: .39, hit: .16, range: 3.55, arc: Math.PI, mul: 1.98, lunge: 2.6, kb: 5.8 },
+      { motion: "ruyi_pillar_smash", dur: .59, hit: .29, range: 3.95, arc: 2.1, mul: 3.1, lunge: 5.8, kb: 9.5 }
     ],
     q: { n: "如意破天", lb: "破天", mp: 15, cd: 3.0, ic: ROD_ICONS.q3, d: "金箍棒瞬间向前伸长八米半横贯战场，破甲击飞并眩晕整条直线敌群" },
     e: { n: "乾坤一棒", lb: "乾坤", mp: 30, cd: 9.0, ic: ROD_ICONS.e3, d: "腾空无敌擎巨化金箍棒泰山压顶轰炸全场，并引发金霞二段雷震" },
@@ -79,13 +82,15 @@ export const RUYI_STAGES = {
     n: "齐天·如意金箍棒", short: "齐天",
     atk: 39, hp: 128, mp: 52, def: 0.13, crit: 0.16, spd: 0.07, proc: "ruyi_max",
     d: "【四阶觉醒神兵】融东海同源神铁真髓，棒端悬金霞神环。普攻重劈追击破浪金罡，暴击 +16%，移速 +7%。",
-    styleName: "棍修·齐天真境", styleDesc: "神铁归源，金霞绕箍；一棒断海岳，万钧破苍穹！",
+    styleName: "棍修·齐天真境", styleDesc: "神铁归源，金霞绕箍；五式大圣神通，巨棒裂地再追破浪金罡！",
     look: { weapon: "ruyi", rodStage: 4, earPin: 1, blade: 0xfff299, sheath: null, pose: "relaxed", atkStyle: "rod3" },
     atkIc: ROD_ICONS.atk3,
     atkFrames: [
-      { dur: 0.30, hit: 0.11, range: 3.00, arc: 1.72, mul: 1.48, lunge: 4.2, kb: 5.2 },
-      { dur: 0.34, hit: 0.13, range: 3.55, arc: 2.42, mul: 1.78, lunge: 4.4, kb: 6.2 },
-      { dur: 0.56, hit: 0.25, range: 4.20, arc: 2.25, mul: 3.25, lunge: 6.0, kb: 10.5 }
+      { motion: "ruyi_sweep", dur: .28, hit: .10, range: 3, arc: 2.22, mul: 1.47, lunge: 4.2, kb: 3.6 },
+      { motion: "ruyi_flurry", dur: .32, hit: .10, range: 3.35, arc: 2, mul: .59, hits: 3, lunge: 4, kb: 3.8 },
+      { motion: "ruyi_vault", dur: .33, hit: .16, range: 3.45, arc: 1.5, mul: 1.72, lunge: 6.2, kb: 5.4 },
+      { motion: "ruyi_spin360", dur: .38, hit: .15, range: 3.8, arc: Math.PI, mul: 2.16, lunge: 3, kb: 6.2 },
+      { motion: "ruyi_pillar_smash", dur: .56, hit: .27, range: 4.2, arc: 2.25, mul: 3.5, lunge: 6, kb: 10.5 }
     ],
     q: { n: "齐天·如意破天", lb: "破天", mp: 15, cd: 2.8, ic: ROD_ICONS.q3, d: "紫金巨棒暴涨九米二贯通天地，巨额破甲眩晕并附带金雷灼震" },
     e: { n: "齐天·乾坤一棒", lb: "齐天", mp: 30, cd: 8.8, ic: ROD_ICONS.e3, d: "法天象地一棒轰碎八方，并引三道黄金天雷柱追剿残敌" },
@@ -248,49 +253,57 @@ export function spawnGiantRod(G, opts) {
 /* ---------- 棍道流派普攻与主动神通实战结算 ---------- */
 export function handleRodAttack(G, i, helpers) {
   const { dealHit } = helpers;
-  const S = G.S, P = G.P, stg = ruyiStage(S), a = RUYI_STAGES[stg].atkFrames[i];
-  const dx0 = Math.sin(P.face), dz0 = Math.cos(P.face);
-  let any = false;
-  for (const f of [...G.foes]) {
-    if (f.dead) continue;
-    const dx = f.x - P.x, dz = f.z - P.z, d = Math.hypot(dx, dz);
-    if (d > a.range + f.d.r) continue;
-    if (d > 1.0 && Math.abs(angDiff(Math.atan2(dx, dz), P.face)) > a.arc) continue;
-    dealHit(f, a.mul, dx / (d || 1), dz / (d || 1), a.kb, false);
-    if (i === 2 && !f.dead) {
-      f.brk = Math.max(f.brk || 0, stg >= 3 ? 5 : 3.5);
-      if (stg >= 3) f.stun = Math.max(f.stun, f.d.boss ? 0.3 : 0.75);
-    }
-    any = true;
-  }
-  if (any) { P.combat = 4; P.mp = Math.min(P.maxMp, P.mp + (stg >= 3 ? 3.5 : 2.5)); G.refreshHud(); }
-
-  // 分阶刀光与震地视觉反馈
-  if (stg === 1) {
-    G.fx.slashArc(P.x, P.y, P.z, P.face, { palette: "gold", radius: i === 2 ? 2.65 : 2.25, arc: i === 1 ? Math.PI * 1.3 : Math.PI * 0.92, dir: i === 1 ? -1 : 1, tilt: i === 2 ? 0.05 : 0.18, life: 0.24 });
-    if (i === 2) { G.fx.dust(P.x + dx0 * 1.4, P.y + 0.1, P.z + dz0 * 1.4, 12); G.fx.ring(P.x + dx0 * 1.4, P.y + 0.08, P.z + dz0 * 1.4, 2.2, 0xe8c878, 0.28, true); G.gfx.shake = Math.max(G.gfx.shake, 0.24); }
-  } else if (stg === 2) {
-    G.fx.slashArc(P.x, P.y, P.z, P.face, { palette: i === 2 ? "fire" : "gold", radius: i === 2 ? 2.95 : 2.55, arc: i === 1 ? Math.PI * 1.48 : Math.PI * 1.08, dir: i === 1 ? -1 : 1, tilt: i === 0 ? -0.22 : 0.12, life: 0.26 });
-    if (i === 2) { G.fx.bossLeapSlam(P.x + dx0 * 1.5, P.y, P.z + dz0 * 1.5, 2.3, "fire"); G.gfx.shake = Math.max(G.gfx.shake, 0.28); }
-  } else {
-    // 三/四阶如意伸长：超大黄金赤焰棍弧 + 第三式擎天巨棒裂地金环
-    G.fx.slashArc(P.x, P.y, P.z, P.face, { palette: i === 2 ? "fire" : "gold", radius: i === 2 ? 3.7 : i === 1 ? 3.25 : 2.7, arc: i === 1 ? Math.PI * 1.56 : Math.PI * 1.15, dir: i === 1 ? -1 : 1, tilt: i === 2 ? 0.03 : 0.14, life: 0.28 });
-    if (i === 2) {
-      G.sfx.boom();
-      G.fx.bossLeapSlam(P.x + dx0 * 1.9, P.y, P.z + dz0 * 1.9, stg >= 4 ? 3.3 : 2.9, "gold");
-      G.gfx.shake = Math.max(G.gfx.shake, 0.38);
-      if (stg >= 4) {
-        // 四阶齐天形态：第三击追击一道破浪赤金气劲
-        G.fx.projectile({
-          kind: "fireball", x: P.x + dx0 * 1.6, y: P.y + 0.75, z: P.z + dz0 * 1.6, dx: dx0, dz: dz0, speed: 17, life: 0.45, h: 0.7, hitSet: new Set(),
-          hitTest(x, z, p) {
-            for (const f of [...G.foes]) {
-              if (!f.dead && !p.hitSet.has(f) && Math.hypot(f.x - x, f.z - z) < f.d.r + 1.0) { p.hitSet.add(f); dealHit(f, 0.85, dx0, dz0, 4, false); }
-            }
-            return false;
-          }
-        });
+  const P = G.P, stg = ruyiStage(G.S), frames = RUYI_STAGES[stg].atkFrames, a = frames[i];
+  if (!a) return;
+  const face = P.face, dx0 = Math.sin(face), dz0 = Math.cos(face);
+  const fin = i === frames.length - 1, hits = a.hits || 1;
+  let restored = false;
+  // 舞花与旋风每击重新判定，最后一下才击退。一次出招只回灵一次。
+  repeat(G, hits, .065, n => {
+    if (n && (P.dashT > 0 || P.atkI >= 0 && P.atkI !== i)) return;
+    const targets = a.width ? strip(G, P, face, a.range, a.width) : within(G, P, a.range);
+    for (const f of targets) {
+      const dx = f.x - P.x, dz = f.z - P.z, d = Math.hypot(dx, dz) || 1;
+      if (!a.width && d > 1 && Math.abs(angDiff(Math.atan2(dx, dz), face)) > a.arc) continue;
+      dealHit(f, a.mul, dx / d, dz / d, n === hits - 1 ? a.kb : .5);
+      if (fin && !f.dead) {
+        f.brk = Math.max(f.brk || 0, stg >= 3 ? 5 : 3.5);
+        if (stg >= 3) f.stun = Math.max(f.stun, f.d.boss ? .3 : .75);
       }
+      if (!restored) {
+        restored = true; P.combat = 4; P.mp = Math.min(P.maxMp, P.mp + (stg >= 3 ? 3.5 : 2.5)); G.refreshHud();
+      }
+    }
+    if (!a.width) G.fx.slashArc(P.x, P.y, P.z, face, {
+      palette: fin && stg >= 3 ? "fire" : "gold", radius: a.range, arc: a.arc * 2,
+      dir: (i + n) % 2 ? -1 : 1, tilt: hits > 1 ? (n - 1) * .23 : .12, life: hits > 1 ? .16 : .26
+    });
+  });
+
+  if (a.motion === "iron_overhead_crush") {
+    G.fx.dust(P.x + dx0 * 1.4, P.y + .1, P.z + dz0 * 1.4, 12);
+    G.fx.ring(P.x + dx0 * 1.4, P.y + .08, P.z + dz0 * 1.4, 2.2, 0xe8c878, .28, true);
+    G.gfx.shake = Math.max(G.gfx.shake, .24);
+  } else if (a.motion === "rod_extend_thrust") {
+    G.fx.spiralThrust(P.x, P.y, P.z, face, { palette: "gold", length: a.range, rBase: a.width, life: .28 });
+    G.gfx.shake = Math.max(G.gfx.shake, .28);
+  } else if (a.motion === "ruyi_vault") {
+    G.fx.dust(P.x, P.y + .1, P.z, 6);
+  } else if (a.motion === "ruyi_pillar_smash") {
+    G.sfx.boom();
+    G.fx.bossLeapSlam(P.x + dx0 * 1.9, P.y, P.z + dz0 * 1.9, stg >= 4 ? 3.3 : 2.9, "gold");
+    G.gfx.shake = Math.max(G.gfx.shake, .38);
+    if (stg >= 4) {
+      // 四阶齐天终式追加破浪赤金气劲。
+      G.fx.projectile({
+        kind: "fireball", x: P.x + dx0 * 1.6, y: P.y + 0.75, z: P.z + dz0 * 1.6, dx: dx0, dz: dz0, speed: 17, life: 0.45, h: 0.7, hitSet: new Set(),
+        hitTest(x, z, p) {
+          for (const f of [...G.foes]) {
+            if (!f.dead && !p.hitSet.has(f) && Math.hypot(f.x - x, f.z - z) < f.d.r + 1.0) { p.hitSet.add(f); dealHit(f, 0.85, dx0, dz0, 4, false); }
+          }
+          return false;
+        }
+      });
     }
   }
 }
@@ -415,7 +428,7 @@ export function openRuyiPanel(G) {
   const cur = RUYI_STAGES[ruyiStage(S)], nx = RUYI_STAGES[cur.stage + 1];
   let body = `<div class="row"><span>当前阶位</span><span><b>第 ${cur.stage} 阶 · ${cur.n}</b></span></div>`
     + `<div class="row"><span>神兵威能</span><span>攻+${cur.atk} · 血+${cur.hp}${cur.mp ? ` · 灵+${cur.mp}` : ""} · 暴击+${Math.round(cur.crit * 100)}% · 减伤${Math.round(cur.def * 100)}%</span></div>`
-    + `<div class="row"><span>当前招式</span><span>普攻【${cur.short}三式】 · Q《${cur.q.n}》 · E《${cur.e.n}》</span></div>`
+    + `<div class="row"><span>当前招式</span><span>普攻【${cur.short} · ${cur.atkFrames.length}式】 · Q《${cur.q.n}》 · E《${cur.e.n}》</span></div>`
     + `<p><small>${cur.d}</small></p>`;
 
   if (nx && cur.nextCost) {

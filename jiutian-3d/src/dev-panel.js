@@ -4,7 +4,7 @@ import { SPECIAL_WEAPONS } from "./special-weapons.js";
 import { REALMS, FOES } from "./data.js";
 import { DAY_LEN } from "./daytime.js";
 import { ITEMS, bagAdd } from "./items.js";
-import { EQUIP, STYLES, ensureEquip, grantGear } from "./equip.js";
+import { EQUIP, styleForWeapon, ensureEquip, grantGear } from "./equip.js";
 import { GONGFA } from "./gongfa.js";
 import { RUYI_STAGES } from "./ruyi.js";
 import { sectInit } from "./sect.js";
@@ -255,20 +255,20 @@ export function createDevTools(G) {
       body += '<p><b class="tag">其余五大流派毕业武器秒切</b></p>';
       for (const [wid, title] of [
         ["w_hanyu", "剑修(四段剑诀) · 二阶【寒玉剑】"],
-        ["w_chitong_saber", "刀修(单手快刀) · 二阶【赤铜战刀】"],
+        ["w_chitong_saber", "刀修(四段破军重刀) · 二阶【赤铜战刀】"],
         ["w_zijin_gourd", "养剑葫(4段剑指) · 二阶【紫金养剑葫】"],
-        ["w_leizhu", "纯法修(灵杖天雷) · 二阶【紫霄雷灵杖】"],
-        ["w_fuchen", "纯法修(拂尘挥洒) · 二阶【太清拂尘】"],
+        ["w_leizhu", "纯法修(两段玄法) · 二阶【紫霄雷灵杖】"],
+        ["w_fuchen", "纯法修(四段云帚) · 二阶【太清拂尘】"],
         ["w_jingang", "体修(5段拳肘腿) · 二阶【金刚镇岳腕】"]
       ]) {
-        const cur = S.eq.w === wid, it = EQUIP[wid];
-        addBtn(title, `${STYLES[it.style].desc}`, () => {
+        const cur = S.eq.w === wid, it = EQUIP[wid], style = styleForWeapon(wid);
+        addBtn(title, style.desc, () => {
           S.realm = Math.max(S.realm, 2); S.flags["art_" + it.style] = 1;
           if (!S.gf) S.gf = {};
           // 调试切换流派武器时，仅同步解锁该流派自身的功法（不跨界乱塞其他兵刃功法）
           for (const gk of Object.keys(GONGFA)) if (GONGFA[gk].school === it.style) S.gf[gk] = Math.max(S.gf[gk] || 0, 2);
           grantGear(S, wid, true); P.cd1 = P.cd2 = P.cd3 = 0; G.onEquipChange(); P.mp = P.maxMp; G.refreshHud();
-          G.ui.toast(`已切换修行路线 · ${STYLES[it.style].n}（${it.n}）`); openDev(1);
+          G.ui.toast(`已切换修行路线 · ${style.n}（${it.n}）`); openDev(1);
         }, cur ? "当前" : "换装", cur);
       }
       addBtn("📖 一键领悟并圆满全部功法 + 打开【功法】配招页", "解锁全功法三重圆满与六系真解（仍严格按当前手持兵刃校验专器技能与通用技）", () => {

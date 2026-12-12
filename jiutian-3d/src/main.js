@@ -73,7 +73,7 @@ function setHeroLook(kind, force) {
   if (!force && hero && heroSig === sig) return;
   const faceChanged = heroKind !== k;
   const old = hero; hero = makeHumanoid(k, over); heroKind = k; heroSig = sig;
-  addSilhouette(hero, 0x9fd8ff); gfx.scene.add(hero.root);
+  addSilhouette(hero, 0x9fd8ff, 1); gfx.scene.add(hero.root);
   if (old) { hero.root.position.copy(old.root.position); hero.root.rotation.y = old.root.rotation.y; hero.root.visible = old.root.visible; hero.drawn = hero.sheathable ? old.drawn : 1; gfx.scene.remove(old.root); }
   const sid = S ? curStyleId(S) : "sword";
   const tCol = sid === "rod" ? ((S && S.ruyi >= 3) ? 0xffe066 : 0xffaa4c) : sid === "saber" ? 0xff9a4a : sid === "body" ? 0xffe27a : sid === "gourd" ? 0x9ff2ff : 0xdff3ff;
@@ -92,9 +92,10 @@ function applyRealm(full) {
 }
 function onEquipChange() {
   ensureEquip(S);
-  if (P.weaponId !== S.eq.w) {
+  if (P.weaponId !== S.eq.w || (S.eq.w === "w_ruyi" && P.weaponStage !== S.ruyi)) {
     EQ.reset(); fx.cancelAttacks();
-    P.weaponId = S.eq.w; P.atkI = -1; P.atkQueued = false; P.comboT = P.castT = 0;
+    P.weaponId = S.eq.w; P.weaponStage = S.ruyi;
+    P.atkI = -1; P.atkQueued = heroTrail.on = false; P.atkT = P.comboT = P.castT = 0;
   }
   setHeroLook(heroKind, true); applyRealm(false); refreshHud(); save(); }
 
@@ -381,7 +382,7 @@ function damageFoe(f, dmg, crit, kx, kz, kb = 3, options = {}) {
   const y = f.a.root.position.y + (f.d.quad ? 0.5 * f.a.scale : 0.95);
   fx.hit(f.x, y, f.z, crit); fx.blood(f.x, y, f.z, f.d.quad ? 0x8a2a22 : f.d.model === "puppet" || f.d.model === "ironpuppet" ? 0x9a6a3e : f.d.model === "shadow" ? 0x6a3a9a : 0xa82a22);
   ui.float(String(Math.round(dmg)), { x: f.x, y: y + 0.7, z: f.z }, crit ? "crit" : "");
-  sfx.hit(crit); hitStop = Math.max(hitStop, crit ? 0.085 : 0.045); gfx.shake = Math.max(gfx.shake, crit ? 0.22 : 0.1);
+  sfx.hit(crit); hitStop = Math.max(hitStop, crit ? 0.085 : 0.045, finite(options.hitStop)); gfx.shake = Math.max(gfx.shake, crit ? 0.22 : 0.1);
   f.label.e.querySelector(".eb i").style.width = Math.max(0, f.hp / f.mhp * 100) + "%";
   if (f.duel) { if (f.hp <= f.mhp * 0.12) endDuel(true); else if (duel) ui.boss(f.d.n, f.hp / f.mhp); return; }
   if (f.hp <= 0) killFoe(f);
@@ -497,7 +498,7 @@ function startAttack(i) {
   const st = curStyle(S), a = st.atk[i];
   if (!a || G.busy()) return;
   P.atkI = i; P.atkT = 0; P.atkHit = false; P.atkQueued = false; P.medT = 0;
-  const t = EQ.nearestFoe(st.ranged ? 9.5 : 3.8); if (t) P.face = Math.atan2(t.x - P.x, t.z - P.z);
+  const t = EQ.nearestFoe(st.ranged ? a.range : 3.8); if (t) P.face = Math.atan2(t.x - P.x, t.z - P.z);
   P.vx = Math.sin(P.face) * a.lunge; P.vz = Math.cos(P.face) * a.lunge;
   sfx.swing(i); heroTrail.on = !st.ranged;
 }
@@ -672,7 +673,17 @@ function updatePlayer(dt) {
   if (P.combat <= 0 && P.medT <= 0) { P.regenT += dt; if (P.regenT > 0.25) { P.regenT = 0; const h0 = P.hp, m0 = P.mp; P.mp = Math.min(P.maxMp, P.mp + P.maxMp * 0.012 * mpRegenMul); P.hp = Math.min(P.maxHp, P.hp + P.maxHp * 0.004); if (h0 !== P.hp || m0 !== P.mp) refreshHud(); } }
   hero.root.position.set(P.x, P.y, P.z); if (!EQ.isSpinning()) hero.root.rotation.y = P.face;
   if (P.fly) { flySword.rotation.z = Math.sin(T * 1.7) * 0.05 - angDiff(Math.atan2(P.vx, P.vz), P.face) * 0.2 * speed; flySword.userData.glow.material.opacity = 0.3 + 0.2 * speed; }
-  animateHumanoid(hero, dt, { speed, fly: P.fly, armed: !P.fly && (P.combat > 0 || P.castT > 0), superArmor: EQ.armored() || EQ.curStyleId() === "saber" && P.atkI >= 0, attack: P.atkI >= 0 ? { i: P.atkI, t: P.atkT / atkArr[P.atkI].dur } : null, dash: P.dashT > 0 ? 1 - P.dashT / 0.24 : 0, hurt: P.hurtT / 0.3, cast: P.castT > 0 ? 1 - P.castT / (P.castT > 0.3 ? 0.7 : 0.3) : 0, sit: P.medT > 0 });
+  // 连招缓冲可能刚刚切到下一式；动画与命中共用当前帧表，朝向只写到角色根节点。
+  const curAtk = atkArr[P.atkI];
+  animateHumanoid(hero, dt, {
+    speed, fly: P.fly, armed: !P.fly && (P.combat > 0 || P.castT > 0), superArmor: EQ.armored(),
+    attack: curAtk ? {
+      i: P.atkI, n: atkArr.length, t: P.atkT / curAtk.dur, hitAt: curAtk.hit / curAtk.dur,
+      motion: curAtk.motion || null, weaponId: S.eq.w, styleId: EQ.curStyleId()
+    } : null,
+    dash: P.dashT > 0 ? 1 - P.dashT / 0.24 : 0, hurt: P.hurtT / 0.3,
+    cast: P.castT > 0 ? 1 - P.castT / (P.castT > 0.3 ? 0.7 : 0.3) : 0, sit: P.medT > 0
+  });
   hero.root.visible = !(P.inv > 0 && P.dashT <= 0 && P.hurtT <= 0 && Math.floor(performance.now() / 60) % 2 === 0 && P.castT <= 0);
 }
 
@@ -704,7 +715,7 @@ async function begin(s) {
   if (duel) endDuel(false, "away");
   if (DG.active()) DG.cancel();
   ui.closePanel(); resetCombat(true);
-  S = migrateSave(s); P.weaponId = S.eq.w;
+  S = migrateSave(s); P.weaponId = S.eq.w; P.weaponStage = S.ruyi;
   setHeroLook(S.sect?.joined ? "hero_sect" : "hero", true);
   switchMap(S.map || "town"); P.x = S.x; P.z = S.z; P.y = groundH(P.x, P.z); P.face = Math.PI; P.xp = S.xp; P.name = S.name; P.dead = false; P.vx = P.vz = 0; P.atkI = -1; P.medT = 0;
   applyRealm(false); P.hp = clamp(S.hp, 1, P.maxHp); P.mp = clamp(S.mp, 0, P.maxMp);

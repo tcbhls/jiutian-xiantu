@@ -81,7 +81,7 @@ export class VB {
 export class Gfx {
   constructor(canvas) {
     this.canvas = canvas;
-    const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: "high-performance" });
+    const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, stencil: true, powerPreference: "high-performance" });
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.BasicShadowMap;
     r.autoClear = true;
     this.scene = new THREE.Scene();
@@ -162,8 +162,12 @@ export class Gfx {
     const px = this.px = Math.max(2, Math.round(Math.min(w, h) / 200));     // 一个“游戏像素”占多少 CSS 像素
     const rw = this.rw = Math.ceil(w / px) + 2, rh = this.rh = Math.ceil(h / px) + 2;
     this.rtColor?.dispose(); this.rtNormal?.dispose();
-    this.rtColor = new THREE.WebGLRenderTarget(rw, rh, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthTexture: new THREE.DepthTexture(rw, rh) });
-    this.rtColor.depthTexture.minFilter = this.rtColor.depthTexture.magFilter = THREE.NearestFilter;
+    // 深度描边和角色模板共用同一张 D24S8 纹理，避免深度附件与模板附件不匹配。
+    const depthTexture = new THREE.DepthTexture(rw, rh, THREE.UnsignedInt248Type);
+    depthTexture.format = THREE.DepthStencilFormat;
+    this.rtColor = new THREE.WebGLRenderTarget(rw, rh, {
+      minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthTexture, stencilBuffer: true
+    });
     this.rtNormal = new THREE.WebGLRenderTarget(rw, rh, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
     const u = this.fsMat.uniforms;
     u.tDiffuse.value = this.rtColor.texture; u.tDepth.value = this.rtColor.depthTexture; u.tNormal.value = this.rtNormal.texture;
@@ -206,14 +210,18 @@ export class Gfx {
   }
   render() {
     const r = this.renderer, c = this.cam;
-    r.setRenderTarget(this.rtColor); r.render(this.scene, c);
-    // 法线缓冲：隐藏特效层，覆盖材质
+    // 纯色背景会强制自动清屏。两次离屏绘制都只清一次，模板每帧从 0（场景）开始。
+    const bg = this.scene.background, auto = r.autoClear;
+    r.autoClear = false; this.scene.background = null;
+    r.setRenderTarget(this.rtColor); r.setClearColor(bg, 1);
+    r.clear(true, true, true); r.render(this.scene, c);
+    // 法线缓冲不画剪影，也不需要模板。
     c.layers.disable(LAYER_FX);
-    const bg = this.scene.background; this.scene.background = null;
     this.scene.overrideMaterial = this.normalMat;
-    r.setRenderTarget(this.rtNormal); r.setClearColor(0x8080ff, 1); r.clear(); r.render(this.scene, c);
+    r.setRenderTarget(this.rtNormal); r.setClearColor(0x8080ff, 1);
+    r.clear(true, true, false); r.render(this.scene, c);
     this.scene.overrideMaterial = null; this.scene.background = bg;
-    c.layers.enable(LAYER_FX);
+    c.layers.enable(LAYER_FX); r.autoClear = auto;
     r.setRenderTarget(null); r.render(this.fsScene, this.fsCam);
   }
   /** 世界坐标 → 屏幕 CSS 像素 */
