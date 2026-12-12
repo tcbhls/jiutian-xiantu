@@ -6,6 +6,10 @@
 import { THREE, VB, vcMat, makeActorMat, glowMat, LAYER_FX } from "./gfx.js";
 import { getRuyiStageGeo } from "./ruyi-meshes.js";
 import { getV080MeshGeo } from "./special-weapon-meshes.js";
+import { getSwordBladeGeo } from "./vfx-meshes.js";
+import { applyWeaponIdlePose, applyWeaponMovePose, applyWeaponFlyPose, applyWeaponDashPose, driveWeaponAttack } from "./actor-motions.js";
+
+const _wFloatPos = new THREE.Vector3(), _wFloatEuler = new THREE.Euler(), _wFloatQuat = new THREE.Quaternion(), _wBodyQuat = new THREE.Quaternion(), _wHandQuat = new THREE.Quaternion();
 
 const SKIN = 0xf3cfa8, SKIN2 = 0xdcae88, INK = 0x1c1816, WHITE = 0xfbf7ee, BLUSH = 0xf2a08e, GOLD = 0xcaa23a, SILVER = 0xdfe9f2;
 
@@ -397,26 +401,27 @@ function weaponVB(L) {
     case "blades": wv.box(0, 0, 0.05, 0.08, 0.08, 0.2, 0x3a3a40).box(0, 0, 0.18, 0.24, 0.1, 0.08, 0x5a5e66).box(0, 0.04, 0.6, 0.06, 0.2, 0.8, bc).box(0, 0.09, 1.0, 0.06, 0.12, 0.1, bc); break;
     case "bow": wv.box(0, 0, 0.1, 0.05, 0.05, 0.16, 0x3a2a20).box(0, 0.24, 0.06, 0.04, 0.34, 0.05, 0x6a4428, 0.35).box(0, -0.24, 0.06, 0.04, 0.34, 0.05, 0x6a4428, -0.35).box(0, 0, -0.02, 0.012, 0.86, 0.012, 0xe8e2d0); break;
     case "mage_staff": {
+      // 灵杖握点校准：将右手原点 (0,0,0) 置于杖身黄金分割中上段（约 60% 处），下端尾箍 -0.78，上端晶核 +0.74，杜绝握底端像倒拿棒槌
       const sh = L.shaft || 0x6a4428;
       if (L.staffKind === "thunder") {
         // 紫霄雷灵杖：乌金八棱杖身 + 鎏金雷云莲座 + 双月牙雷叉戟环抱紫电雷晶核（零重叠闪烁）
-        wv.cyl(0, 0, 0.12, 0.028, 0.026, 1.38, sh, 8, Math.PI / 2, 0, 0)
-          .cyl(0, 0, -0.57, 0.038, 0.02, 0.1, GOLD, 6, Math.PI / 2, 0, 0)
-          .cyl(0, 0, 0.83, 0.065, 0.04, 0.09, GOLD, 8, Math.PI / 2, 0, 0)
-          .box(-0.095, 0, 0.94, 0.038, 0.042, 0.18, GOLD, 0, -0.36, 0).box(-0.105, 0, 1.08, 0.032, 0.038, 0.15, GOLD, 0, 0.38, 0)
-          .box(0.095, 0, 0.94, 0.038, 0.042, 0.18, GOLD, 0, 0.36, 0).box(0.105, 0, 1.08, 0.032, 0.038, 0.15, GOLD, 0, -0.38, 0)
-          .blob(0, 0, 1.0, 0.088, bc, 1.25)._push(new THREE.ConeGeometry(0.038, 0.12, 4).rotateX(Math.PI / 2), 0, 0, 1.14, 0xffffff);
+        wv.cyl(0, 0, -0.14, 0.028, 0.026, 1.38, sh, 8, Math.PI / 2, 0, 0)
+          .cyl(0, 0, -0.83, 0.038, 0.02, 0.1, GOLD, 6, Math.PI / 2, 0, 0)
+          .cyl(0, 0, 0.57, 0.065, 0.04, 0.09, GOLD, 8, Math.PI / 2, 0, 0)
+          .box(-0.095, 0, 0.68, 0.038, 0.042, 0.18, GOLD, 0, -0.36, 0).box(-0.105, 0, 0.82, 0.032, 0.038, 0.15, GOLD, 0, 0.38, 0)
+          .box(0.095, 0, 0.68, 0.038, 0.042, 0.18, GOLD, 0, 0.36, 0).box(0.105, 0, 0.82, 0.032, 0.038, 0.15, GOLD, 0, -0.38, 0)
+          .blob(0, 0, 0.74, 0.088, bc, 1.25)._push(new THREE.ConeGeometry(0.038, 0.12, 4).rotateX(Math.PI / 2), 0, 0, 0.88, 0xffffff);
       } else {
         // 桃木灵杖：三段古拙虬枝曲木 + 盘藤弯钩 + 悬空青灵翠晶核 + 金铃与绿叶
-        wv.cyl(0, 0, -0.1, 0.027, 0.03, 0.92, sh, 7, Math.PI / 2, 0, 0)
-          .cyl(0, 0.018, 0.56, 0.025, 0.028, 0.44, sh, 7, Math.PI / 2 - 0.08, 0, 0)
-          .box(0, 0.075, 0.86, 0.046, 0.046, 0.22, sh, -0.35, 0, 0)
-          .box(0, 0.11, 1.02, 0.042, 0.042, 0.18, sh, 0.32, 0, 0)
-          .box(0, 0.02, 1.11, 0.038, 0.038, 0.14, sh, 1.05, 0, 0)
-          .cyl(0, 0.03, 0.77, 0.038, 0.038, 0.045, GOLD, 8, Math.PI / 2, 0, 0)
-          .blob(0, -0.015, 0.96, 0.082, bc, 1.15)
-          .blob(0.055, 0.11, 0.95, 0.036, 0x6fd468, 0.55)
-          .blob(0, -0.09, 0.82, 0.03, GOLD, 1);
+        wv.cyl(0, 0, -0.34, 0.027, 0.03, 0.92, sh, 7, Math.PI / 2, 0, 0)
+          .cyl(0, 0.018, 0.32, 0.025, 0.028, 0.44, sh, 7, Math.PI / 2 - 0.08, 0, 0)
+          .box(0, 0.075, 0.62, 0.046, 0.046, 0.22, sh, -0.35, 0, 0)
+          .box(0, 0.11, 0.78, 0.042, 0.042, 0.18, sh, 0.32, 0, 0)
+          .box(0, 0.02, 0.87, 0.038, 0.038, 0.14, sh, 1.05, 0, 0)
+          .cyl(0, 0.03, 0.53, 0.038, 0.038, 0.045, GOLD, 8, Math.PI / 2, 0, 0)
+          .blob(0, -0.015, 0.72, 0.082, bc, 1.15)
+          .blob(0.055, 0.11, 0.71, 0.036, 0x6fd468, 0.55)
+          .blob(0, -0.09, 0.58, 0.03, GOLD, 1);
       }
       break;
     }
@@ -695,7 +700,7 @@ export function makeHumanoid(kind, over) {
     part(cpv, mat, cape);
     if (hasBackGear) cape.userData.backOffset = 0.02;
   }
-  // 神兵外观挂点：无涯三十六剑匣（Blender 5.3 精雕古铜玄铁机关匣 + 36 道生死剑痕 + 战斗微启机关盖露 12 柄鎏金剑柄阵）
+  // 神兵外观挂点：无涯三十六剑匣（Blender 5.3 精雕古铜玄铁机关匣 + 36 道生死剑痕 + 顶盖微启 + 双肩悬浮小金剑吞吐寒芒）
   let swordBoxObj = null;
   if (L.swordBox) {
     const box = joint(chest, -0.05, 0.11, -d / 2 - (L.cape ? 0.2 : 0.175));
@@ -709,7 +714,20 @@ export function makeHumanoid(kind, over) {
     glow.position.set(0, 0, -0.132);
     glow.layers.set(LAYER_FX);
     box.add(glow);
-    swordBoxObj = { box, lid, glow, open: 0 };
+    let hoverSwords = null;
+    if (L.special === "wuya" || L.atkStyle === "sb_wuya") {
+      hoverSwords = new THREE.Group();
+      for (const sx of [-1, 1]) {
+        const sw = new THREE.Mesh(getSwordBladeGeo(), glowMat(sx > 0 ? 0xffe278 : 0x7af6ff, 0.92));
+        sw.userData.sharedGeo = true;
+        sw.scale.set(0.56, 0.56, 0.78);
+        sw.position.set(sx * 0.41, 1.28, -0.04);
+        sw.layers.set(LAYER_FX);
+        hoverSwords.add(sw);
+      }
+      body.add(hoverSwords);
+    }
+    swordBoxObj = { box, lid, glow, hoverSwords, open: 0 };
   }
   // 养剑葫芦（7 段车削圆润双肚宝葫芦）+ 葫口霞光灵核 + 战斗态“品”字三柄灵剑护身
   let gourd = null, gourdGlow = null, gourdSwords = null;
@@ -971,7 +989,7 @@ export function makeHumanoid(kind, over) {
       // 传世神兵常驻器灵微光环（挂 LAYER_FX，随时间呼吸自转）
       specialWeaponFx = new THREE.Group();
       const fxCol = L.special === "qingming" ? 0x56ffe0 : L.special === "bihai" ? 0x82ecff : L.special === "longhun" ? 0x6ef6ff : 0xff5228;
-      const zp = L.special === "longhun" ? 1.01 : L.special === "duanyue" ? 0.82 : 0.62;
+      const zp = L.special === "longhun" ? 0.75 : L.special === "duanyue" ? 0.82 : 0.62;
       const rRing = new THREE.Mesh(new THREE.TorusGeometry(L.special === "longhun" ? 0.115 : 0.072, 0.008, 5, 14), glowMat(fxCol, 0.75));
       rRing.position.z = zp; rRing.layers.set(LAYER_FX);
       const rMote = new THREE.Mesh(new THREE.OctahedronGeometry(0.024, 0), glowMat(0xffffff, 0.9));
@@ -981,7 +999,7 @@ export function makeHumanoid(kind, over) {
       weapon.add(specialWeaponFx);
     }
     if (L.blade && L.weapon !== "bow") {
-      const bz = L.weapon === "ruyi" ? (0.94 + (L.rodStage || 1) * 0.06) : (L.weapon === "greatsaber" || L.weapon === "trident") ? 1.38 : L.weapon === "mage_staff" ? 1.08 : L.weapon === "whisk" ? 0.72 : 1.02;
+      const bz = L.weapon === "ruyi" ? (0.94 + (L.rodStage || 1) * 0.06) : (L.weapon === "greatsaber" || L.weapon === "trident") ? 1.38 : L.weapon === "mage_staff" ? 0.82 : L.weapon === "whisk" ? 0.72 : 1.02;
       blade = new THREE.Object3D(); blade.position.set(0, 0, bz); weapon.add(blade);
     }
     if (L.weapon === "ruyi" && L.earPin) {
@@ -1061,10 +1079,12 @@ function mixArms(p, q, k) { if (k <= 0) return; for (const n of ARMK) p[n] = ler
 /** 让右手兵器在身体坐标里指向俯仰角 ang（0 = 正前，负 = 朝上，正 = 朝下） */
 const aimW = (p, ang) => { p.wx = ang - (p.rsx + p.rex); };
 
-/** 待机神态 */
+/** 待机神态（主角全兵种专属正手握持与架势优先走 applyWeaponIdlePose，NPC 保留专属人物神态） */
 function demeanor(p, A, T, armed) {
   const L = A.look, br = Math.sin(T * 2) * 0.02;
+  A._wFloat = null;
   p.cx = br; p.bob = Math.sin(T * 2) * 0.006;
+  if (applyWeaponIdlePose(p, A, T, armed)) return;
   const pose = armed && A.sheathable ? "armed" : L.pose;
   switch (pose) {
     case "relaxed": p.lsz = -0.1; p.rsz = 0.1; p.lex = p.rex = -0.22; p.lsx = 0.04; p.rsx = 0.04; p.hz = Math.sin(T * 0.5) * 0.03; break;
@@ -1129,14 +1149,6 @@ function demeanor(p, A, T, armed) {
   }
 }
 
-// 未接入新招式的动作沿用既有的关键帧与握姿。
-const LEGACY_POSE = {
-  spin_cleave: 1, leap_execution: 2, staff_sky_ritual: 2, whisk_turn: 0,
-  iron_heavy_sweep: 1, iron_overhead_crush: 2, rod_down: 2, rod_spin360: 1,
-  rod_extend_thrust: 0, ruyi_vault: 0, ruyi_spin360: 1, ruyi_pillar_smash: 2,
-  duanyue_abyss_slam: 2, qm_backstab_x: 1, qm_sheath_detonate: 0, lh_dragon_judgement: 2
-};
-const SPIRIT_POSES = { sb_duanyue: "greatsaber", sb_qingming: "sword", sb_bihai: "sword", sb_wuya: "gourd", sb_longhun: "staff_cast", sb_zhenhai: "fist" };
 /** 每帧姿态。主角 st.attack = { i, n, t, hitAt, motion, weaponId, styleId }，非攻击时为 null。
  *  i 从 0 开始，t 与 hitAt 均为归一化进度；旧角色仍可只传 i、t。
  *  A.driveMotion(p, attack, A) 可按招式覆盖姿态，p.spinY 为弧度，p.shiftZ 为局部前移量。 */
@@ -1157,31 +1169,28 @@ export function animateHumanoid(A, dt, st) {
   const armed = A.drawn > 0.5;
   demeanor(p, A, T, armed && A.sheathable);
 
-  // 行走 / 奔跑（长袍步子小）
+  // 行走 / 奔跑（全兵种 100% 正手握持疾奔，彻底消除 162° 反手倒提！）
   if (sp > 0.01) {
+    if (sp > 0.08) A._wFloat = null;
     const q = newPose(), ph = t * 9, amp = (L.skirt !== "mid" ? 0.62 : 0.85) * sp, sw = Math.sin(ph) * amp;
     q.lsx = -sw * 0.8; q.rsx = sw * 0.8; q.lex = q.rex = -0.3 - 0.35 * sp; q.lsz = -0.1; q.rsz = 0.1;
     const holding = HOLD[L.weapon] || (L.weapon && (!A.sheathable || armed));
-    if (holding) {
-      if (L.weapon === "spear" || L.weapon === "trident" || L.weapon === "staff" || L.weapon === "fish_rod" || L.weapon === "mage_staff" || L.weapon === "ruyi") { q.rsx = -0.25; q.rsz = 0.38; q.rex = -0.95; aimW(q, -1.32); q.wy = 0.08; }
-      else if (L.weapon === "broom" || L.weapon === "hoe") { q.rsx = -0.38; q.rsz = 0.3; q.rex = -0.88; aimW(q, -1.15); q.wy = 0.22; }
-      else if (L.weapon === "whisk" || L.weapon === "jade_ruyi" || L.weapon === "hammer" || L.weapon === "small_hammer" || L.weapon === "diviner") { q.rsx = -0.35; q.rsz = 0.3; q.rex = -0.95; aimW(q, -0.55); q.wy = 0.22; }
-      else if (L.weapon === "bow") { q.rsx = sw * 0.35; q.rsz = 0.28; q.rex = -0.4; aimW(q, 0.22); q.wy = 0.15; }
-      else { q.rsx = 0.22 + sw * 0.15; q.rsz = 0.38; q.rex = -0.35; aimW(q, 2.82); q.wy = 0.26; } // 向后外侧水平提剑/提刀疾奔（2.82rad≈162°，绝不插地或割裙摆）
-    }
+    applyWeaponMovePose(q, A, sp, sw, holding);
     mixArms(p, q, clamp01(sp * 2));
+    const extraChestLean = holding ? ((L.special === "duanyue" || L.weapon === "greatsaber") ? 0.14 : L.special === "qingming" ? 0.18 : L.weapon === "saber" ? 0.08 : 0) : 0;
     p.lhx = lerp(p.lhx, sw, clamp01(sp * 2)); p.rhx = lerp(p.rhx, -sw, clamp01(sp * 2));
     p.lk = lerp(p.lk, sp * (0.15 + 0.85 * Math.max(0, Math.cos(ph))), clamp01(sp * 2)); p.rk = lerp(p.rk, sp * (0.15 + 0.85 * Math.max(0, -Math.cos(ph))), clamp01(sp * 2));
-    p.bob += Math.abs(Math.cos(ph)) * 0.05 * sp; p.lean = lerp(p.lean, 0.14 * sp, clamp01(sp * 2)); p.tw = Math.sin(ph) * 0.12 * sp; p.hz *= 1 - sp; p.brz *= 1 - sp;
+    p.bob += Math.abs(Math.cos(ph)) * 0.05 * sp; p.lean = lerp(p.lean, 0.14 * sp, clamp01(sp * 2)); p.cx += extraChestLean * sp; p.tw = lerp(p.tw, Math.sin(ph) * 0.12 * sp, clamp01(sp * 1.5)); p.hz *= 1 - sp; p.brz *= 1 - sp;
   }
 
-  // 御剑：立于剑上，衣袂向后，若持长兵/灵杖/金箍棒则平掠身侧绝不向下插穿飞剑
+  // 御剑：立于剑上，衣袂向后，手持兵刃一律正手外展平掠身侧，绝不反手倒提或向下插穿飞剑
   if (st.fly) {
+    A._wFloat = null;
     const pole = isPole(L.weapon);
     p.lhx = -0.05; p.rhx = 0.14; p.lk = 0.2; p.rk = 0.12; p.lhz = -0.06; p.rhz = 0.06; p.lean = 0.1 + sp * 0.2; p.tw = 0;
-    p.lsx = 0.45 + sp * 0.4; p.rsx = pole ? (0.15 + sp * 0.2) : (0.45 + sp * 0.4);
-    p.lsz = -0.4; p.rsz = 0.44; p.lex = p.rex = -0.25; p.lez = p.rez = 0; p.bob = Math.sin(T * 2.2) * 0.03; p.hz = 0;
-    if (L.weapon) { aimW(p, (pole ? -0.55 : 2.78) - p.lean); p.wy = pole ? 0.08 : 0.26; }
+    p.lsx = 0.45 + sp * 0.4; p.lsz = -0.4; p.lex = -0.25; p.lez = 0; p.bob = Math.sin(T * 2.2) * 0.03; p.hz = 0;
+    p.rsx = 0.45 + sp * 0.4; p.rsz = 0.44; p.rex = -0.25; p.rez = 0;
+    applyWeaponFlyPose(p, L, sp, pole);
   }
   // 对话：手势、点头、口型
   if (st.talk) {
@@ -1231,389 +1240,17 @@ export function animateHumanoid(A, dt, st) {
     p.lean = lerp(p.lean, -0.1, k); p.bob += k * 0.05; p.mouth = Math.max(p.mouth, k * 0.4);
   }
   if (st.attack) {
-    // 仅为旧关键帧选兼容姿态，不改动作接口收到的真实段号。
-    const i = LEGACY_POSE[st.attack.motion] ?? st.attack.i;
-    const a = clamp01(st.attack.t), style = SPIRIT_POSES[L.atkStyle] || L.atkStyle || "sword";
-    const wind = clamp01(a / 0.28), hit = clamp01((a - 0.28) / 0.3), rec = clamp01((a - 0.58) / 0.42);
-    if (style === "fist") {
-      // 体修专属五段贴身武道：寸拳直轰 → 拧腰摆拳 → 铁山靠沉肩顶肘 → 旋身提膝鞭腿 → 跃空双拳崩山震地！
-      const k = hit > 0 ? easeOut(hit) : -0.35 * ease(wind), rk = rec > 0 ? 1 - ease(rec) : 1, mk = Math.max(0, k);
-      if (i === 0) {
-        p.rsx = lerp(-0.35, -1.62, mk) * rk; p.rex = lerp(-1.45, -0.04, mk); p.tw = 0.62 * k * rk; p.lean = 0.26 * mk * rk;
-        p.lsx = -0.52; p.lsz = -0.24; p.lex = -1.32;
-      } else if (i === 1) {
-        p.lsx = lerp(-0.5, -1.62, mk) * rk; p.lsz = lerp(-0.46, 0.34, mk) * rk; p.lex = lerp(-1.32, -0.1, mk); p.tw = -0.72 * k * rk; p.lean = 0.24 * mk * rk;
-        p.rsx = -0.45; p.rsz = 0.22; p.rex = -1.35;
-      } else if (i === 2) {
-        // 铁山靠·沉腰缩肩蓄势 → 顶肩横肘猛撞（爆发力十足）
-        const ram = hit > 0 ? easeOut(Math.min(1, hit * 1.25)) : -0.45 * ease(wind);
-        const rm = Math.max(0, ram);
-        p.by = (-0.11 * rm - 0.04 * ease(wind)) * rk;
-        p.rsx = lerp(-0.32, -1.24, rm) * rk; p.rsz = lerp(0.36, -0.22, rm) * rk; p.rex = -1.92;
-        p.lsx = -0.55 * rm * rk; p.lsz = -0.38; p.lex = -1.45;
-        p.tw = lerp(-0.56, 1.06, rm) * rk; p.lean = lerp(-0.1, 0.42, rm) * rk; p.brz = -0.2 * rm * rk;
-        p.mouth = 0.6 * rm * rk;
-      } else if (i === 3) {
-        // 旋身提膝横扫鞭腿（优化外展角与动态前摆掀袍，长袍穿戴零穿模）
-        const kickP = hit > 0 ? Math.sin(clamp01(hit * 1.1) * Math.PI * 0.78) : 0.35 * ease(wind);
-        p.lean = -0.22 * kickP * rk; p.tw = lerp(0.32, -0.96, kickP) * rk; p.by = 0.1 * kickP * rk; p.brz = 0.14 * kickP * rk;
-        p.rhx = lerp(0.08, -1.22, kickP) * rk; p.rhz = 0.62 * kickP * rk; p.rk = lerp(0.45, 0.14, kickP);
-        p.lhx = 0.12 * rk; p.lk = 0.14;
-        p.lsx = -0.92 * kickP; p.lsz = -0.52; p.lex = -0.45; p.rsx = -0.68 * kickP; p.rsz = 0.56; p.rex = -0.52;
-      } else {
-        const up = Math.sin(clamp01(a / 0.62) * Math.PI);
-        p.by = up * 0.46; p.lsx = p.rsx = (hit > 0 ? lerp(-2.76, -0.58, easeOut(hit)) : lerp(-0.4, -2.76, ease(wind))) * rk;
-        p.lsz = -0.34; p.rsz = 0.34; p.lex = p.rex = -0.16; p.lean = lerp(-0.24, 0.56, easeOut(hit)) * rk; p.mouth = 0.82 * rk;
-      }
-      if (i !== 3) { p.lhx = 0.36 * rk; p.rhx = -0.32 * rk; p.lk = 0.36; p.rk = 0.26; }
-    } else if (style === "gourd") {
-      // 养剑葫芦专属四段逍遥剑指：右手潇洒负于身后腰际，左手剑指分明点/挑/画太极圆弧/凝诀齐射！
-      const k = hit > 0 ? easeOut(hit) : 0.25 * ease(wind), rk = rec > 0 ? 1 - ease(rec) : 1;
-      p.rsx = 0.64; p.rsz = 0.05; p.rex = -0.06; p.rez = -1.02; // 右手稳稳负背腰际
-      if (i === 0) {
-        p.lsx = (hit > 0 ? lerp(-0.68, -1.58, easeOut(hit)) : lerp(-0.45, -0.68, ease(wind))) * rk;
-        p.lsz = lerp(0.32, -0.36, k) * rk; p.lex = hit > 0 ? lerp(-1.15, -0.08, easeOut(hit)) : -1.15;
-        p.tw = lerp(0.24, -0.46, k) * rk; p.lean = 0.08 * k * rk;
-      } else if (i === 1) {
-        p.lsx = lerp(-0.28, -2.18, k) * rk; p.lsz = lerp(-0.25, 0.28, k) * rk; p.lex = lerp(-0.65, -0.1, k);
-        p.tw = lerp(-0.26, 0.38, k) * rk; p.hx = -0.14 * k * rk; p.lean = -0.08 * k * rk;
-      } else if (i === 2) {
-        const cir = a * Math.PI * 2.05;
-        p.lsx = (-1.38 - Math.sin(cir) * 0.56) * rk; p.lsz = (0.04 + Math.cos(cir) * 0.52) * rk; p.lex = -0.16;
-        p.tw = (-0.42 + Math.sin(cir) * 0.28) * rk; p.brz = Math.cos(cir) * 0.06 * rk;
-      } else {
-        p.by = Math.sin(clamp01(a / 0.64) * Math.PI) * 0.22;
-        p.lsx = lerp(-2.08, -1.48, k) * rk; p.lsz = -0.04; p.lex = -0.06;
-        p.lean = -0.14 * k * rk; p.tw = -0.28 * k * rk; p.hx = -0.08 * k * rk;
-      }
-    } else if (style === "staff_cast" || style === "whisk" || style === "cast") {
-      // 纯法修专属普攻：灵杖（点星→双手握杖顿地→仰首双手擎杖引天象） vs 拂尘（清风横拂→反腕卷岚→广袖挥洒万丝）
-      const k = hit > 0 ? easeOut(hit) : 0.25 * ease(wind), rk = rec > 0 ? 1 - ease(rec) : 1;
-      if (L.weapon === "whisk" || style === "whisk") {
-        if (i === 0) {
-          p.rsx = lerp(-0.75, -1.36, k) * rk; p.rsz = lerp(0.66, -0.18, k) * rk; p.rex = -0.24;
-          p.lsx = -0.58 * rk; p.lsz = -0.32; p.lex = -1.05;
-          p.tw = lerp(0.42, -0.56, k) * rk; p.brz = lerp(-0.06, 0.08, k) * rk;
-          aimW(p, -0.18); p.wy = lerp(0.42, -0.24, k); p.wz = 1.25;
-        } else if (i === 1) {
-          p.rsx = lerp(-0.4, -1.86, k) * rk; p.rsz = lerp(-0.22, 0.58, k) * rk; p.rex = -0.28;
-          p.lsx = -0.95 * k * rk; p.lsz = -0.26; p.lex = -0.78;
-          p.tw = lerp(-0.46, 0.56, k) * rk;
-          aimW(p, -0.48); p.wy = lerp(-0.18, 0.36, k); p.wz = -1.15 + k * 2.25;
-        } else {
-          p.by = Math.sin(clamp01(a / 0.64) * Math.PI) * 0.24;
-          p.lsx = lerp(-0.6, -1.88, k) * rk; p.lsz = -0.44; p.lex = -0.22;
-          p.rsx = lerp(-2.22, -1.08, k) * rk; p.rsz = lerp(0.54, 0.26, k) * rk; p.rex = -0.2;
-          p.tw = lerp(-0.62, 0.72, k) * rk; p.lean = -0.08 * rk;
-          aimW(p, -0.12); p.wy = lerp(0.38, -0.14, k); p.wz = k * 1.4;
-        }
-      } else {
-        if (i === 0) {
-          p.rsx = lerp(-0.45, -1.36, k) * rk; p.rsz = 0.52; p.rex = -0.2; p.tw = 0.34 * k * rk;
-          p.lsx = -0.65 * rk; p.lsz = -0.22; p.lex = -1.1;
-          aimW(p, -1.02); p.wy = 0.02;
-        } else if (i === 1) {
-          // 双手握杖顿地：蓄势微提 → 干脆竖直顿地激起符文灵环（杖底悬贴地面 y≈0.02m 零插地、双臂稳贴杖零穿胸）
-          const lift = wind * (hit > 0 ? 0 : 1), stamp = hit > 0 ? easeOut(Math.min(1, hit * 1.35)) : 0;
-          p.by = (0.07 * lift - 0.02 * stamp) * rk;
-          p.rsx = lerp(-1.06, -0.78, stamp) * rk; p.rsz = 0.36; p.rex = -0.46;
-          p.lsx = lerp(-1.12, -0.84, stamp) * rk; p.lsz = 0.22; p.lex = -0.68; p.lez = 0.38;
-          p.lean = 0.08 * stamp * rk;
-          aimW(p, -Math.PI / 2); p.wy = 0.12;
-        } else {
-          // 仰首双手擎杖引天象：庄重微悬空、仰首望天、双手高擎灵杖接引天象阵盘
-          const rise = Math.sin(clamp01(a / 0.72) * Math.PI * 0.72);
-          p.rsx = lerp(-0.65, -2.28, k) * rk; p.rsz = 0.34; p.rex = -0.16;
-          p.lsx = lerp(-0.58, -2.14, k) * rk; p.lsz = -0.32; p.lex = -0.22;
-          p.hx = -0.26 * k * rk; p.lean = -0.16 * k * rk; p.by = 0.14 * rise * rk;
-          aimW(p, -1.48); p.wy = 0.12;
-        }
-      }
-    } else if (style === "rod1" || style === "rod2" || style === "rod3") {
-      // 如意金箍棒三阶进化普攻：rod1 百斤军棍劈扫砸 / rod2 旋腕挽花游龙棍 / rod3 如意暴涨·2.42倍擎天巨柱轰地！
-      const rk = rec > 0 ? 1 - ease(rec) : 1;
-      let rsx = -0.35, rsz = 0.44, tw = 0, wx = -0.15, wy = 0.08, wz = 0, lean = p.lean;
-      if (style === "rod1") {
-        // 一阶【乌铁定海杆】：沉腰双手斜劈 → 贴腰拧身平扫 → 矮跃双手举顶闷头重砸
-        if (i === 0) {
-          rsx = hit > 0 ? lerp(-2.18, -0.82, easeOut(hit)) : lerp(-0.35, -2.18, ease(wind));
-          rsz = hit > 0 ? lerp(0.54, 0.42, easeOut(hit)) : lerp(0.4, 0.54, ease(wind));
-          p.lsx = rsx * 0.72; p.lsz = -0.22; p.lex = -0.52;
-          tw = lerp(lerp(0, -0.52, ease(wind)), 0.6, easeOut(hit));
-          wx = hit > 0 ? lerp(-0.14, -0.24, easeOut(hit)) : -0.14; wy = 0.06;
-          lean = lerp(-0.08, 0.22, easeOut(hit));
-        } else if (i === 1) {
-          rsx = -1.38; rsz = lerp(lerp(0.42, 0.92, ease(wind)), 0.08, easeOut(hit));
-          p.lsx = -1.22; p.lsz = -0.26; p.lex = -0.48;
-          tw = lerp(lerp(0, 0.68, ease(wind)), -0.84, easeOut(hit));
-          wx = -0.16; wy = 0.08; wz = 1.4; lean = 0.16;
-        } else {
-          rsx = hit > 0 ? lerp(-2.42, -0.86, easeOut(hit)) : lerp(-0.4, -2.42, ease(wind));
-          rsz = 0.44; p.lsx = rsx * 0.88; p.lsz = -0.32; p.lex = -0.28;
-          wx = hit > 0 ? lerp(-0.18, 0.04, easeOut(hit)) : -0.18; wy = 0.06;
-          p.by = Math.sin(clamp01(a / 0.62) * Math.PI) * 0.25;
-          lean = lerp(-0.18, 0.32, easeOut(hit)); p.mouth = hit > 0 ? 0.68 : 0.22;
-        }
-      } else if (style === "rod2") {
-        // 二阶【赤铜盘龙棒】：单手旋腕挽540°棍花挑掠 → 大跨步旋身反扫 → 腾空侧拧飞劈
-        if (i === 0) {
-          rsx = hit > 0 ? lerp(-0.72, -1.68, easeOut(hit)) : lerp(-0.35, -0.72, ease(wind));
-          rsz = 0.48; p.lsx = 0.32; p.lsz = -0.28; p.lex = -0.45;
-          tw = lerp(-0.38, 0.64, easeOut(hit));
-          wx = -0.22; wy = 0.1; wz = (wind * 0.35 + hit * 0.65) * Math.PI * 1.85; // 潇洒旋腕挽棍花
-        } else if (i === 1) {
-          rsx = -1.44; rsz = lerp(lerp(0.44, 1.0, ease(wind)), 0.04, easeOut(hit));
-          p.lsx = -0.85; p.lsz = -0.35; p.lex = -0.5;
-          tw = lerp(lerp(0, 0.92, ease(wind)), -1.12, easeOut(hit));
-          wx = -0.16; wy = 0.1; wz = 1.46; lean = 0.2;
-        } else {
-          const up = Math.sin(clamp01(a / 0.62) * Math.PI);
-          p.by = up * 0.45;
-          rsx = hit > 0 ? lerp(-2.46, -0.84, easeOut(hit)) : lerp(-0.35, -2.46, ease(wind));
-          rsz = 0.46; p.lsx = -1.45 * up; p.lsz = -0.42; p.lex = -0.58;
-          tw = lerp(-0.56, 0.52, easeOut(hit));
-          wx = hit > 0 ? lerp(-0.16, 0.04, easeOut(hit)) : -0.16; wy = 0.08;
-          lean = lerp(-0.22, 0.34, easeOut(hit)); p.mouth = hit > 0 ? 0.76 : 0.25;
-        }
-      } else {
-        // 三/四阶【如意金箍棒】：一式迎风前伸挑掠(1.48x) → 二式扩长横扫八荒(1.76x) → 三式高跃双手擎天巨柱(2.42x)裂地！
-        if (i === 0) {
-          rsx = hit > 0 ? lerp(-1.82, -1.06, easeOut(hit)) : lerp(-0.4, -1.82, ease(wind));
-          rsz = 0.48; p.lsx = -0.55; p.lsz = -0.3; p.lex = -0.85;
-          tw = lerp(-0.42, 0.7, easeOut(hit));
-          wx = hit > 0 ? lerp(-0.22, -0.1, easeOut(hit)) : -0.22; wy = 0.08; wz = hit * Math.PI * 1.15;
-          const g1 = Math.sin(clamp01(hit) * Math.PI) * rk;
-          wScaleX = 1 + g1 * 0.14; wScaleZ = 1 + g1 * 0.48;
-          wPosZ = (wScaleZ - 1) * 0.48;
-        } else if (i === 1) {
-          rsx = -1.46; rsz = lerp(lerp(0.46, 1.04, ease(wind)), 0.04, easeOut(hit));
-          p.lsx = -0.95; p.lsz = -0.36; p.lex = -0.55;
-          tw = lerp(lerp(0, 0.98, ease(wind)), -1.16, easeOut(hit));
-          wx = -0.14; wy = 0.1; wz = 1.46; lean = 0.2;
-          const g2 = Math.sin(clamp01(a / 0.72) * Math.PI) * rk;
-          wScaleX = 1 + g2 * 0.22; wScaleZ = 1 + g2 * 0.76;
-          wPosZ = (wScaleZ - 1) * 0.48;
-        } else {
-          const up = Math.sin(clamp01(a / 0.64) * Math.PI);
-          p.by = up * 0.56;
-          // 擎天劈落：自头顶高擎 (-2.48) 整臂外展挥下至 (-0.74)，2.42倍巨棒沿自身轴线迎风前伸怒砸前方地面，零脱手零穿模！
-          rsx = hit > 0 ? lerp(-2.48, -0.74, easeOut(hit)) : lerp(-0.4, -2.48, ease(wind));
-          rsz = 0.5; p.lsx = rsx * 0.86; p.lsz = -0.34; p.lex = -0.3;
-          wx = hit > 0 ? lerp(-0.16, 0.42, easeOut(hit)) : -0.16; wy = 0.08;
-          lean = lerp(-0.24, 0.28, easeOut(hit)); p.mouth = hit > 0 ? 0.9 : 0.3;
-          const g3 = (hit > 0 ? Math.sin(clamp01(hit * 1.08) * Math.PI * 0.76) : 0.24 * ease(wind)) * rk;
-          wScaleX = 1 + g3 * 0.56; wScaleZ = 1 + g3 * 1.42; // 2.42 倍擎天巨柱！
-          wPosZ = (wScaleZ - 1) * 0.52; // 严格沿棒身旋转后轴线向前延伸，手掌始终紧握棒柄不脱手
-        }
-      }
-      if (rec > 0) {
-        const k = ease(rec);
-        rsx = lerp(rsx, -0.36, k); rsz = lerp(rsz, 0.44, k); tw = lerp(tw, 0, k); lean = lerp(lean, p.lean, k);
-        wx = lerp(wx, -0.2, k); wy = lerp(wy, 0.08, k); wz = lerp(wz, 0, k);
-      }
-      p.rsx = rsx; p.rsz = rsz; p.rex = -0.18; p.rez = 0; p.tw = tw; p.wx = wx; p.wy = wy; p.wz = wz; p.lean = lean;
-      p.lhx = lerp(p.lhx, 0.36, 0.8); p.rhx = lerp(p.rhx, -0.32, 0.8); p.lk = lerp(p.lk, 0.32, 0.8); p.rk = lerp(p.rk, 0.22, 0.8);
-    } else if (style === "sword" && L.weapon === "sword") {
-      // 剑修专属四段轻灵剑诀：疾风斜削 → 反腕挑云 → 弓步穿心直刺（零偏轴直线突刺）→ 腾步旋身挽剑花！
-      let rsx = -0.32, rsz = 0.36, rex = -0.16, tw = 0, wx = 0.18, wy = 0.24, wz = 0, lean = p.lean;
-      p.lsx = -0.38; p.lsz = -0.38; p.lex = -0.58; // 左手捏剑指护腕/展姿
-      if (i === 0) {
-        rsx = hit > 0 ? lerp(-2.12, -0.3, easeOut(hit)) : lerp(-0.32, -2.12, ease(wind));
-        rsz = hit > 0 ? lerp(0.56, 0.06, easeOut(hit)) : lerp(0.36, 0.56, ease(wind));
-        tw = lerp(lerp(0, -0.52, ease(wind)), 0.62, easeOut(hit));
-        p.brz = lerp(-0.06, 0.09, easeOut(hit));
-        wx = hit > 0 ? lerp(-0.1, 0.24, easeOut(hit)) : -0.1; wy = 0.28;
-        p.lsx = lerp(-0.65, 0.22, easeOut(hit)); p.lsz = -0.42; p.lex = -0.48;
-      } else if (i === 1) {
-        // 左下至右上潇洒反腕挑剑（保持右腰外侧留白防长剑首擦裙摆）
-        rsx = hit > 0 ? lerp(-0.48, -1.94, easeOut(hit)) : lerp(-0.32, -0.48, ease(wind));
-        rsz = hit > 0 ? lerp(0.18, 0.58, easeOut(hit)) : lerp(0.34, 0.18, ease(wind));
-        tw = lerp(lerp(0, 0.54, ease(wind)), -0.68, easeOut(hit));
-        p.brz = lerp(0.08, -0.09, easeOut(hit)); lean = lerp(0.12, -0.08, easeOut(hit));
-        wx = 0.16; wy = lerp(0.22, 0.36, easeOut(hit)); wz = -1.18;
-        p.lsx = lerp(-0.25, -1.12, easeOut(hit)); p.lsz = -0.48; p.lex = -0.32;
-      } else if (i === 2) {
-        // 弓步穿心直刺：沉肘蓄力 → 弓步前冲直线破空突刺（严格零偏轴，左手剑指后平展破风）
-        const thrust = hit > 0 ? easeOut(Math.min(1, hit * 1.28)) : 0;
-        const coil = ease(wind) * (hit > 0 ? 1 - thrust : 1);
-        p.by = (-0.06 * coil - 0.08 * thrust);
-        rsx = lerp(-0.82, -1.54, thrust);
-        rsz = lerp(0.24, 0.08, thrust);
-        rex = lerp(-1.18, -0.02, thrust);
-        tw = lerp(-0.46, 0.52, thrust);
-        lean = lerp(-0.08, 0.32, thrust);
-        // 严格补偿肩+肘角，使剑身水平正对前方直线突刺不偏轴
-        wx = -(rsx + rex) - lean * 0.55; wy = 0.0; wz = 0;
-        wPosZ = thrust * 0.28;
-        p.lsx = lerp(-0.72, 0.92, thrust); p.lsz = lerp(-0.18, -0.54, thrust); p.lex = lerp(-1.05, -0.08, thrust);
-      } else {
-        // 第四段：腾步旋身挽 360° 剑花挥斩立体新月剑气（滞空潇洒感）
-        const soar = Math.sin(clamp01(a / 0.68) * Math.PI);
-        p.by = soar * 0.3;
-        rsx = -1.44; rsz = lerp(lerp(0.48, 1.02, ease(wind)), -0.28, easeOut(hit));
-        tw = lerp(lerp(0, 0.88, ease(wind)), -1.04, easeOut(hit));
-        wx = 0.16; wy = lerp(0.34, -0.14, easeOut(hit)); wz = 1.48 + wind * 2.6 + hit * 0.8;
-        lean = lerp(-0.08, 0.18, easeOut(hit)); p.brz = -0.08 * soar;
-        p.lsx = lerp(-1.45, -1.78, soar); p.lsz = -0.58; p.lex = -0.18;
-      }
-      if (rec > 0) {
-        const k = ease(rec);
-        rsx = lerp(rsx, -0.3, k); rsz = lerp(rsz, 0.34, k); rex = lerp(rex, -0.42, k); tw = lerp(tw, 0, k); lean = lerp(lean, p.lean, k);
-        wx = lerp(wx, 0.42, k); wy = lerp(wy, 0.22, k); wz = lerp(wz, 0, k); wPosZ *= (1 - k);
-      }
-      p.rsx = rsx; p.rsz = rsz; p.rex = rex; p.rez = 0; p.tw = tw; p.wx = wx; p.wy = wy; p.wz = wz; p.lean = lean;
-      if (i === 2) {
-        const lkF = hit > 0 ? easeOut(Math.min(1, hit * 1.25)) * (rec > 0 ? 1 - ease(rec) : 1) : 0;
-        p.lhx = lerp(0.2, -0.48, lkF); p.rhx = lerp(-0.18, 0.44, lkF); p.lk = lerp(0.2, 0.48, lkF); p.rk = lerp(0.2, 0.12, lkF);
-      } else {
-        p.lhx = lerp(p.lhx, 0.34, 0.8); p.rhx = lerp(p.rhx, -0.3, 0.8); p.lk = lerp(p.lk, 0.3, 0.8); p.rk = lerp(p.rk, 0.2, 0.8);
-      }
-    } else if (style === "saber" || style === "greatsaber") {
-      // 刀修专属三段霸道刀势：重武器蓄力微顿 → 迅猛斩落 → 命中压刀顿挫惯性（巨刀双手紧贴刀柄大回环零穿胸腹裙摆）
-      const gt = style === "greatsaber" || L.weapon === "greatsaber", hv = gt ? 1.26 : 1.14;
-      const wH = clamp01(a / 0.30);
-      const hH = clamp01((a - 0.34) / 0.21);
-      const hSnap = hH > 0 ? 1 - Math.pow(1 - hH, 3) : 0;
-      const rH = clamp01((a - 0.63) / 0.37);
-      let rsx = -0.42, rsz = 0.46, tw = 0, wx = -0.14, wy = 0.36, wz = 0, lean = p.lean;
-      if (i === 0) {
-        p.by = -0.08 * hSnap - 0.03 * ease(wH);
-        rsx = hH > 0 ? lerp(-2.34, gt ? -0.64 : -0.32, hSnap) : lerp(-0.42, -2.34, ease(wH));
-        rsz = hH > 0 ? lerp(0.68, gt ? 0.32 : 0.16, hSnap) : lerp(0.46, 0.68, ease(wH));
-        tw = lerp(lerp(0, -0.72 * hv, ease(wH)), 0.74 * hv, hSnap);
-        wx = hH > 0 ? lerp(-0.18, gt ? 0.12 : 0.2, hSnap) : -0.18; wy = gt ? 0.38 : 0.34; wz = 0.26;
-        lean = lerp(-0.14, 0.28, hSnap);
-      } else if (i === 1) {
-        p.by = -0.06 * ease(wH) + 0.05 * hSnap;
-        rsx = hH > 0 ? lerp(-0.36, -2.18, hSnap) : lerp(-0.42, -0.36, ease(wH));
-        rsz = hH > 0 ? lerp(0.82, 0.28, hSnap) : lerp(0.46, 0.82, ease(wH));
-        tw = lerp(lerp(0, 0.8 * hv, ease(wH)), -0.92 * hv, hSnap);
-        wx = -0.18; wy = lerp(0.46, 0.26, hSnap); wz = gt ? 1.48 : -1.26;
-        lean = lerp(0.24, -0.14, hSnap);
-      } else {
-        const up = Math.sin(clamp01(a / 0.64) * Math.PI);
-        p.by = up * (gt ? 0.48 : 0.34);
-        rsx = hH > 0 ? lerp(-2.54, gt ? -0.82 : -0.48, hSnap) : lerp(-0.42, -2.54, ease(wH));
-        rsz = hH > 0 ? lerp(0.58, gt ? 0.34 : 0.28, hSnap) : lerp(0.44, 0.58, ease(wH));
-        tw = lerp(-0.38, 0.3, hSnap);
-        wx = hH > 0 ? lerp(-0.2, gt ? 0.14 : 0.2, hSnap) : -0.2; wy = gt ? 0.36 : 0.34;
-        lean = lerp(-0.28, 0.4, hSnap); p.mouth = hH > 0 ? 0.88 : 0.32;
-      }
-      if (gt || i === 2) {
-        p.lsx = rsx * (i === 1 ? 0.86 : 0.92);
-        p.lsz = i === 1 ? lerp(-0.18, 0.28, hSnap) : lerp(-0.14, 0.18, hSnap);
-        p.lex = -0.32; p.lez = 0.28;
-      } else {
-        p.lsx = -0.48; p.lsz = -0.34; p.lex = -0.85;
-      }
-      if (rH > 0) {
-        const k = ease(rH);
-        rsx = lerp(rsx, -0.42, k); rsz = lerp(rsz, 0.46, k); tw = lerp(tw, 0, k); lean = lerp(lean, p.lean, k);
-        wx = lerp(wx, -0.22, k); wy = lerp(wy, 0.38, k); wz = lerp(wz, 0.14, k);
-        if (gt || i === 2) { p.lsx = lerp(p.lsx, -0.38, k); p.lsz = lerp(p.lsz, -0.18, k); p.lez = lerp(p.lez, 0, k); }
-      }
-      p.rsx = rsx; p.rsz = rsz; p.rex = -0.18; p.rez = 0; p.tw = tw; p.wx = wx; p.wy = wy; p.wz = wz; p.lean = lean;
-      p.lhx = lerp(p.lhx, 0.4, 0.8); p.rhx = lerp(p.rhx, -0.35, 0.8); p.lk = lerp(p.lk, 0.34, 0.8); p.rk = lerp(p.rk, 0.24, 0.8);
-    } else {
-      const hv = style === "heavy" ? 1.18 : 1;
-      const pole = isPole(L.weapon);
-      const longW = pole || L.weapon === "greatsaber" || L.weapon === "blades";
-      let rsx, rsz, tw = 0, wx = 0, wy = 0, wz = 0, lean = p.lean;
-      if (i === 0) {       // 右外上蓄力 → 前下斜劈（双端长杆靠 rsz 平移外展+微 wy，避免尾端反向拐入裙摆）
-        rsx = hit > 0 ? lerp(-2.25, pole ? -0.88 : longW ? -0.45 : -0.18, easeOut(hit)) : lerp(-0.35, -2.25, ease(wind));
-        rsz = hit > 0 ? lerp(0.56, pole ? 0.42 : 0.08, easeOut(hit)) : lerp(0.38, 0.56, ease(wind));
-        tw = lerp(lerp(0, -0.55 * hv, ease(wind)), 0.62 * hv, easeOut(hit));
-        wx = hit > 0 ? lerp(-0.1, pole ? -0.28 : 0.16, easeOut(hit)) : -0.1;
-        wy = pole ? 0.06 : (hit > 0 ? lerp(0.42, 0.24, easeOut(hit)) : 0.42);
-      } else if (i === 1) {// 右外 → 左前 大横扫
-        rsx = -1.46;
-        rsz = lerp(lerp(0.38, 0.96, ease(wind)), pole ? 0.06 : -0.35, easeOut(hit));
-        tw = lerp(lerp(0, 0.68 * hv, ease(wind)), -0.82 * hv, easeOut(hit));
-        wx = pole ? -0.18 : 0.28; wy = pole ? 0.12 : lerp(0.28, -0.18, easeOut(hit)); wz = 1.42;
-      } else {             // 跃起裂地重劈
-        const endRsx = pole ? -0.85 : longW ? -0.78 : -0.42;
-        rsx = hit > 0 ? lerp(-2.35, endRsx, easeOut(hit)) : lerp(-0.35, -2.35, ease(wind));
-        rsz = hit > 0 ? lerp(0.54, pole ? 0.42 : 0.3, easeOut(hit)) : lerp(0.38, 0.54, ease(wind));
-        p.lsx = rsx * 0.76; p.lsz = -0.32; p.lex = -0.35;
-        wx = hit > 0 ? lerp(-0.12, pole ? 0.08 : longW ? 0.16 : 0.26, easeOut(hit)) : -0.12;
-        wy = pole ? 0.06 : 0.36;
-        p.by = Math.sin(clamp01(a / 0.6) * Math.PI) * (0.34 * hv);
-        lean = lerp(-0.22, 0.32, easeOut(hit));
-        p.mouth = hit > 0 && hit < 1 ? 0.8 : 0.3;
-      }
-      if (rec > 0) {
-        const k = ease(rec);
-        rsx = lerp(rsx, -0.32, k); rsz = lerp(rsz, 0.38, k); tw = lerp(tw, 0, k); lean = lerp(lean, p.lean, k);
-        wx = lerp(wx, longW ? -0.2 : 0.42, k); wy = lerp(wy, pole ? 0.08 : 0.28, k); wz = lerp(wz, 0, k);
-      }
-      p.rsx = rsx; p.rsz = rsz; p.rex = -0.18; p.rez = 0; p.tw = tw; p.wx = wx; p.wy = wy; p.wz = wz; p.lean = lean;
-      p.lhx = lerp(p.lhx, 0.35, 0.8); p.rhx = lerp(p.rhx, -0.3, 0.8); p.lk = lerp(p.lk, 0.3, 0.8); p.rk = lerp(p.rk, 0.2, 0.8);
-    }
-    // 六大传世特殊神兵专属动作精雕（拖刀擦火 / 双刀流鬼步十字剪 / 叠浪舞剑 / 双手结天罡剑印孔雀开屏 / 擎杖唤龙 / 玄武铁壁顶肩）
-    const pulse = Math.sin(a * Math.PI);
-    switch (L.atkStyle) {
-      case "sb_duanyue":
-        if (i === 0) { p.by -= 0.1 * pulse; p.lean += 0.24 * pulse; p.tw -= 0.22 * pulse; }
-        else if (i === 1) { p.lean += 0.16 * pulse; p.tw -= 0.46 * pulse; p.wy += 0.12 * pulse; }
-        else { p.by += 0.32 * pulse; p.lean += 0.28 * pulse; p.mouth = Math.max(p.mouth, 0.92 * pulse); }
-        break;
-      case "sb_qingming":
-        if (i === 0) { p.lean += 0.28 * pulse; p.by -= 0.08 * pulse; p.lsx = -0.85 * pulse; p.lsz = -0.45; }
-        else if (i === 1) {
-          // 双刀流十字交剪斩：左手青影副剑与右手主剑同步交叉挥斩
-          const scis = hit > 0 ? easeOut(hit) : -0.3 * ease(wind);
-          p.lsx = lerp(-1.95, -0.48, clamp01(hit));
-          p.lsz = lerp(-0.62, 0.34, clamp01(hit));
-          p.lex = -0.22; p.tw += scis * 0.38; p.lean += 0.22 * pulse;
-        } else if (i === 2) {
-          p.lean += 0.36 * pulse; p.lsx = 0.85 * pulse; p.lsz = -0.52;
-        } else {
-          p.by += 0.22 * pulse; p.tw += 0.78 * pulse; p.lsx = -1.42; p.lsz = lerp(-0.75, 0.22, clamp01(hit)); p.lex = -0.18;
-        }
-        break;
-      case "sb_bihai":
-        p.rsz += Math.sin(a * Math.PI * 2) * 0.28;
-        p.wz += Math.sin(a * Math.PI * 2) * 0.55;
-        p.by += pulse * (i === 3 ? 0.34 : 0.08);
-        p.lsx = -0.95 - 0.55 * pulse; p.lsz = -0.44; p.lex = -0.35;
-        break;
-      case "sb_wuya":
-        // 双手结天罡剑印御匣（第 4 段「三十六天罡孔雀开屏」腾空展双臂引万剑齐发）
-        if (i < 3) {
-          p.rsx = lerp(-0.68, -1.32, pulse); p.rsz = 0.22 + i * 0.08; p.rex = -0.92 + pulse * 0.45; p.rez = -0.42;
-          p.lsx = lerp(-0.72, -1.42, pulse); p.lsz = -0.22 - i * 0.1; p.lex = -0.88 + pulse * 0.48; p.lez = 0.42;
-          p.lean = 0.08 * pulse;
-        } else {
-          p.by = 0.3 * pulse; p.lean = -0.16 * pulse; p.hx = -0.18 * pulse;
-          p.rsx = -1.62 * pulse - 0.4; p.rsz = 0.78 * pulse + 0.18; p.rex = -0.22; p.rez = 0;
-          p.lsx = -1.62 * pulse - 0.4; p.lsz = -0.78 * pulse - 0.18; p.lex = -0.22; p.lez = 0;
-        }
-        break;
-      case "sb_longhun":
-        p.lsx -= pulse * 0.62; p.wx += pulse * (i === 2 ? -0.36 : 0.22); p.by += pulse * (i === 2 ? 0.24 : 0.1);
-        break;
-      case "sb_zhenhai":
-        p.by -= pulse * (i === 2 ? 0.12 : 0.06);
-        p.lean += pulse * (i === 2 ? 0.42 : 0.14);
-        if (i === 2) { p.lsx = -1.18 * pulse; p.lsz = 0.26 * pulse; p.lex = -1.65; } // 双臂合抱玄武重水盾顶靠
-        break;
-    }
+    // 驱动 56 式独立全身大动态骨骼普攻关键帧（无 SPIRIT_POSES 偷懒映射）
+    const wMod = driveWeaponAttack(p, st.attack, A);
+    wScaleX = wMod.wScaleX; wScaleZ = wMod.wScaleZ; wPosZ = wMod.wPosZ;
   }
-  if (st.dash) {           // 闪身：前倾、手臂外展后掠；长杆平置身体右侧外方，单手刀剑向后外侧水平平掠，零插地零穿胸头
+  if (st.dash) {           // 闪身：前倾、手臂外展正手后掠，零反手倒提、零插地、零穿胸头
+    A._wFloat = null;
     const k = Math.sin(clamp01(st.dash) * Math.PI);
     const pole = isPole(L.weapon);
-    p.lean = lerp(p.lean, 0.7, k);
+    p.lean = lerp(p.lean, 0.62, k);
     p.lsx = lerp(p.lsx, 1.05, k); p.lsz = lerp(p.lsz, -0.3, k); p.lex = lerp(p.lex, -0.2, k);
-    if (pole) {
-      p.rsx = lerp(p.rsx, -0.12, k); p.rsz = lerp(p.rsz, 0.56, k); p.rex = lerp(p.rex, -0.42, k);
-      p.wx = lerp(p.wx, (-0.38 - p.lean) - (p.rsx + p.rex), k); p.wy = lerp(p.wy, 0.18, k);
-    } else {
-      p.rsx = lerp(p.rsx, 0.72, k); p.rsz = lerp(p.rsz, 0.46, k); p.rex = lerp(p.rex, -0.25, k);
-      if (L.weapon) {
-        p.wx = lerp(p.wx, (2.88 - p.lean) - (p.rsx + p.rex), k);
-        p.wy = lerp(p.wy, 0.32, k);
-      }
-    }
+    applyWeaponDashPose(p, L, k, pole);
     p.lhx = lerp(p.lhx, 0.7, k); p.rhx = lerp(p.rhx, -0.9, k); p.lk = lerp(p.lk, 0.9, k); p.rk = lerp(p.rk, 0.3, k); p.by -= 0.08 * k;
   }
   if (st.hurt) {
@@ -1649,16 +1286,29 @@ export function animateHumanoid(A, dt, st) {
   A.legR.rotation.set(p.rhx, 0, p.rhz); A.shinR.rotation.x = p.rk;
   if (A.weapon) {
     const wyv = p.wy || 0;
-    // 沿旋转后的棒体自身 +Z 轴向补偿伸长位移，确保手掌始终紧握棒身零脱手且棒尾不倒插躯干
-    A.weapon.position.set(
-      Math.sin(wyv) * wPosZ,
-      -Math.cos(wyv) * Math.sin(p.wx) * wPosZ,
-      Math.cos(wyv) * Math.cos(p.wx) * wPosZ
-    );
-    A.weapon.rotation.set(p.wx, wyv, p.wz);
+    if (A._wFloat && !st.sit && !st.dead && !st.attack && sp <= 0.08 && A.weapon.parent) {
+      // 沧溟龙魂杖专属入战/常驻驭杖仙姿：先完整同步祖先与手臂世界矩阵，再将神杖精准锚定在身体右前侧悬浮呼吸
+      const wf = A._wFloat;
+      A.body.updateWorldMatrix(true, true);
+      _wFloatPos.set(wf.x, 0.86 + wf.y, wf.z).applyMatrix4(A.body.matrixWorld);
+      A.weapon.parent.worldToLocal(_wFloatPos);
+      A.weapon.position.copy(_wFloatPos);
+      _wFloatEuler.set(wf.rx, wf.ry, wf.rz);
+      _wFloatQuat.setFromEuler(_wFloatEuler).premultiply(A.body.getWorldQuaternion(_wBodyQuat));
+      A.weapon.quaternion.copy(A.weapon.parent.getWorldQuaternion(_wHandQuat).invert().multiply(_wFloatQuat));
+    } else {
+      // 恢复普通握持时同步由欧拉角刷新四元数
+      A.weapon.position.set(
+        Math.sin(wyv) * wPosZ,
+        -Math.cos(wyv) * Math.sin(p.wx) * wPosZ,
+        Math.cos(wyv) * Math.cos(p.wx) * wPosZ
+      );
+      A.weapon.rotation.set(p.wx, wyv, p.wz);
+    }
     A.weapon.scale.set(wScaleX, wScaleX, wScaleZ);
-    if (st.sit) {
-      // 打坐入定结太极印时收起手持兵刃，避免长杆/刀剑插地与穿腹；剑鞘自动横平于膝侧，金箍棒化针归耳
+    const qmSheathed = !!(st.attack && st.attack.motion === "qm_sheath_detonate" && st.attack.t >= 0.28 && A.hilt);
+    if (st.sit || qmSheathed) {
+      // 打坐入定或青冥幽影剑第五式「归鞘弹格引爆冥蚀」时剑身入鞘、显露鞘口剑柄！
       A.weapon.visible = false;
       if (A.hilt) A.hilt.visible = true;
     } else if (A.sheathable) {
@@ -1739,8 +1389,9 @@ export function animateHumanoid(A, dt, st) {
     wt.glow.scale.set(1 + atkRhythm * 0.55, 1 + atkRhythm * 0.35, 1 + atkRhythm * 0.25);
   }
   if (A.offhandSword) {
-    // 青冥幽影剑左手幽青魂火副剑：战斗戒备或出招双刀流交剪时凝现
-    const showOff = !st.sit && !st.dead && (st.armed || st.attack || st.cast);
+    // 青冥幽影剑左手幽青魂火副剑：战斗戒备或出招双刀流交剪时凝现，第五式归鞘弹格时消散归鞘
+    const qmSheathing = !!(st.attack && st.attack.motion === "qm_sheath_detonate" && st.attack.t >= 0.24);
+    const showOff = !st.sit && !st.dead && !qmSheathing && (st.armed || st.attack || st.cast);
     A.offhandSword.visible = !!showOff;
     if (showOff) {
       const atkK = st.attack ? Math.sin(clamp01(st.attack.t) * Math.PI) : 0;
@@ -1755,13 +1406,33 @@ export function animateHumanoid(A, dt, st) {
     sf.mote.position.set(Math.cos(ph) * 0.085, Math.sin(ph) * 0.085, sf.zp + Math.sin(T * 2.8) * 0.14);
   }
   if (A.swordBoxObj) {
-    // 无涯三十六剑匣：战斗/御匣齐射时顶盖机关自动微启，天罡阵轮流转呼吸青芒
+    // 无涯三十六剑匣：主角佩匣时待机顶盖微启、双肩两柄小金剑吞吐寒芒；第 4 段孔雀开屏时匣盖全敞！
     const sb = A.swordBoxObj;
-    const wantOpen = (!st.sit && !st.dead && (st.attack || st.cast)) ? 1 : (st.armed && !st.sit && !st.dead ? 0.52 : 0);
+    const isPeacock = !!(st.attack && st.attack.motion === "wy_levitate_peacock");
+    const idleAjar = sb.hoverSwords ? 0.34 : 0;
+    const wantOpen = (!st.sit && !st.dead && (st.attack || st.cast)) ? (isPeacock ? 1.28 : 1) : (st.armed && !st.sit && !st.dead ? 0.62 : (!st.sit && !st.dead ? idleAjar : 0));
     sb.open = lerp(sb.open, wantOpen, Math.min(1, dt * 10));
     sb.lid.rotation.x = -sb.open * 0.78;
     sb.glow.rotation.z = T * (1.4 + sb.open * 4.2);
     sb.glow.scale.setScalar(0.92 + sb.open * 0.26 + Math.sin(T * 5) * 0.06);
+    if (sb.hoverSwords) {
+      const showH = !st.sit && !st.dead;
+      sb.hoverSwords.visible = showH;
+      if (showH) {
+        const atkBoost = st.attack ? Math.sin(clamp01(st.attack.t) * Math.PI) : 0;
+        sb.hoverSwords.children.forEach((sw, idx) => {
+          const sx = idx === 0 ? -1 : 1;
+          const spread = isPeacock ? 0.24 * atkBoost : 0.05 * atkBoost;
+          sw.position.set(
+            sx * (0.40 + spread),
+            1.28 + Math.sin(T * 3.4 + idx * 2.2) * 0.055 + atkBoost * 0.14,
+            -0.04 + Math.cos(T * 2.6 + idx * 1.8) * 0.03
+          );
+          sw.rotation.set(-0.42 + atkBoost * 0.45, sx * 0.22, sx * (-0.18 - spread * 0.8));
+          sw.material.opacity = 0.78 + Math.sin(T * 6 + idx * 1.9) * 0.16;
+        });
+      }
+    }
   }
   if (A.leftFingerFx) {
     // 左手剑指灵芒：养剑葫/剑修/三十六剑匣发招或掐诀时璀璨绽放，待机时收敛

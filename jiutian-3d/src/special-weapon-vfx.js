@@ -241,8 +241,8 @@ export const DEFAULT_SPECIAL_VFX = {
       fx.burst(origin.x + dx * 1.4, origin.y + 0.35, origin.z + dz * 1.4, 12, {
         color: [0xff6828, 0x9b42ff, 0xffe082], glow: 1, speed: 4.5, life: 0.38, size: 0.12
       });
-      if (index === 2) {
-        // 第 3 段重劈：向前依次炸起 3 道立体黑鳞熔岩火柱！
+      if (index === 1) {
+        // 第 2 式跃空重劈（duanyue_abyss_slam）：向前依次炸起 3 道立体黑鳞熔岩火柱！
         for (let step = 0; step < 3; step++) {
           const dist = 2.0 + step * 1.65;
           const px = origin.x + dx * dist, pz = origin.z + dz * dist, py = fx.groundH(px, pz);
@@ -312,10 +312,16 @@ export const DEFAULT_SPECIAL_VFX = {
   /** 2. 神兵·青冥幽影剑：双刀流十字交剪 / 背刺冥蚀印环 / Q 鬼步幽影残像 / E 双青影剑客分身合击 */
   sb_qingming({ fx, action, index, face, origin, target }) {
     if (action === "attack") {
-      fx.slashArc(origin.x, origin.y, origin.z, face, { palette: "wood", radius: 1.95, dir: index % 2 ? -1 : 1, tilt: 0.24, life: 0.22 });
-      if (index === 1 || index === 3) {
-        // 双刀流左手幽青副剑同步交叉斩出第二道十字弧光！
-        fx.slashArc(origin.x, origin.y, origin.z, face, { palette: "sword", radius: 1.85, dir: index % 2 ? 1 : -1, tilt: -0.32, life: 0.24 });
+      if (index === 4) {
+        // 第 5 式归鞘弹格引爆冥蚀：剑鞘口迸发幽青十字剑芒星闪
+        fx.ring(origin.x, origin.y + 0.95, origin.z, 1.65, 0x62ffe0, 0.26, true);
+        fx.sparkle(origin.x, origin.y + 0.95, origin.z, 0x7affea, 10);
+      } else {
+        fx.slashArc(origin.x, origin.y, origin.z, face, { palette: "wood", radius: 1.95 + (index === 3 ? 0.55 : 0), arc: index === 3 ? Math.PI * 1.9 : Math.PI * 0.88, dir: index % 2 ? -1 : 1, tilt: index === 3 ? 0.05 : 0.24, life: 0.22 });
+        if (index === 1 || index === 2 || index === 3) {
+          // 双刀流左手幽青副剑同步交叉斩出第二道十字弧光！
+          fx.slashArc(origin.x, origin.y, origin.z, face, { palette: "sword", radius: 1.85 + (index === 3 ? 0.45 : 0), dir: index % 2 ? 1 : -1, tilt: index === 3 ? -0.05 : -0.32, life: 0.24 });
+        }
       }
       // 目标脚下浮现旋转幽冥蚀印环
       const mark = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.82, 6), glowMat(0x3effd8, 0.82));
@@ -451,8 +457,8 @@ export const DEFAULT_SPECIAL_VFX = {
   sb_longhun({ fx, action, index, face, origin, target }) {
     const gy = fx.groundH(target.x, target.z);
     if (action === "attack") {
-      if (index < 2) {
-        // 双水蛟螺旋缠绕突进 + 目标深海水泡禁锢球
+      if (index === 0) {
+        // 第 1 式：双水蛟螺旋缠绕突进
         for (const sgn of [-1, 1]) {
           const jiao = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 1), glowMat(sgn > 0 ? 0x58eeff : 0x9b74ff, 0.92));
           fx.spawnMesh(jiao, {
@@ -464,12 +470,19 @@ export const DEFAULT_SPECIAL_VFX = {
             }
           });
         }
-        const bubble = new THREE.Mesh(new THREE.SphereGeometry(0.72, 12, 10), glowMat(0x62ecff, 0.34));
-        bubble.position.set(target.x, gy + 0.85, target.z);
-        fx.spawnMesh(bubble, { life: 0.38, disposeGeo: true, update: (_, k) => { bubble.scale.setScalar(0.75 + Math.sin(k * Math.PI) * 0.42); bubble.material.opacity = 0.34 * (1 - k); } });
+      } else if (index === 1) {
+        // 第 2 式顿杖水牢：目标深海水泡禁锢球 + 脚下震杖水环
+        fx.ring(origin.x, origin.y + 0.08, origin.z, 1.5, 0x6ef2ff, 0.28, true);
+        const bubble = new THREE.Mesh(new THREE.SphereGeometry(0.95, 12, 10), glowMat(0x62ecff, 0.36));
+        bubble.position.set(target.x, gy + 0.95, target.z);
+        fx.spawnMesh(bubble, { life: 0.46, disposeGeo: true, update: (_, k) => { bubble.scale.setScalar(0.75 + Math.sin(k * Math.PI) * 0.42); bubble.material.opacity = 0.36 * (1 - k); } });
+      } else if (index === 2) {
+        // 第 3 式离地盘杖雷链：周身紫电水环
+        fx.ring(origin.x, origin.y + 0.95, origin.z, 1.8, 0xb88eff, 0.28, true);
       } else {
-        fx.runeCircle(target.x, gy, target.z, 2.8, 0.65, { palette: "ice", texUrl: VFX_ASSETS.oceanRune.url, rotSpeed: 2.8 });
-        fx.flipbook(target.x, gy + 1.25, target.z, { texUrl: VFX_ASSETS.tideBurst.url, size: 3.6, life: 0.65, palette: "ice", preserveColor: true });
+        // 第 4 式擎杖真龙轰顶：脚下海月雷阵 + 巨型水龙爆浪
+        fx.runeCircle(target.x, gy, target.z, 3.2, 0.72, { palette: "thunder", texUrl: VFX_ASSETS.oceanRune.url, rotSpeed: 3.2 });
+        fx.flipbook(target.x, gy + 1.35, target.z, { texUrl: VFX_ASSETS.tideBurst.url, size: 4.2, life: 0.7, palette: "ice", preserveColor: true });
       }
     } else if (action === "q") {
       // Q《怒海蛟龙缚》：Blender 3D 水雷苍龙自旋涡拔地盘绕锁敌 + 巨型禁锢水球
