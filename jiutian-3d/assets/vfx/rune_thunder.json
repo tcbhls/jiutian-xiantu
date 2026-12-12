@@ -1,0 +1,8 @@
+{
+  "type": "pixel_texture",
+  "size": 128,
+  "key": "black",
+  "palette": "grayscale",
+  "source": "flow_rune_thunder.png",
+  "bytes": 3360
+}

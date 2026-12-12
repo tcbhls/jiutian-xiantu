@@ -1,0 +1,21 @@
+/* ==== css/base.css ==== */
+/* 《九天仙途》基础样式：主题变量、通用排版与基础组件 */
+:root{--bg:#f3eee2;--fg:#2b2620;--cd:#fbf7ec;--ac:#9a3324;--mu:#7b7160;--bd:#d9ceb5;--g:#2f6b4a;--hl:#f6e7c1;--info:#2f5fa8;--warn:#b36b00;color-scheme:light}
+:root[data-theme="dark"]{--bg:#14120f;--fg:#e8e0cf;--cd:#1f1c17;--ac:#e0806d;--mu:#9a8f7a;--bd:#3a342a;--g:#6fbf93;--hl:#3a3020;--info:#6ca0ee;--warn:#eab308;color-scheme:dark}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14120f;--fg:#e8e0cf;--cd:#1f1c17;--ac:#e0806d;--mu:#9a8f7a;--bd:#3a342a;--g:#6fbf93;--hl:#3a3020;--info:#6ca0ee;--warn:#eab308;color-scheme:dark}}
+*{box-sizing:border-box}
+/* 安卓移动端防下拉误刷新与防双击缩放 */
+html,body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.6 "Songti SC","Noto Serif SC",serif;-webkit-tap-highlight-color:transparent;overscroll-behavior-y:contain}
+#app{max-width:640px;margin:auto;padding:0 8px}
+.cd{background:var(--cd);border:1px solid var(--bd);border-radius:8px;padding:8px 10px;margin-bottom:6px}
+h2,h3{margin:.2em 0;color:var(--ac)}small,.mu{color:var(--mu)}.ac{color:var(--ac)}.fr{float:right}
+.bar{height:8px;background:var(--bd);border-radius:4px;overflow:hidden;margin:4px 0 2px}.bar i{display:block;height:100%;transition:width .15s ease}
+button{font:inherit;font-size:14px;padding:8px 6px;min-height:44px;border:1px solid var(--bd);background:var(--cd);color:var(--fg);border-radius:7px;cursor:pointer;line-height:1.28;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+button:disabled{opacity:.4;cursor:not-allowed}button:active:not(:disabled){background:var(--hl)}
+.row,.sb,.seg span,.more-tile,.choice-card,.slot-card,.room-cell{touch-action:manipulation;-webkit-user-select:none;user-select:none}
+#ab{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;padding:6px 0}
+#ab.stack{grid-template-columns:1fr}
+#ab.cols2{grid-template-columns:repeat(2,1fr)}
+.g{color:var(--g)}.r{color:var(--ac)}.b{color:var(--info)}
+textarea{width:100%;height:80px;background:var(--bg);color:var(--fg);border:1px solid var(--bd);border-radius:6px;padding:6px}
+#fc:empty,#sc:empty,#ml:empty{display:none}

@@ -1,0 +1,20 @@
+{
+  "name": "jiutian-3d",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "build": "node build.mjs",
+    "apk": "node build-apk.mjs",
+    "sync:pull": "node ../scripts/git-sync.mjs pull",
+    "sync:push": "node ../scripts/git-sync.mjs push"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "esbuild": "^0.24.0",
+    "three": "^0.170.0"
+  }
+}

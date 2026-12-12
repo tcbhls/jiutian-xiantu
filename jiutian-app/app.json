@@ -1,0 +1,8 @@
+{
+  "appName": "九天仙途",
+  "packageName": "com.jiutian.xiantu",
+  "versionName": "2.2.1",
+  "versionCode": 221,
+  "minSdk": 24,
+  "targetSdk": 34
+}

@@ -1,0 +1,159 @@
+// 敌人 AI：闲逛 → 追击 → 蓄力（wind）→ 出手（strike）→ 回到追击；离家太远就回撤回血。
+// 招式按 d.ai 选：melee 近战（d.spin 时会旋斩）/ ranged 弓手 / beast 扑咬 / likun 厉坤 / duelist 秦烈 / shenmo 沈墨。
+// 招式：hit 劈砍 · spin 旋斩 · leap 跃击 · thrust 突刺 · wave 剑气 · tide 黑潮漫地 · summon 召黑影 · shoot 射箭 · bite 扑咬
+import { animateHumanoid, animateWolf } from "./actors.js";
+import { groundH, resolveMove } from "./world.js";
+
+const rnd = (a, b) => a + Math.random() * (b - a);
+const angDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; };
+const WIND = { spin: 0.7, leap: 0.75, thrust: 0.5, wave: 0.6, tide: 0.55, summon: 0.9 };
+const DUR = { spin: 0.42, leap: 0.42, thrust: 0.36, wave: 0.3, tide: 0.32, summon: 0.45, bite: 0.32, shoot: 0.3 };
+
+/** G：{ P, foes, fx, sfx, ui, gfx, hurtPlayer(dmg, fx, fz), spawnFoe(i, at), busy(), safe(m), dlgOpen(), onAggro(f), hazards[] }
+ *  每个敌人可带 f.mhp（本场气血上限，秘境里会放大）与 f.pow（伤害倍率） */
+const ATK = (f) => f.d.atk * (f.pow || 1), MHP = (f) => f.mhp || f.d.hp;
+export function createFoeAI(G) {
+  const { P, foes, fx, sfx, ui, gfx } = G;
+  const hazards = [];                        // 黑潮等延时地面伤害：{ x, z, r, t, dmg, color }
+
+  function telegraphAt(x, z, r, t) { fx.telegraph(x, groundH(x, z), z, r, t); }
+  function pickMove(f, dist) {
+    const d = f.d, ph2 = f.phase === 2, r = Math.random();
+    switch (d.ai) {
+      case "ranged": return "shoot";
+      case "beast": return "bite";
+      case "likun": return dist > 3.2 && r < 0.6 ? "leap" : ph2 && r < 0.45 ? "spin" : "hit";
+      case "duelist":
+        if (dist > 5 && r < 0.45) return "wave";
+        if (dist > 2.6) return "thrust";
+        return ph2 && r < 0.3 ? "spin" : "hit";
+      case "shenmo":
+        if (f.tideCd <= 0) { f.tideCd = ph2 ? 6 : 9; return "tide"; }
+        if (ph2 && f.summonCd <= 0) { f.summonCd = 20; return "summon"; }
+        if (dist > 4.5) return r < 0.55 ? "wave" : "thrust";
+        return ph2 && r < 0.35 ? "spin" : "hit";
+      default: return d.spin && dist < 2.8 && r < 0.35 ? "spin" : "hit";
+    }
+  }
+  /** 能不能在当前距离出这一招（决定 chase 阶段何时转入 wind） */
+  function reach(f, dist) {
+    const d = f.d;
+    if (d.ai === "ranged") return dist < 10;
+    if (d.ai === "duelist" || d.ai === "shenmo") return dist < 8.5;
+    if (d.ai === "likun") return dist < d.range + 0.25 || dist < 11 && dist > 4;
+    return dist < d.range + 0.25;
+  }
+  function beginMove(f, dist) {
+    const d = f.d, a = f.a;
+    f.state = "wind"; f.t = 0; f.move = dist > d.range + 0.6 && d.ai === "likun" ? "leap" : pickMove(f, dist);
+    if (f.move === "leap") { f.lx = P.x; f.lz = P.z; telegraphAt(f.lx, f.lz, 2.7, 0.75); sfx.warn(); }
+    else if (f.move === "spin") { fx.telegraph(f.x, a.root.position.y, f.z, 3.4, 0.7); sfx.warn(); }
+    else if (f.move === "tide") { sfx.warn(); for (let i = 0; i < (f.phase === 2 ? 4 : 3); i++) { const an = Math.random() * 6.283, rr = i === 0 ? 0 : rnd(1.6, 3.2), x = P.x + Math.cos(an) * rr, z = P.z + Math.sin(an) * rr; const life = 1.0 + i * 0.12; fx.abyssTelegraph(x, groundH(x, z), z, 1.9, life); hazards.push({ x, z, r: 1.9, t: life, dmg: ATK(f) * 1.1, color: 0x9a6aff, abyss: 1 }); } }
+    else if (f.move === "summon") { sfx.howl(); fx.abyssTelegraph(f.x, a.root.position.y, f.z, 3.2, 0.9); }
+  }
+  function doStrike(f) {
+    const d = f.d, a = f.a, y = a.root.position.y;
+    f.state = "strike"; f.t = 0; f.sx = null; if (f.trail) f.trail.on = true;
+    switch (f.move) {
+      case "shoot": { sfx.arrow(); const ax = Math.sin(f.face), az = Math.cos(f.face); fx.projectile({ kind: "arrow", x: f.x + ax * 0.5, y: y + 1.05, z: f.z + az * 0.5, dx: ax, dz: az, speed: 15, life: 1.3, h: 1.0, hitTest(x, z) { if (!P.dead && Math.hypot(P.x - x, P.z - z) < 0.5) { G.hurtPlayer(ATK(f), x - ax, z - az); return true; } return false; } }); break; }
+      case "bite": f.kb = 0; f.jx = Math.sin(f.face) * 11; f.jz = Math.cos(f.face) * 11; sfx.swing(1); break;
+      case "thrust": f.kb = 0; f.jx = Math.sin(f.face) * 16; f.jz = Math.cos(f.face) * 16; sfx.dash(); break;
+      case "wave": {
+        sfx.fly(); const n = d.ai === "shenmo" ? (f.phase === 2 ? 5 : 3) : 1, spread = 0.32;
+        for (let i = 0; i < n; i++) {
+          const an = f.face + (i - (n - 1) / 2) * spread, ax = Math.sin(an), az = Math.cos(an);
+          fx.projectile({ kind: "sword", x: f.x + ax * 0.6, y: y + 1.0, z: f.z + az * 0.6, dx: ax, dz: az, speed: 13, life: 1.2, h: 1.0, color: d.waveColor || 0xffd27a,
+            hitTest(x, z) { if (!P.dead && Math.hypot(P.x - x, P.z - z) < 0.55) { G.hurtPlayer(ATK(f) * 0.8, x - ax, z - az); return true; } return false; } });
+        }
+        break;
+      }
+      case "summon":
+        for (const s of [-1, 1]) { const x = f.x + Math.cos(f.face) * 1.8 * s, z = f.z - Math.sin(f.face) * 1.8 * s; const o = G.spawnFoe(-1, [d.summon || "shadow", x, z]); o.state = "chase"; o.summoned = true; fx.abyssEruption(x, groundH(x, z), z, 1.45); }
+        break;
+      default: sfx.swing(d.boss ? 0 : 2);
+    }
+  }
+
+  function update(f, dt) {
+    const d = f.d, a = f.a, quad = !!d.quad, anim = quad ? animateWolf : animateHumanoid;
+    if (f.dead) { f.deadT += dt; anim(a, dt, { dead: f.deadT / 0.5 }); if (f.deadT > 1.6) { a.root.position.y -= dt * 0.6; if (f.deadT > 2.6) G.removeFoe(f); } return; }
+    f.hurtT = Math.max(0, f.hurtT - dt); f.cd = Math.max(0, f.cd - dt); f.stun = Math.max(0, f.stun - dt);
+    f.tideCd = (f.tideCd ?? 4) - dt; f.summonCd = (f.summonCd ?? 0) - dt;
+    const dx = P.x - f.x, dz = P.z - f.z, dist = Math.hypot(dx, dz), toP = Math.atan2(dx, dz), home = Math.hypot(f.x - f.hx, f.z - f.hz);
+    let mvx = 0, mvz = 0, speed = 0; const st = {};
+    const leash = d.leash || (d.boss ? 11 : 12), fast = f.phase === 2 ? (d.ai === "likun" ? 1.25 : 1.15) : 1;
+    if (f.kb > 0.05) { mvx += f.kbx * f.kb; mvz += f.kbz * f.kb; f.kb *= Math.pow(0.0005, dt); }
+    if (f.stun > 0) { st.hurt = 1; }
+    else if (f.state === "idle") {
+      f.wanderT -= dt; if (f.wanderT <= 0) { f.wanderT = rnd(2, 5); const an = Math.random() * 6.283, r = rnd(0, d.boss ? 0 : 2.5); f.tx = f.hx + Math.cos(an) * r; f.tz = f.hz + Math.sin(an) * r; }
+      const wx = f.tx - f.x, wz = f.tz - f.z, wd = Math.hypot(wx, wz);
+      if (wd > 0.3) { mvx += wx / wd * d.spd * 0.3; mvz += wz / wd * d.spd * 0.3; f.face += angDiff(Math.atan2(wx, wz), f.face) * Math.min(1, dt * 6); speed = 0.3; }
+      if (!P.dead && !G.busy() && dist < d.aggro && !G.dlgOpen() && !G.safe(3) && Math.hypot(P.x - f.hx, P.z - f.hz) < leash + 2 && !d.passive) {
+        f.state = "chase"; G.onAggro(f);
+        for (const o of foes) if (!o.dead && o !== f && o.state === "idle" && !o.d.passive && Math.hypot(o.x - f.x, o.z - f.z) < 7) o.state = "chase";
+      }
+    } else if (f.state === "return") {
+      const wx = f.hx - f.x, wz = f.hz - f.z, wd = Math.hypot(wx, wz); f.hp = Math.min(MHP(f), f.hp + MHP(f) * 0.25 * dt); f.label.e.querySelector(".eb i").style.width = (f.hp / MHP(f) * 100) + "%";
+      if (wd < 0.5) f.state = "idle"; else { mvx += wx / wd * d.spd; mvz += wz / wd * d.spd; f.face += angDiff(Math.atan2(wx, wz), f.face) * Math.min(1, dt * 8); speed = 1; }
+    } else if (f.state === "chase") {
+      if (P.dead || G.busy() || (!f.duel && !f.summoned && (home > leash || dist > 15)) || G.safe(2.5)) { f.state = "return"; f.cd = 1; }
+      else {
+        f.face += angDiff(toP, f.face) * Math.min(1, dt * 9);
+        const want = d.ranged ? 6.5 : d.range * 0.82;
+        if (d.ranged) { if (dist < 4) { mvx -= dx / dist * d.spd; mvz -= dz / dist * d.spd; speed = 1; } else if (dist > 8.5) { mvx += dx / dist * d.spd; mvz += dz / dist * d.spd; speed = 1; } }
+        else if (dist > want) { const s = d.spd * fast; mvx += dx / dist * s; mvz += dz / dist * s; speed = 1; }
+        for (const o of foes) { if (o === f || o.dead) continue; const ox = f.x - o.x, oz = f.z - o.z, od = Math.hypot(ox, oz); if (od < 1.5 && od > 1e-3) { const k = (1.5 - od) * 5; mvx += ox / od * k; mvz += oz / od * k; } }
+        if (f.cd <= 0 && reach(f, dist)) beginMove(f, dist);
+      }
+    } else if (f.state === "wind") {
+      f.t += dt; const wt = (WIND[f.move] || d.wind) * (f.phase === 2 ? 0.82 : 1);
+      if (f.move !== "leap" && f.move !== "spin") f.face += angDiff(toP, f.face) * Math.min(1, dt * (f.t < wt * 0.6 ? 7 : 1.5));
+      if (quad) st.wind = f.t / wt;
+      else if (f.move === "shoot") st.aim = f.t / wt;
+      else if (f.move === "tide" || f.move === "summon") st.cast = Math.min(0.5, f.t / wt * 0.5);
+      else st.attack = { i: f.move === "spin" || f.move === "wave" ? 1 : f.move === "leap" || d.boss && f.move === "hit" ? 2 : 0, t: (f.t / wt) * 0.27 };
+      if (f.move === "leap") { const k = f.t / wt; const sx = f.sx == null ? (f.sx = f.x, f.sz = f.z, f.x) : f.sx; f.x = sx + (f.lx - sx) * k * k; f.z = f.sz + (f.lz - f.sz) * k * k; a.root.position.y = groundH(f.x, f.z) + Math.sin(k * Math.PI) * 2.4; f.face = Math.atan2(f.lx - f.x, f.lz - f.z) || f.face; }
+      if (f.t >= wt) doStrike(f);
+    } else if (f.state === "strike") {
+      f.t += dt; const dur = DUR[f.move] || (d.boss ? 0.42 : 0.34);
+      if (f.move === "bite" || f.move === "thrust") { mvx += f.jx * (1 - f.t / dur); mvz += f.jz * (1 - f.t / dur); }
+      if (quad) st.attack = { t: f.t / dur };
+      else if (f.move === "tide" || f.move === "summon") st.cast = 0.5 + f.t / dur * 0.5;
+      else if (f.move !== "shoot") st.attack = { i: f.move === "spin" || f.move === "wave" ? 1 : f.move === "leap" || d.boss && f.move === "hit" ? 2 : 0, t: 0.28 + (f.t / dur) * 0.72 };
+      if (!f.hitDone && f.t > (quad ? 0.08 : 0.07) && ["hit", "spin", "leap", "bite", "thrust"].includes(f.move)) {
+        let hit = false, mul = 1;
+        if (f.move === "leap") { hit = dist < 2.7; mul = 1.5; fx.bossLeapSlam(f.x, a.root.position.y, f.z, 3.0, d.ai === "shenmo" ? "abyss" : "fire"); gfx.shake = Math.max(gfx.shake, 0.45); sfx.boom(); f.hitDone = true; }
+        else if (f.move === "spin") { hit = dist < 3.4; mul = 1.25; fx.bossSpinSlash(f.x, a.root.position.y, f.z, 3.5, d.ai === "shenmo" ? "abyss" : "blood"); f.hitDone = true; }
+        else if (f.move === "thrust") { hit = dist < 1.1; mul = 1.2; if (hit || f.t > dur * 0.85) f.hitDone = true; }
+        else { hit = dist < d.range + 0.35 && Math.abs(angDiff(toP, f.face)) < 1.0; if (hit || f.t > dur * 0.6) f.hitDone = true; }
+        if (hit) G.hurtPlayer(ATK(f) * mul, f.x, f.z);
+      }
+      if (f.t >= dur) { f.state = "chase"; f.hitDone = false; f.cd = d.cd * rnd(0.8, 1.2) * (f.phase === 2 ? 0.7 : 1); if (f.trail) f.trail.on = false; }
+    }
+    // 二阶段（首领 / 切磋对手）
+    if ((d.boss || d.phase2) && f.phase === 1 && f.hp < MHP(f) * (d.phase2 || 0.5)) {
+      f.phase = 2; a.flash = 1;
+      fx.bossRage(f.x, a.root.position.y, f.z, 4.2, d.ai === "shenmo" ? "abyss" : "blood"); sfx.howl(); sfx.boom(); gfx.shake = 0.5;
+      if (d.rage) ui.toast(d.rage); if (d.rageTint !== 0) a.mat.color.set(d.rageTint || 0xffc0b0);
+    }
+    const pos = { x: f.x, z: f.z }; if (!(f.state === "wind" && f.move === "leap")) { resolveMove(pos, f.x + mvx * dt, f.z + mvz * dt, d.r * 0.8); f.x = pos.x; f.z = pos.z; a.root.position.y += (groundH(f.x, f.z) - a.root.position.y) * Math.min(1, dt * 16); }
+    a.root.position.x = f.x; a.root.position.z = f.z; a.root.rotation.y = f.face; f.y = a.root.position.y;
+    st.speed = speed; if (f.hurtT > 0) st.hurt = f.hurtT / 0.22; if (d.boss || f.duel) st.armed = true;
+    anim(a, dt, st);
+    f.label.on = f.state !== "idle" || f.hp < MHP(f); if (d.boss || f.duel) { f.label.on = false; if (f.state !== "idle" && f.state !== "return") ui.boss(d.n, f.hp / MHP(f)); else if (!f.duel) ui.boss(null); }
+  }
+
+  function updateHazards(dt) {
+    for (let i = hazards.length - 1; i >= 0; i--) {
+      const h = hazards[i]; h.t -= dt;
+      if (h.t <= 0) {
+        hazards.splice(i, 1);
+        const hy = groundH(h.x, h.z);
+        fx.abyssEruption(h.x, hy, h.z, h.r);
+        sfx.boom(); gfx.shake = Math.max(gfx.shake, 0.25);
+        if (!P.dead && Math.hypot(P.x - h.x, P.z - h.z) < h.r) G.hurtPlayer(h.dmg, h.x, h.z);
+      }
+    }
+  }
+  return { update, updateHazards, hazards };
+}

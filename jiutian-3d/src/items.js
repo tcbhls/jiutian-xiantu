@@ -1,0 +1,100 @@
+// 物品与行囊（对照文字版 data/items.js）：灵草 h / 矿 o / 妖丹 c / 丹药 d / 秘籍 b / 雅物 g / 线索与杂物 m。
+// 回春丹沿用 S.pot 计数（快捷栏），青灵草沿用 S.herb，其余放 S.bag = { 物品id: 数量 }。
+export const ITEMS = {
+  pot:       { n: "回春丹", cat: "d", tier: 1, d: "回复 45% 气血。快捷栏「丹」即可服用。", price: 20 },
+  jiling:    { n: "聚灵丹", cat: "d", tier: 1, d: "灵力回满。", use: "mp", price: 30 },
+  peiyuan:   { n: "培元丹", cat: "d", tier: 1, d: "服下增长修为（约当前境界所需的一成半）。", use: "xp", price: 60 },
+  cuiti:     { n: "淬体丹", cat: "d", tier: 2, d: "锤炼筋骨气血，永久增加 12 点气血上限（最多服五枚）。", use: "hpmax", price: 90, svg: "pill_gold" },
+  pojing:    { n: "破境丹", cat: "d", tier: 2, d: "大境界突破时成功率 +22%。留着结丹用。", price: 0 },
+  herb:      { n: "青灵草", cat: "h", tier: 1, d: "一阶灵草，镇外草甸常见。三株可炼一炉丹。" },
+  redherb:   { n: "赤阳草", cat: "h", tier: 2, d: "二阶灵草，性烈，青云药圃所产。" },
+  core1:     { n: "一阶妖丹", cat: "c", tier: 1, d: "野兽体内凝成的妖丹，可入药、锻器、赠人。" },
+  core2:     { n: "噬灵妖丹", cat: "c", tier: 2, d: "被黑潮侵蚀的二阶妖丹，泛着紫光，可炼高阶法器与破境丹。" },
+  iron:      { n: "凡铁", cat: "o", tier: 1, d: "镇西矿脉或试炼傀儡可得。锻造一阶兵甲的基础铁料。" },
+  copper:    { n: "赤铜矿", cat: "o", tier: 1, d: "色泽暗红的铜精矿，导灵极佳，可铸战刀、剑葫与灵杖。", svg: "ore_red" },
+  iceiron:   { n: "寒冰铁", cat: "o", tier: 2, d: "青云山高寒处凝结的二阶灵矿，触手生寒，可铸名器宝甲。", svg: "ore_ice" },
+  wine:      { n: "桃花酿", cat: "g", tier: 1, d: "醉仙楼的招牌酒。适合送人，亦可拿去地窖馋酒鬼。", price: 25 },
+  old_wine:  { n: "三娘的故人酒", cat: "m", tier: 2, d: "柳三娘封在柜底的陈酿，托你送去后巷或带给那个人。", svg: "gourd" },
+  hairpin:   { n: "白玉簪", cat: "g", tier: 2, d: "温润的玉簪，女修多半喜欢。", price: 120 },
+  tassel:    { n: "剑穗", cat: "m", tier: 1, d: "陆小川丢在云梯上的青色剑穗。" },
+  array_core:{ n: "焦黑阵盘芯", cat: "m", tier: 2, d: "刻着「柳」字的残破阵盘中枢，盘面有魔火灼烧的旧痕。", svg: "disc" },
+  jade_chip: { n: "古阵玉屑", cat: "m", tier: 2, d: "自青云镇古井底捞出的残玉，刻着三百年前的锁龙符文。", svg: "jade" },
+  rubbing:   { n: "锁龙碑拓片", cat: "m", tier: 2, d: "从瀑布古碑拓下的铭文：「钉龙首于剑冢，镇龙尾于黑石」。", svg: "scroll" },
+  acct_page: { n: "染泥的暗账", cat: "m", tier: 1, d: "翻倒药车旁拾得的半页账目，记录着外门灵草与灵石的异常亏空。", svg: "scroll" },
+  lin_note:  { n: "林远的手札", cat: "m", tier: 2, d: "另一名失踪外门弟子留在后山荒洞里的绝笔，揭开了沈墨被逐的隐情。", svg: "scroll" },
+  body_book: { n: "《锻体桩功》", cat: "m", tier: 1, d: "青云山演武堂的基础炼体法门，不凭灵根，只靠气血筋骨。", svg: "book" },
+  ruyi_mat1: { n: "赤阳地火精", cat: "m", tier: 1, d: "【青云镇奇物】地脉赤火凝成的炎精，可借炉火洗去乌铁定海杆的千年水锈。", svg: "ember_gold" },
+  ruyi_mat2: { n: "剑冢龙煞金髓", cat: "m", tier: 2, d: "【青云山奇物】后山剑冢镇魔古碑下析出的太古金髓，可唤醒如意金箍神禁。", svg: "ember_gold" },
+  ruyi_mat3: { n: "定海神珍铁髓", cat: "m", tier: 3, d: "【东海望潮镇奇物】东海灵礁深处同源而生的神铁真髓，可令金箍棒晋入齐天之境。", svg: "ember_gold" },
+  flyBook:   { n: "《御剑术·驭空篇》", cat: "b", d: "外门弟子可习。习得后可御剑飞行，并能御剑远行于各地之间。" },
+  leiBook:   { n: "《五雷咒》", cat: "b", d: "引九天雷火下击，锁定目标落雷，范围眩晕。" }
+};
+
+/* ---------- 内联像素风矢量图标（供新增物品与装备使用，零外部请求、永不裂图） ---------- */
+const SVG_PATHS = {
+  pill_gold: `<circle cx="32" cy="34" r="16" fill="#caa23a" stroke="#1c1816" stroke-width="4"/><circle cx="27" cy="29" r="5" fill="#fff2b0"/>`,
+  ore_red:   `<polygon points="16,46 12,28 26,14 46,18 52,38 36,50" fill="#b84a32" stroke="#1c1816" stroke-width="4"/><polygon points="26,14 38,24 24,36 12,28" fill="#eb8258"/>`,
+  ore_ice:   `<polygon points="32,10 48,24 44,48 20,48 16,24" fill="#5aa8e6" stroke="#1c1816" stroke-width="4"/><polygon points="32,10 38,28 24,34 16,24" fill="#bfe9ff"/>`,
+  gourd:     `<circle cx="32" cy="41" r="13" fill="#c2422e" stroke="#1c1816" stroke-width="4"/><circle cx="32" cy="23" r="9" fill="#d95b38" stroke="#1c1816" stroke-width="4"/><rect x="24" y="29" width="16" height="4" fill="#e0b34a"/><rect x="29" y="9" width="6" height="6" fill="#8a623a"/>`,
+  disc:      `<circle cx="32" cy="32" r="19" fill="#5e786a" stroke="#1c1816" stroke-width="4"/><circle cx="32" cy="32" r="9" fill="#a8e6cf" stroke="#1c1816" stroke-width="3"/>`,
+  jade:      `<polygon points="32,10 48,30 32,52 16,30" fill="#5fb89a" stroke="#1c1816" stroke-width="4"/><polygon points="32,14 41,28 32,36 23,28" fill="#b8f5dc"/>`,
+  scroll:    `<rect x="16" y="14" width="32" height="36" fill="#efe2c4" stroke="#1c1816" stroke-width="4"/><line x1="22" y1="24" x2="42" y2="24" stroke="#7a5a3a" stroke-width="3"/><line x1="22" y1="33" x2="40" y2="33" stroke="#7a5a3a" stroke-width="3"/><line x1="22" y1="42" x2="35" y2="42" stroke="#7a5a3a" stroke-width="3"/>`,
+  book:      `<rect x="15" y="12" width="34" height="40" fill="#3a6488" stroke="#1c1816" stroke-width="4"/><rect x="21" y="18" width="10" height="24" fill="#f3e9d2"/>`,
+  sword:     `<polygon points="48,12 52,16 26,44 20,44 20,38" fill="#cfe6f2" stroke="#1c1816" stroke-width="3.5"/><rect x="15" y="37" width="14" height="5" transform="rotate(45 22 40)" fill="#e0b34a"/><rect x="11" y="46" width="9" height="5" transform="rotate(-45 15 49)" fill="#5a3a22"/>`,
+  saber:     `<path d="M46,10 C54,18 42,36 25,46 L19,40 C32,28 40,16 46,10 Z" fill="#e6c8a0" stroke="#1c1816" stroke-width="3.5"/><rect x="14" y="42" width="12" height="6" transform="rotate(-42 20 45)" fill="#8a2f25"/>`,
+  staff:     `<line x1="16" y1="50" x2="44" y2="18" stroke="#7a5230" stroke-width="6" stroke-linecap="round"/><circle cx="46" cy="16" r="8" fill="#9bd8ff" stroke="#1c1816" stroke-width="3.5"/>`,
+  fist:      `<rect x="16" y="20" width="32" height="26" rx="5" fill="#707882" stroke="#1c1816" stroke-width="4"/><rect x="18" y="16" width="28" height="7" fill="#e0b34a" stroke="#1c1816" stroke-width="3"/>`,
+  armor:     `<path d="M20,14 L32,20 L44,14 L52,24 L46,32 L44,50 L20,50 L18,32 L12,24 Z" fill="#6f7a86" stroke="#1c1816" stroke-width="3.5"/><line x1="32" y1="20" x2="32" y2="50" stroke="#e0b34a" stroke-width="3"/>`,
+  orb:       `<circle cx="32" cy="32" r="15" fill="#ff6a28" stroke="#1c1816" stroke-width="3.5"/><ellipse cx="32" cy="32" rx="22" ry="8" transform="rotate(-28 32 32)" fill="none" stroke="#ffd866" stroke-width="3"/><circle cx="27" cy="27" r="6" fill="#fff2b0"/>`,
+  banner:    `<line x1="20" y1="10" x2="20" y2="54" stroke="#6a4428" stroke-width="5" stroke-linecap="round"/><line x1="16" y1="14" x2="48" y2="14" stroke="#e0b34a" stroke-width="4" stroke-linecap="round"/><polygon points="24,16 46,16 46,48 35,40 24,48" fill="#2f7a78" stroke="#1c1816" stroke-width="3"/><line x1="35" y1="21" x2="35" y2="35" stroke="#e0b34a" stroke-width="3"/>`,
+  seal:      `<polygon points="32,10 46,18 44,48 20,48 18,18" fill="#2b2638" stroke="#e0b34a" stroke-width="3.5"/><line x1="32" y1="20" x2="32" y2="40" stroke="#c79bff" stroke-width="4"/><line x1="26" y1="28" x2="38" y2="28" stroke="#c79bff" stroke-width="3"/><line x1="32" y1="48" x2="32" y2="56" stroke="#d0553a" stroke-width="3"/>`,
+  mirror:    `<circle cx="32" cy="32" r="20" fill="#e0b34a" stroke="#1c1816" stroke-width="3.5"/><circle cx="32" cy="32" r="13" fill="#8fe8e0" stroke="#1c1816" stroke-width="2.5"/><circle cx="28" cy="28" r="4" fill="#ffffff"/>`,
+  rod:       `<line x1="12" y1="52" x2="52" y2="12" stroke="#b8241a" stroke-width="8" stroke-linecap="round"/><line x1="12" y1="52" x2="21" y2="43" stroke="#f0c248" stroke-width="10" stroke-linecap="round"/><line x1="43" y1="21" x2="52" y2="12" stroke="#f0c248" stroke-width="10" stroke-linecap="round"/><circle cx="32" cy="32" r="3.5" fill="#fff2b0"/>`,
+  ember_gold:`<polygon points="32,8 46,22 52,40 32,54 12,40 18,22" fill="#d97b24" stroke="#1c1816" stroke-width="3.5"/><polygon points="32,14 42,26 38,44 26,44 22,26" fill="#ffd866"/><circle cx="32" cy="30" r="6" fill="#ffffff"/>`
+};
+export function svgDataUrl(kind) {
+  const body = SVG_PATHS[kind] || SVG_PATHS.jade;
+  return "data:image/svg+xml;utf8," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">${body}</svg>`);
+}
+
+const ICON_MAP = typeof __ICON_INLINE__ !== "undefined" ? __ICON_INLINE__ : null;
+/** 将 icons/... 相对路径解析为编译期内联 Data URI，确保断网/切后台/WebView 下零外部请求、永不裂图 */
+export function resolveIconUrl(url) {
+  if (!url || url.startsWith("data:")) return url;
+  const clean = url.replace(/^\.\//, "");
+  return (ICON_MAP && ICON_MAP[clean]) || url;
+}
+
+export const giftCat = (id) => (ITEMS[id] ? ITEMS[id].cat : null);
+export function itemIcon(id) {
+  const it = ITEMS[id]; if (!it) return "";
+  const src = it.svg ? svgDataUrl(it.svg) : resolveIconUrl(`icons/items/${id}.png`);
+  return `<span class="it-slot"><img class="it-ic" src="${src}" alt=""></span>`;
+}
+export const svgSlotIcon = (kind) => `<span class="it-slot"><img class="it-ic" src="${svgDataUrl(kind)}" alt=""></span>`;
+export const coinIcon = () => `<img class="coin-ic" src="${resolveIconUrl("icons/items/coin.png")}" alt="">`;
+
+export function bagCount(S, id) { return id === "pot" ? S.pot : id === "herb" ? S.herb : (S.bag[id] || 0); }
+export function bagAdd(S, id, n = 1) {
+  if (id === "pot") S.pot = Math.max(0, S.pot + n);
+  else if (id === "herb") S.herb = Math.max(0, S.herb + n);
+  else { S.bag[id] = Math.max(0, (S.bag[id] || 0) + n); if (!S.bag[id]) delete S.bag[id]; }
+}
+export function bagList(S) {
+  const out = []; if (S.pot) out.push(["pot", S.pot]); if (S.herb) out.push(["herb", S.herb]);
+  for (const id in S.bag) if (S.bag[id] > 0 && ITEMS[id]) out.push([id, S.bag[id]]);
+  return out;
+}
+
+/* ---------- 炼丹（对照文字版 crafting.js：三株同阶灵草一炉，成丹率随丹术等级上升，炸炉返还灵草一株） ---------- */
+export const RECIPES = [
+  { id: "pot", n: "回春丹", herb: "herb", cost: 3, base: 0.75 },
+  { id: "jiling", n: "聚灵丹", herb: "herb", cost: 3, base: 0.6, alc: 1 },
+  { id: "peiyuan", n: "培元丹", herb: "redherb", cost: 3, base: 0.55, alc: 1 },
+  { id: "cuiti", n: "淬体丹", herb: "redherb", cost: 2, base: 0.5, alc: 1, core: "core1" },
+  { id: "pojing", n: "破境丹", herb: "redherb", cost: 3, base: 0.35, alc: 2, core: "core2" }
+];
+export const alcLevel = (S) => Math.min(12, Math.floor(Math.sqrt((S.alc || 0) / 6)));
+export function alcChance(S, r) {
+  return Math.max(0.1, Math.min(0.96, r.base + 0.03 * alcLevel(S) + (S.flags.recipe ? 0.15 : 0) + (S.flags.recipe2 ? 0.12 : 0)));
+}

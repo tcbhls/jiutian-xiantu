@@ -1,0 +1,11 @@
+/* ==== css/polish-2.2.css ==== */
+/* 2.2：成就录分段、应用内（安卓壳）适配 */
+.seg span{white-space:nowrap}
+.choice-card .ch-t .tg{float:right;margin-left:6px;font-weight:normal}
+.more-sub{font-size:11px}
+/* 安卓壳内：禁止长按选中正文与系统回弹，文本框除外 */
+html.in-app body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+html.in-app textarea,html.in-app input{-webkit-user-select:text;user-select:text}
+/* 旧版系统 WebView 不认 dvh 时回退到 vh（先写 vh，再写 dvh，认得的自动用后者） */
+body.ig{height:100vh;height:100dvh}
+body.ig #app{height:100vh;height:100dvh}

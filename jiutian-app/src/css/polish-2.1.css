@@ -1,0 +1,111 @@
+/* ==== css/polish-2.1.css ==== */
+/* 《九天仙途》2.1 红尘卷：视觉层次、按钮分层、战斗动效、状态栏与标题页重排 */
+:root{--rose:#b8506b;--gold:#b98a2e;--sh:0 1px 2px rgba(60,40,20,.06),0 4px 14px rgba(60,40,20,.07)}
+:root[data-theme="dark"]{--rose:#e08aa2;--gold:#e2b964;--sh:0 1px 2px rgba(0,0,0,.35),0 6px 18px rgba(0,0,0,.28)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--rose:#e08aa2;--gold:#e2b964;--sh:0 1px 2px rgba(0,0,0,.35),0 6px 18px rgba(0,0,0,.28)}}
+html,body{font-family:"Songti SC","Noto Serif SC","Source Han Serif SC","STSong","SimSun",serif}
+body{background-image:radial-gradient(120% 55% at 50% -12%,color-mix(in srgb,var(--ac) 11%,transparent),transparent 62%),radial-gradient(90% 45% at 105% 108%,color-mix(in srgb,var(--rose) 10%,transparent),transparent 60%);background-attachment:fixed}
+::-webkit-scrollbar{width:4px;height:4px}::-webkit-scrollbar-thumb{background:var(--bd);border-radius:4px}
+.cd{border-radius:12px;box-shadow:var(--sh);padding:10px 12px}
+.sb{border-radius:12px;box-shadow:var(--sh);padding:8px 11px}
+.row,.rm,.choice-card,.slot-card,.more-tile{border-radius:11px;box-shadow:var(--sh)}
+h2,h3{letter-spacing:.04em}
+
+/* —— 按钮分层：主行动 / 情缘 / 离开 / 技能五行色条 —— */
+button{border-radius:10px;transition:transform .08s ease,background .15s ease,border-color .15s ease;box-shadow:0 1px 0 rgba(0,0,0,.05)}
+button:active:not(:disabled){transform:scale(.97)}
+.btn-primary{background:linear-gradient(180deg,color-mix(in srgb,var(--ac) 88%,#fff),var(--ac));border-color:var(--ac);color:#fff;font-weight:bold;box-shadow:0 3px 10px color-mix(in srgb,var(--ac) 30%,transparent)}
+:root[data-theme="dark"] .btn-primary{color:#1a120e}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) .btn-primary{color:#1a120e}}
+.btn-primary .btn-sub{color:inherit;opacity:.85}
+.btn-rose{border-color:var(--rose);color:var(--rose);background:color-mix(in srgb,var(--rose) 11%,var(--cd));font-weight:bold}
+.btn-ghost{background:transparent;color:var(--mu);border-style:dashed;box-shadow:none}
+.btn-atk{border-color:var(--ac);color:var(--ac);font-weight:bold}
+.btn-skill{border-left-width:3px}
+.btn-skill.el-j{border-left-color:#c9a227}.btn-skill.el-m{border-left-color:#3f9a5f}.btn-skill.el-s{border-left-color:#3a7fd0}
+.btn-skill.el-h{border-left-color:#d0553a}.btn-skill.el-t{border-left-color:#a67a45}.btn-skill.el-l{border-left-color:#8a63d2}
+.btn-burst:not(:disabled){background:color-mix(in srgb,var(--gold) 14%,var(--cd));border-color:var(--gold)}
+.btn-pulse:not(:disabled){animation:jtPulse 1.6s ease-in-out infinite}
+@keyframes jtPulse{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--ac) 45%,transparent)}50%{box-shadow:0 0 0 7px transparent}}
+#ab{gap:6px;padding:7px 0}
+body:not(.ig) #ab{position:sticky;bottom:0;z-index:5;padding:12px 0 calc(8px + env(safe-area-inset-bottom,0px));background:linear-gradient(180deg,transparent,var(--bg) 34%)}
+
+/* —— 顶部状态栏：三格带标签进度 —— */
+.sb-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin-top:6px}
+.sb-cell .sb-lb{display:flex;justify-content:space-between;align-items:baseline;gap:4px;font-size:11px;color:var(--mu);white-space:nowrap;overflow:hidden}
+.sb-cell .sb-lb b{color:var(--fg);font-weight:600;font-size:11.5px}
+.sb-cell .bar{height:6px;margin:2px 0 0;border-radius:6px}
+.sb-stats{display:block;margin-top:5px;font-size:11.5px}
+.sb-flash{animation:jtBlink 1.2s ease-in-out infinite}
+@keyframes jtBlink{50%{opacity:.45}}
+.bar{border-radius:6px}.bar i{border-radius:6px}
+
+/* —— 底部导航：图标 + 文字 —— */
+body.ig #tb{gap:2px;padding-top:3px;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+#tb button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:11.5px;min-height:46px;box-shadow:none;color:var(--mu);position:relative}
+#tb .tb-ico{font-style:normal;font-size:17px;line-height:1.15;filter:grayscale(.75);opacity:.7;transition:transform .15s ease}
+#tb button.on{border-bottom:none;color:var(--ac)}
+#tb button.on .tb-ico{filter:none;opacity:1;transform:translateY(-2px) scale(1.08)}
+#tb button.on::before{content:"";position:absolute;top:0;left:32%;right:32%;height:2px;border-radius:2px;background:var(--ac)}
+
+/* —— 标题页 —— */
+.hero{text-align:center;padding:24px 16px 14px;position:relative;overflow:hidden;background:linear-gradient(160deg,var(--cd),var(--hl))}
+.hero::before{content:"";position:absolute;inset:-40% -20% auto;height:120%;background:radial-gradient(closest-side,color-mix(in srgb,var(--gold) 22%,transparent),transparent);pointer-events:none}
+.hero>*{position:relative}
+.hero-seal{width:54px;height:54px;margin:0 auto 8px;border-radius:14px;background:var(--ac);color:#fff;font-size:30px;font-weight:bold;display:flex;align-items:center;justify-content:center;transform:rotate(-6deg);box-shadow:0 6px 16px color-mix(in srgb,var(--ac) 40%,transparent)}
+.hero-title{margin:4px 0 0;font-size:34px;line-height:1.2;letter-spacing:.3em;text-indent:.3em;color:var(--ac)}
+.hero-sub{margin-top:2px;font-size:12.5px;color:var(--mu);letter-spacing:.18em}
+.hero-lore{margin:12px 0 0;font-size:13px;line-height:1.8;color:var(--mu);text-align:justify}
+.hero-note{margin-top:9px;font-size:11.5px;line-height:1.55;color:var(--rose);border-top:1px dashed var(--bd);padding-top:8px}
+.tg-18{background:var(--rose);color:#fff;letter-spacing:0}
+.slot-card{padding:12px 13px}.slot-badge{border-radius:10px}
+
+/* —— 对话 / 人物页 —— */
+.npc-seal{width:44px;height:44px;font-size:19px;background:linear-gradient(145deg,var(--hl),var(--cd))}
+.npc-seal.fem{border-color:var(--rose);color:var(--rose);background:linear-gradient(145deg,color-mix(in srgb,var(--rose) 18%,var(--cd)),var(--cd))}
+.npc-desc{font-size:13px;line-height:1.7;color:var(--mu)}
+.npc-quote{margin-top:9px;border-radius:9px;font-size:15px;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ac) 14%,transparent)}
+.npc-meta{font-size:12px}
+.choice-card{position:relative;padding:11px 30px 11px 13px}
+.choice-card::after{content:"›";position:absolute;right:12px;top:50%;transform:translateY(-50%);color:var(--mu);font-size:19px}
+.choice-card.dis::after{content:"🔒";font-size:12px}
+.ev{line-height:1.85}
+.result-card{border-radius:12px;box-shadow:var(--sh);animation:jtDrop .25s ease-out}
+@keyframes jtDrop{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+.more-tile{min-height:78px}.more-ico{font-size:21px}
+.seg span{border-radius:16px}
+
+/* —— 战斗动效 —— */
+.bf{position:relative}
+.bf .bar{height:10px}
+.bf .bar i{transition:width .45s cubic-bezier(.2,.8,.2,1)}
+.bf-e{border-color:color-mix(in srgb,var(--ac) 55%,var(--bd))}
+.bf-p{border-color:color-mix(in srgb,var(--g) 55%,var(--bd))}
+.fx-float{position:absolute;left:50%;top:36%;font-weight:900;font-size:22px;pointer-events:none;z-index:6;white-space:nowrap;animation:fxUp .95s ease-out forwards;text-shadow:0 1px 0 rgba(0,0,0,.35),0 0 8px rgba(0,0,0,.25)}
+.fx-float.dmg{color:#e5533d}.fx-float.heal{color:#3fae6a}.fx-float.big{font-size:29px;color:#f2b632}
+@keyframes fxUp{0%{opacity:0;transform:translate(-50%,8px) scale(.7)}18%{opacity:1;transform:translate(-50%,-6px) scale(1.18)}100%{opacity:0;transform:translate(-50%,-44px) scale(1)}}
+.fx-shake{animation:fxShake .3s linear}
+@keyframes fxShake{0%,100%{transform:translateX(0)}20%{transform:translateX(-5px)}45%{transform:translateX(5px)}70%{transform:translateX(-3px)}}
+.fx-flash{animation:fxFlash .35s ease-out}
+@keyframes fxFlash{0%{box-shadow:0 0 0 0 rgba(229,83,61,.55)}100%{box-shadow:0 0 0 12px rgba(229,83,61,0)}}
+
+/* —— 闲情雅趣 / 红尘回忆 —— */
+.lz-scene{line-height:1.9;font-size:15px}
+.lz-scene .lz-pre{display:block;font-size:12.5px;color:var(--mu);margin-bottom:6px}
+.lz-scene .lz-tail{display:block;margin-top:9px;color:var(--rose)}
+.lz-rw{display:block;margin-top:10px;padding-top:8px;border-top:1px dashed var(--bd);font-size:12.5px;color:var(--g)}
+.lz-row{display:flex;align-items:center;gap:10px}
+.lz-row .npc-seal{flex:none;width:38px;height:38px;font-size:16px}
+.lz-row .lz-info{flex:1;min-width:0}
+.lz-row .lz-info small{display:block;color:var(--mu);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lz-dots{letter-spacing:2px;color:var(--rose);font-size:12px}
+
+/* —— 成年确认 —— */
+#ageGate{position:fixed;inset:0;z-index:999;display:flex;align-items:center;justify-content:center;padding:24px;background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+#ageGate .ag-box{max-width:420px;width:100%;background:var(--cd);border:1px solid var(--bd);border-radius:16px;padding:22px 18px 16px;text-align:center;box-shadow:0 18px 50px rgba(0,0,0,.35)}
+#ageGate h3{font-size:19px;margin:0 0 8px}
+#ageGate p{margin:6px 0;font-size:13.5px;line-height:1.75;color:var(--mu);text-align:left}
+#ageGate .ag-btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
+
+@media(max-height:700px){.sb-grid{gap:6px;margin-top:4px}.hero{padding:16px 14px 10px}.hero-title{font-size:28px}#tb button{min-height:42px}}
+@media(prefers-reduced-motion:reduce){.fx-float,.fx-shake,.fx-flash,.btn-pulse,.sb-flash,.result-card{animation:none!important}.bf .bar i{transition:none}}

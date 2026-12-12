@@ -1,0 +1,8 @@
+node_modules/
+dist/
+backups/
+android/build/
+android/app/src/main/assets/
+tools/.vfx-*/
+*.keystore
+*.apk

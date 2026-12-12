@@ -1,0 +1,13 @@
+{
+  "type": "flipbook_spritesheet",
+  "cols": 4,
+  "rows": 4,
+  "frames": 16,
+  "fps": 12.0,
+  "frameSize": 96,
+  "sheetWidth": 384,
+  "sheetHeight": 384,
+  "palette": "thunder",
+  "source": "flow_veo_2_clean.mp4",
+  "bytes": 21943
+}

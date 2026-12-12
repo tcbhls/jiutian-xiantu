@@ -1,0 +1,8 @@
+#!/bin/sh
+# 预推送门禁：防止任何 Agent 误推密钥大文件或语法报错代码到 GitHub
+echo "[pre-push] 正在执行 jiutian-3d 构建门禁校验..."
+node "jiutian-3d/build.mjs" || {
+  echo "✗ [pre-push] jiutian-3d/build.mjs 构建失败！请修复错误后再推送至 GitHub。"
+  exit 1
+}
+exit 0

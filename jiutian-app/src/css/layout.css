@@ -1,0 +1,100 @@
+/* ==== css/layout.css ==== */
+/* 《九天仙途》三段式固定布局与移动端/桌面端适配 */
+body.ig{height:100dvh;overflow:hidden}
+body.ig #app{height:100dvh;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px)}
+body.ig #st{flex:none;padding-top:6px}
+.sb{background:var(--cd);border:1px solid var(--bd);border-radius:8px;padding:6px 9px;margin-bottom:5px;cursor:pointer;font-size:14px}.sb small{font-size:12px}
+.sb-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.sb-right{margin-left:auto;display:inline-flex;align-items:center;gap:6px}
+.sb-pill{font-size:11px;padding:1px 6px;border-radius:10px;background:var(--hl);color:var(--ac);border:1px solid var(--bd)}
+/* 战斗态精简顶栏，隐藏重复的血/灵进度条以给手机竖屏腾出战况高度 */
+body.ig.in-battle .sb-bars,body.ig.in-battle .sb-stats{display:none}
+body.ig.in-battle .sb{padding:5px 9px;margin-bottom:4px}
+body.ig #mid{flex:1;min-height:0;position:relative;display:flex;flex-direction:column}
+body.ig #pn,body.ig #lg{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+/* 移动端分组宫格导航（更多页） */
+.more-sec{margin-bottom:8px}
+.more-sec-hd{font-size:12.5px;color:var(--mu);font-weight:bold;margin:4px 2px 5px;display:flex;align-items:center;gap:5px}
+.more-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.more-tile{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:10px 6px 8px;min-height:74px;background:var(--cd);border:1px solid var(--bd);border-radius:9px;cursor:pointer;gap:2px}
+.more-tile:active{background:var(--hl);border-color:var(--ac)}
+.more-ico{font-size:19px;line-height:1.15}
+.more-tit{font-size:13px;font-weight:bold;color:var(--fg);line-height:1.25}
+.more-sub{font-size:11px;color:var(--mu);line-height:1.2;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* 主视区全宽选项卡片（主线抉择 / 城镇设施 / 城中人物 / 标题存档槽） */
+.choice-card{background:var(--cd);border:1px solid var(--bd);border-left:3px solid var(--ac);border-radius:8px;padding:10px 12px;margin-bottom:6px;cursor:pointer;line-height:1.5}
+.choice-card:active{background:var(--hl)}
+.choice-card.dis{opacity:.48;cursor:not-allowed;border-left-color:var(--bd)}
+.choice-card .ch-t{font-size:14.5px;font-weight:bold;color:var(--fg)}
+.choice-card .ch-d{font-size:12.5px;color:var(--mu);margin-top:2px}
+.slot-card{display:flex;align-items:center;gap:10px;background:var(--cd);border:1px solid var(--bd);border-radius:9px;padding:11px 12px;margin-bottom:7px;cursor:pointer}
+.slot-card:active{background:var(--hl);border-color:var(--ac)}
+.slot-card.empty{border-style:dashed;opacity:.9}
+.slot-badge{flex:none;width:36px;height:36px;border-radius:8px;background:var(--hl);color:var(--ac);font-weight:bold;font-size:13px;display:flex;align-items:center;justify-content:center}
+.slot-info{flex:1;min-width:0}
+.slot-info b{font-size:15px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.slot-info small{font-size:12px;color:var(--mu)}
+.slot-act{flex:none;font-size:12.5px;color:var(--ac);font-weight:bold}
+.btn-danger{border-color:var(--ac);color:var(--ac)}
+/* 低血量疗伤醒目提示，防止手机端残血误点历练 */
+.btn-urgent{border-color:var(--ac);color:var(--ac);background:var(--hl);font-weight:bold}
+/* 主行动按钮（镇妖塔挑战/天榜挑战等主 CTA 视觉层级） */
+.btn-primary{background:var(--ac);border-color:var(--ac);color:#fff;font-weight:bold}
+.btn-primary .btn-sub{color:rgba(255,255,255,.86)}
+.btn-primary:disabled{opacity:.42}
+/* 人物对话卡印章头、精炼档案与独立台词引文区 */
+.npc-head{display:flex;align-items:center;gap:10px;margin-bottom:7px}
+.npc-seal{flex:none;width:38px;height:38px;border-radius:50%;background:var(--hl);border:1.5px solid var(--ac);color:var(--ac);font-weight:bold;font-size:17px;display:flex;align-items:center;justify-content:center}
+.npc-seal.fem{border-color:#c0607a;color:#d67b94}
+.npc-hinfo{flex:1;min-width:0}
+.npc-htop{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.npc-htop i{margin-left:auto;font-style:normal;font-size:12px;color:var(--mu)}
+.npc-hsub{font-size:12px;color:var(--mu);margin-top:2px}
+.npc-meta{margin-top:7px;padding-top:6px;border-top:1px dashed var(--bd);font-size:12.5px;line-height:1.55;color:var(--mu)}
+.npc-meta b{color:var(--fg)}
+.npc-more{margin-top:4px;font-size:12px;color:var(--mu)}
+.npc-more summary{cursor:pointer;color:var(--ac);user-select:none;list-style:none}
+.npc-more summary::-webkit-details-marker{display:none}
+.npc-more[open] summary{margin-bottom:3px}
+.npc-quote{margin-top:8px;padding:9px 11px;background:var(--hl);border-left:3px solid var(--ac);border-radius:6px;line-height:1.68;font-size:14.5px;color:var(--fg)}
+.npc-quote .q-stage{display:block;font-size:12.5px;color:var(--mu);margin-bottom:4px;line-height:1.5}
+.ev{padding:12px 13px;line-height:1.78;font-size:14.5px}
+.ev-hd{display:inline-block;padding:2px 9px;margin-bottom:8px;border-radius:12px;background:var(--hl);border:1px solid var(--ac);color:var(--ac);font-weight:bold;font-size:12.5px}
+/* 双行按钮副标（战斗技能倍率/消耗/丹药余量）与创角属性说明 */
+button .btn-main{display:block;font-size:13.5px;line-height:1.25}
+button .btn-sub{display:block;font-size:10.5px;color:var(--mu);line-height:1.2;margin-top:2px}
+.stat-tip{font-size:11.5px;color:var(--mu);display:block;margin-top:1px}
+/* 小屏矮屏（安卓竖屏含地址栏）紧凑化适配 */
+@media(max-height:700px){
+  .cd{padding:6px 8px;margin-bottom:4px}
+  body.ig #ab{padding:4px 0;gap:4px;max-height:33vh}
+  button{min-height:39px;padding:6px 4px;font-size:13.5px}
+  .more-tile{min-height:66px;padding:7px 4px}
+}
+.sc{cursor:pointer;padding:6px 10px}.sc .at{font-size:14px;margin-top:2px}
+#lg{flex:1;min-height:0;overflow:auto;margin:0;padding:6px 10px;background:var(--cd);border:1px solid var(--bd);border-radius:8px;font-size:14px}
+#lg p{margin:2px 0;padding:1px 0}#lg p.nw{border-left:3px solid var(--ac);padding-left:6px}#lg p.imp{background:var(--hl);border-radius:5px;padding:3px 6px;font-weight:bold;border-left:3px solid var(--ac)}.x{color:var(--mu);font-size:12px}
+body:not(.ig) #lg:empty{display:none}
+/* 非覆盖页采用透明置底，保证布局树与文本检测非空且不拦截点击 */
+body.ig #fc,body.ig #sc,body.ig #lg{position:relative;z-index:1}
+body.ig #pn{position:absolute;inset:0;overflow:auto;background:var(--bg);opacity:0;pointer-events:none;z-index:0;padding-bottom:4px}
+/* 覆盖页让 #pn 参与弹性布局、#lg 透明置底，确保底部迷你日志 #ml 始终可见不被遮挡 */
+body.ig.ov #lg{position:absolute;inset:0;opacity:0;pointer-events:none;z-index:0}
+body.ig.ov #pn{position:relative;inset:auto;flex:1;min-height:0;opacity:1;pointer-events:auto;z-index:3}
+#ml{display:none}
+body.ig.ov #ml{display:flex;align-items:center;gap:6px;flex:none;position:relative;z-index:4;font-size:12.5px;background:var(--cd);border:1px solid var(--bd);border-left:3px solid var(--ac);border-radius:6px;padding:5px 8px;margin-top:4px;cursor:pointer}
+body.ig.ov #ml:empty{display:none}
+#ml p{margin:0;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#ml .ml-more{flex:none;font-size:11.5px;color:var(--mu)}
+/* 非阻塞轻量行动反馈浮窗 */
+#toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 10px);transform:translateX(-50%) translateY(-8px);max-width:min(90vw,520px);background:rgba(43,38,32,.92);color:#fbf7ec;border:1px solid var(--ac);border-radius:8px;padding:7px 12px;font-size:13px;line-height:1.45;z-index:99;pointer-events:none;opacity:0;transition:opacity .2s ease,transform .2s ease;box-shadow:0 4px 14px rgba(0,0,0,.22)}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+#toast.g{border-color:var(--g)}#toast.r{border-color:var(--ac)}
+/* 主界面近期动态小卡 */
+.recent-log{padding:7px 9px}
+.recent-log-hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:3px;font-size:12.5px}
+.recent-log p{margin:2px 0;font-size:13px;line-height:1.45;border-left:2px solid var(--bd);padding-left:6px}
+.recent-log p.nw{border-left-color:var(--ac)}
+body.ig #ab{flex:none;max-height:36vh;overflow:auto}
+#tb{display:none}body.ig #tb{display:flex;flex:none;gap:3px;padding:4px 0 calc(4px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--bd)}
+#tb button{flex:1;min-width:0;padding:6px 0;min-height:40px;font-size:13.5px;border:none;background:none}#tb button.on{color:var(--ac);font-weight:bold;border-bottom:2px solid var(--ac);border-radius:0}
+@media(min-width:700px){body.ig #ab{grid-template-columns:repeat(4,1fr)}}

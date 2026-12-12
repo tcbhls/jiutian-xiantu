@@ -1,0 +1,35 @@
+/* ==== css/game.css ==== */
+/* 《九天仙途》功能面板、战斗状态标签、秘境与传记样式 */
+.row{display:flex;align-items:center;gap:8px;padding:9px 10px;background:var(--cd);border:1px solid var(--bd);border-radius:7px;margin-bottom:4px;cursor:pointer}
+.row b{flex:none;max-width:48%;overflow-wrap:anywhere}.row small{flex:1;min-width:0;overflow-wrap:anywhere}.row i{flex:none;font-style:normal;color:var(--mu)}
+.result-card{background:var(--hl);border:2px solid var(--g);border-radius:9px;padding:10px 12px;margin-bottom:8px;line-height:1.65;overflow-wrap:anywhere}
+.result-card.bad{border-color:var(--ac)}.result-title{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--g)}.result-card.bad .result-title{color:var(--ac)}
+.result-close{min-height:30px;padding:2px 10px;font-size:12px;white-space:nowrap}.result-text{margin-top:4px}.reward-list{margin:6px 0 0;padding-left:1.5em}.reward-list li{margin:2px 0}
+.intimacy-hero{border-color:#b9828e;background:linear-gradient(135deg,var(--cd),var(--hl))}.intimacy-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin:6px 0}.intimacy-grid button{font-size:12.5px;padding:6px;min-height:48px}
+.intimacy-person{padding:9px 0;border-bottom:1px solid var(--bd)}.intimacy-person:last-child{border-bottom:0}.intimacy-meta{font-size:12.5px;line-height:1.65;overflow-wrap:anywhere}.intimacy-actions{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}.intimacy-actions button{min-height:34px;padding:4px 8px;font-size:12.5px}
+@media(max-width:380px){.intimacy-grid{grid-template-columns:1fr}.row{gap:5px;padding:8px 7px}}
+@media(min-width:700px){.intimacy-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.row.sel{border-color:var(--ac);background:var(--hl)}.row.dis{opacity:.45;cursor:default}
+.sub{font-size:12.5px;color:var(--mu);margin:8px 2px 3px}
+.seg{display:flex;gap:5px;overflow-x:auto;scrollbar-width:none;margin-bottom:6px;position:sticky;top:0;background:var(--bg);padding:3px 0;z-index:1}.seg::-webkit-scrollbar{display:none}.seg.wrap{flex-wrap:wrap;overflow-x:visible;position:static}.seg span{flex:none;display:inline-flex;align-items:center;min-height:36px;padding:6px 11px;border:1px solid var(--bd);border-radius:14px;background:var(--cd);cursor:pointer;font-size:13px}.seg span.on{background:var(--ac);color:#fff;border-color:var(--ac)}
+.lst{max-height:34vh;overflow:auto;margin-bottom:6px}
+.q1{color:#2f7d4f}.q2{color:#2f5fa8}.q3{color:#a0522d}
+.ev{border-color:var(--ac);font-size:15px}.fc{border-color:var(--ac)}
+/* 情缘面板 */
+.rm{background:var(--cd);border:1px solid var(--bd);border-radius:8px;padding:8px 10px;margin-bottom:6px;cursor:pointer}.rm.off{opacity:.55}
+.rh{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.rh b{font-size:15.5px}.rh i{margin-left:auto;font-style:normal;color:var(--mu)}
+.tg{font-size:12px;padding:1px 7px;border-radius:9px;background:var(--hl);color:var(--ac)}.fl{font-size:11.5px;padding:1px 6px;border-radius:9px;border:1px solid var(--bd);color:var(--mu)}.fl.r{color:#fff;background:#b5483a;border-color:#b5483a}.fl.g{color:#fff;background:#2f7d4f;border-color:#2f7d4f}
+.ry{font-size:13px;color:var(--mu);margin:3px 0 2px}.rg{display:flex;gap:8px;font-size:13px;line-height:1.5}.rg span{flex:none;width:3em;color:var(--mu)}.rg em{font-style:normal;min-width:0;overflow-wrap:anywhere}
+/* 2.0 新增：流派徽章、战斗状态标签与秘境房间样式 */
+.st-tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.st-tag{font-size:11.5px;padding:1px 6px;border-radius:6px;border:1px solid var(--bd);background:var(--bg)}
+.st-tag.buff{border-color:var(--g);color:var(--g)}.st-tag.debuff{border-color:var(--ac);color:var(--ac)}.st-tag.res{border-color:var(--info);color:var(--info)}
+.room-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:6px 0}
+.room-cell{padding:6px 2px;text-align:center;border:1px solid var(--bd);border-radius:6px;font-size:12px;background:var(--cd)}
+.room-cell.cur{border-color:var(--ac);background:var(--hl);font-weight:bold}
+.room-cell.done{opacity:.65;border-color:var(--g)}
+.bio-item{border-left:2px solid var(--bd);padding-left:8px;margin:4px 0;font-size:13px}.bio-item b{color:var(--ac)}
+.search-wrap{display:flex;align-items:center;gap:6px;margin-bottom:6px}
+.search-bar{flex:1;min-width:0;width:100%;padding:8px 10px;border:1px solid var(--bd);border-radius:7px;background:var(--cd);color:var(--fg);font:inherit;font-size:14px;outline:none}
+.search-bar:focus{border-color:var(--ac)}
+.search-clr{flex:none;min-height:36px;padding:4px 10px;font-size:12.5px}

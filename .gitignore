@@ -1,0 +1,33 @@
+# ========== 安全红线：严禁上传签名私钥与凭据 ==========
+*.keystore
+*.jks
+*.p12
+*.pfx
+*.pem
+*.key
+.env
+.env.*
+
+# ========== 本地工具链与依赖（几百 MB 二进制不入库） ==========
+.toolchain/
+**/node_modules/
+
+# ========== 构建产物与临时缓存（由 node build.mjs / build-apk.mjs 生成） ==========
+jiutian-3d/dist/
+jiutian-app/dist/
+**/android/build/
+**/android/app/src/main/assets/
+*.apk
+*.aab
+*.idsig
+
+# ========== 本地开发备份与临时截图缓存 ==========
+jiutian-3d/backups/
+jiutian-3d/tools/.vfx-*/
+存档备份-*.json
+qa_review.png
+qa_report.json
+*.bak
+*.tmp
+.DS_Store
+Thumbs.db

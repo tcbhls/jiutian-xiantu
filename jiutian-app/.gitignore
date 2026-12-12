@@ -1,0 +1,7 @@
+.toolchain/
+dist/
+android/build/
+android/app/src/main/assets/
+android/keystore/
+*.keystore
+*.apk

@@ -1,0 +1,207 @@
+// 渲染管线：低分辨率渲染 + 深度/法线描边 + 最近邻放大（像素 3D），以及建模用的小工具。
+// 描边算法改编自 three.js 示例 RenderPixelatedPass（MIT，作者 Kody King）。
+import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+
+export const LAYER_FX = 1;               // 特效层：不参与法线描边
+export const CAM_YAW = 0.3, CAM_PITCH = 0.7;
+
+/* ---------- 色阶渐变（卡通分色） ---------- */
+const gradTex = (() => {
+  const d = new Uint8Array([70, 70, 70, 255, 130, 130, 130, 255, 200, 200, 200, 255, 255, 255, 255, 255]);
+  const t = new THREE.DataTexture(d, 4, 1, THREE.RGBAFormat);
+  t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true;
+  return t;
+})();
+export const vcMat = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: gradTex });
+export function makeActorMat() { return new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: gradTex }); }
+export function glowMat(color, opacity = 1) {
+  return new THREE.MeshBasicMaterial({ color, transparent: opacity < 1, opacity, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+}
+
+/* ---------- 体素式建模器：把一堆带颜色的方块 / 柱 / 锥合并成一个网格 ---------- */
+const _c = new THREE.Color(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _s = new THREE.Vector3(1, 1, 1), _p = new THREE.Vector3();
+export class VB {
+  constructor() { this.g = []; }
+  _push(geo, x, y, z, color, rx = 0, ry = 0, rz = 0) {
+    if (rx || ry || rz) { _e.set(rx, ry, rz); _q.setFromEuler(_e); } else _q.identity();
+    _m.compose(_p.set(x, y, z), _q, _s.set(1, 1, 1));
+    geo.applyMatrix4(_m);
+    const n = geo.attributes.position.count, col = new Float32Array(n * 3);
+    _c.set(color);
+    for (let i = 0; i < n; i++) { col[i * 3] = _c.r; col[i * 3 + 1] = _c.g; col[i * 3 + 2] = _c.b; }
+    geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
+    geo.deleteAttribute("uv");
+    this.g.push(geo.index ? geo.toNonIndexed() : geo);
+    return this;
+  }
+  /** 方块：中心 (x,y,z)，尺寸 (w,h,d) */
+  box(x, y, z, w, h, d, color, rx = 0, ry = 0, rz = 0) { return this._push(new THREE.BoxGeometry(w, h, d), x, y, z, color, rx, ry, rz); }
+  /** 落地方块：底面中心在 (x,y,z) */
+  boxB(x, y, z, w, h, d, color, ry = 0) { return this.box(x, y + h / 2, z, w, h, d, color, 0, ry, 0); }
+  cyl(x, y, z, rt, rb, h, color, seg = 6, rx = 0, ry = 0, rz = 0) { return this._push(new THREE.CylinderGeometry(rt, rb, h, seg), x, y, z, color, rx, ry, rz); }
+  cone(x, y, z, r, h, color, seg = 6, ry = 0) { return this._push(new THREE.ConeGeometry(r, h, seg), x, y, z, color, 0, ry, 0); }
+  blob(x, y, z, r, color, sy = 1, detail = 0) { const g = new THREE.IcosahedronGeometry(r, detail); g.scale(1, sy, 1); return this._push(g, x, y, z, color); }
+  /** 把另一个建模器整体搬过来（平移 + 三维欧拉旋转，默认仅绕 Y 旋转保持向后兼容） */
+  add(vb, x = 0, y = 0, z = 0, ry = 0, rx = 0, rz = 0) {
+    _q.setFromEuler(_e.set(rx, ry, rz)); _m.compose(_p.set(x, y, z), _q, _s.set(1, 1, 1));
+    for (const g of vb.g) { const c = g.clone(); c.applyMatrix4(_m); this.g.push(c); }
+    return this;
+  }
+  geo() { const g = mergeGeometries(this.g, false); g.computeVertexNormals(); return g; }
+  mesh(mat = vcMat, shadow = true) {
+    const m = new THREE.Mesh(this.geo(), mat);
+    m.castShadow = shadow; m.receiveShadow = true;
+    return m;
+  }
+}
+
+/* ---------- 渲染器 ---------- */
+export class Gfx {
+  constructor(canvas) {
+    this.canvas = canvas;
+    const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: "high-performance" });
+    r.shadowMap.enabled = true; r.shadowMap.type = THREE.BasicShadowMap;
+    r.autoClear = true;
+    this.scene = new THREE.Scene();
+    this.scene.background = new THREE.Color(0x1a1a2e);
+    this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
+    this.cam.layers.enable(LAYER_FX);
+    this.target = new THREE.Vector3();
+    this.viewHalf = 4.9;                 // 屏幕短边一半对应的世界长度
+    this.shake = 0; this.zoom = 1;
+    this.sub = new THREE.Vector2();      // 亚像素平滑滚动偏移
+    this.normalMat = new THREE.MeshNormalMaterial();
+    this.fsScene = new THREE.Scene();
+    this.fsCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    this.fsMat = new THREE.ShaderMaterial({
+      uniforms: {
+        tDiffuse: { value: null }, tDepth: { value: null }, tNormal: { value: null },
+        res: { value: new THREE.Vector4() }, sub: { value: this.sub }, scl: { value: new THREE.Vector2(1, 1) },
+        normalEdge: { value: 0.32 }, depthEdge: { value: 0.42 },
+        tint: { value: new THREE.Vector3(1, 1, 1) }, fade: { value: 0 }, vig: { value: 0.22 }
+      },
+      vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
+      fragmentShader: `
+        uniform sampler2D tDiffuse, tDepth, tNormal; uniform vec4 res; uniform vec2 sub, scl;
+        uniform float normalEdge, depthEdge, fade, vig; uniform vec3 tint; varying vec2 vUv;
+        float getDepth(vec2 uv, int x, int y){ return texture2D(tDepth, uv + vec2(x, y) * res.zw).r; }
+        vec3 getNormal(vec2 uv, int x, int y){ return texture2D(tNormal, uv + vec2(x, y) * res.zw).rgb * 2.0 - 1.0; }
+        float depthEdgeIndicator(vec2 uv, float depth){
+          float diff = 0.0;
+          diff += clamp(getDepth(uv, 1, 0) - depth, 0.0, 1.0);
+          diff += clamp(getDepth(uv, -1, 0) - depth, 0.0, 1.0);
+          diff += clamp(getDepth(uv, 0, 1) - depth, 0.0, 1.0);
+          diff += clamp(getDepth(uv, 0, -1) - depth, 0.0, 1.0);
+          return floor(smoothstep(0.0025, 0.005, diff) * 2.0) / 2.0;
+        }
+        float neighborNormalEdgeIndicator(vec2 uv, int x, int y, float depth, vec3 normal){
+          float depthDiff = getDepth(uv, x, y) - depth;
+          vec3 neighborNormal = getNormal(uv, x, y);
+          vec3 bias = vec3(1.0, 1.0, 1.0);
+          float normalDiff = dot(normal - neighborNormal, bias);
+          float normalIndicator = clamp(smoothstep(-0.01, 0.01, normalDiff), 0.0, 1.0);
+          float depthIndicator = clamp(sign(depthDiff * 0.25 + 0.0025), 0.0, 1.0);
+          return (1.0 - dot(normal, neighborNormal)) * depthIndicator * normalIndicator;
+        }
+        float normalEdgeIndicator(vec2 uv, float depth, vec3 normal){
+          float ind = 0.0;
+          ind += neighborNormalEdgeIndicator(uv, 0, -1, depth, normal);
+          ind += neighborNormalEdgeIndicator(uv, 0, 1, depth, normal);
+          ind += neighborNormalEdgeIndicator(uv, -1, 0, depth, normal);
+          ind += neighborNormalEdgeIndicator(uv, 1, 0, depth, normal);
+          return step(0.1, ind);
+        }
+        void main(){
+          vec2 uv = vUv * scl + (1.0 + sub) * res.zw;
+          uv = (floor(uv * res.xy) + 0.5) * res.zw;               // 对齐到低分辨率纹素中心
+          vec4 texel = texture2D(tDiffuse, uv);
+          float depth = getDepth(uv, 0, 0);
+          vec3 normal = getNormal(uv, 0, 0);
+          float dei = depthEdge > 0.0 ? depthEdgeIndicator(uv, depth) : 0.0;
+          float nei = normalEdge > 0.0 ? normalEdgeIndicator(uv, depth, normal) : 0.0;
+          float strength = dei > 0.0 ? (1.0 - depthEdge * dei) : (1.0 + normalEdge * nei);
+          vec3 col = texel.rgb * strength * tint;
+          vec2 q = vUv - 0.5; col *= 1.0 - vig * dot(q, q) * 1.6;   // 暗角
+          col = mix(col, vec3(0.0), fade);
+          gl_FragColor = vec4(col, 1.0);
+          #include <colorspace_fragment>
+        }`,
+      depthTest: false, depthWrite: false
+    });
+    this.fsScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.fsMat));
+    this.resize();
+    addEventListener("resize", () => this.resize());
+  }
+  resize() {
+    const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight);
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    this.renderer.setPixelRatio(dpr);
+    this.renderer.setSize(w, h, false);
+    const px = this.px = Math.max(2, Math.round(Math.min(w, h) / 200));     // 一个“游戏像素”占多少 CSS 像素
+    const rw = this.rw = Math.ceil(w / px) + 2, rh = this.rh = Math.ceil(h / px) + 2;
+    this.rtColor?.dispose(); this.rtNormal?.dispose();
+    this.rtColor = new THREE.WebGLRenderTarget(rw, rh, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthTexture: new THREE.DepthTexture(rw, rh) });
+    this.rtColor.depthTexture.minFilter = this.rtColor.depthTexture.magFilter = THREE.NearestFilter;
+    this.rtNormal = new THREE.WebGLRenderTarget(rw, rh, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+    const u = this.fsMat.uniforms;
+    u.tDiffuse.value = this.rtColor.texture; u.tDepth.value = this.rtColor.depthTexture; u.tNormal.value = this.rtNormal.texture;
+    u.res.value.set(rw, rh, 1 / rw, 1 / rh);
+    u.scl.value.set(w / px / rw, h / px / rh);
+    this.w = w; this.h = h; this.portrait = h > w;
+    this._frustum();
+  }
+  _frustum() {
+    const half = this.viewHalf / this.zoom, a = this.rw / this.rh;
+    let hw, hh;
+    if (a < 1) { hw = half; hh = half / a; } else { hh = half; hw = half * a; }
+    const c = this.cam; c.left = -hw; c.right = hw; c.top = hh; c.bottom = -hh; c.updateProjectionMatrix();
+    this.texel = (2 * hh) / this.rh;      // 一个纹素对应的世界长度
+    this.halfW = hw; this.halfH = hh;
+  }
+  setZoom(z) { if (Math.abs(z - this.zoom) > 1e-4) { this.zoom = z; this._frustum(); } }
+  /** 让相机对准 target，并把相机位置吸附到像素网格（余数交给全屏着色器做亚像素平移，画面既稳又顺） */
+  updateCamera(dt) {
+    const c = this.cam, cy = Math.cos(CAM_YAW), sy = Math.sin(CAM_YAW), cp = Math.cos(CAM_PITCH), sp = Math.sin(CAM_PITCH);
+    const dir = _p.set(sy * cp, sp, cy * cp);
+    let tx = this.target.x, ty = this.target.y, tz = this.target.z;
+    if (this.shake > 0.001) {
+      tx += (Math.random() - 0.5) * this.shake; ty += (Math.random() - 0.5) * this.shake * 0.6; tz += (Math.random() - 0.5) * this.shake;
+      this.shake *= Math.pow(0.0008, dt);
+    } else this.shake = 0;
+    c.position.set(tx + dir.x * 60, ty + dir.y * 60, tz + dir.z * 60);
+    c.lookAt(tx, ty, tz);
+    c.updateMatrixWorld();
+    const e = c.matrixWorld.elements, t = this.texel;
+    const rx = e[0], ry = e[1], rz = e[2], ux = e[4], uy = e[5], uz = e[6];
+    const pr = c.position.x * rx + c.position.y * ry + c.position.z * rz;
+    const pu = c.position.x * ux + c.position.y * uy + c.position.z * uz;
+    const sr = Math.round(pr / t) * t, su = Math.round(pu / t) * t;
+    c.position.x += rx * (sr - pr) + ux * (su - pu);
+    c.position.y += ry * (sr - pr) + uy * (su - pu);
+    c.position.z += rz * (sr - pr) + uz * (su - pu);
+    c.updateMatrixWorld();
+    this.sub.set((pr - sr) / t, (pu - su) / t);
+  }
+  render() {
+    const r = this.renderer, c = this.cam;
+    r.setRenderTarget(this.rtColor); r.render(this.scene, c);
+    // 法线缓冲：隐藏特效层，覆盖材质
+    c.layers.disable(LAYER_FX);
+    const bg = this.scene.background; this.scene.background = null;
+    this.scene.overrideMaterial = this.normalMat;
+    r.setRenderTarget(this.rtNormal); r.setClearColor(0x8080ff, 1); r.clear(); r.render(this.scene, c);
+    this.scene.overrideMaterial = null; this.scene.background = bg;
+    c.layers.enable(LAYER_FX);
+    r.setRenderTarget(null); r.render(this.fsScene, this.fsCam);
+  }
+  /** 世界坐标 → 屏幕 CSS 像素 */
+  project(v, out) {
+    _p.copy(v).project(this.cam);
+    out.x = ((_p.x * 0.5 + 0.5) * this.rw - 1 - this.sub.x) * this.px;
+    out.y = this.h - ((_p.y * 0.5 + 0.5) * this.rh - 1 - this.sub.y) * this.px;
+    out.z = _p.z;
+    return out;
+  }
+}
+export { THREE };
