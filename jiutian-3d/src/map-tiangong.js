@@ -46,6 +46,19 @@ function paint({W,stone,glow,lights,circle,obstacle,group,label,R}) {
     }
   }
   stone.add(rim,0,0,0); circle(0,0,2.6);
+  // 三千年地火总炉巨鼎升级：四足饕餮赤铜鼎腿 + 东西双立巨鼎耳 + 喷薄升腾火星环（全部收在原 2.6 碰撞圆内）
+  for (let i = 0; i < 4; i++) {
+    const a = i * pi / 2 + pi / 4, lx = Math.sin(a) * 2.38, lz = Math.cos(a) * 2.38;
+    stone.box(lx, 0.92, lz, 0.56, 0.62, 0.48, copper, 0, a)
+      .box(lx * 1.03, 0.38, lz * 1.03, 0.42, 0.76, 0.42, iron, 0, a)
+      .box(lx * 1.05, 1.02, lz * 1.05, 0.32, 0.18, 0.54, C.gold, 0, a);
+    glow.blob(lx * 1.08, 0.98, lz * 1.08, 0.09, fire);
+  }
+  for (const sx of [-1, 1]) {
+    stone.box(sx * 2.24, 2.08, -0.34, 0.22, 0.86, 0.18, copper)
+      .box(sx * 2.24, 2.08, 0.34, 0.22, 0.86, 0.18, copper)
+      .box(sx * 2.26, 2.52, 0, 0.26, 0.18, 0.92, C.gold);
+  }
   glow.cyl(0,1.36,0,2,2,.13,0xe74716,28);
   const fireV = new VB();
   for (let i=0;i<22;i++) {
@@ -54,10 +67,23 @@ function paint({W,stone,glow,lights,circle,obstacle,group,label,R}) {
   }
   const flame = new THREE.Mesh(fireV.geo(), new THREE.MeshBasicMaterial({vertexColors:true}));
   flame.position.y = 1.45; group.add(flame);
+  const sparksV = new VB();
+  for (let i = 0; i < 18; i++) {
+    const a = i * pi / 9, rr = 0.55 + (i % 3) * 0.48, yy = (i % 5) * 0.42;
+    sparksV.blob(Math.cos(a) * rr, yy, Math.sin(a) * rr, 0.065 + (i % 2) * 0.03, i % 2 ? 0xffe478 : fire);
+  }
+  const emberSparks = new THREE.Mesh(sparksV.geo(), glowMat(0xffbe4a, 0.88));
+  emberSparks.layers.set(LAYER_FX);
+  emberSparks.position.y = 1.85;
+  group.add(emberSparks);
   const ring = halo(group,0,1.8,0,2.23,fire,.14);
   W.anim.push(t=>{
     flame.rotation.y = t*.7; flame.scale.y = .78+.27*Math.sin(t*7)+.16*Math.cos(t*18);
     ring.position.y = 2+.32*Math.sin(t*2);
+    const sp = (t * 0.65) % 1;
+    emberSparks.position.y = 1.65 + sp * 1.75;
+    emberSparks.rotation.y = -t * 1.4;
+    emberSparks.material.opacity = Math.sin(sp * pi) * 0.92;
   });
   for (let i=0;i<4;i++) {
     const a = i*pi/2+pi/4;
@@ -73,8 +99,13 @@ function paint({W,stone,glow,lights,circle,obstacle,group,label,R}) {
   W.lppStele.visible = false; group.add(W.lppStele);
   dial(stone,-6,.017,1,.81,12,iron,.22,.18);
 
-  // 东街双风箱、连砧与西侧大水轮。
+  // 东街双风箱、连砧、铸剑门楣铁锤徽记与西侧大水轮。
   house(stone,glow,13,-1.4,7.5,4.5,{wall:0x88624d,dado:iron,windows:[-2.7,2.7],roofA:iron,roofB:soot});
+  stone.box(13, 3.65, 0.92, 1.35, 0.36, 0.24, copper)
+    .box(13, 4.02, 0.96, 0.16, 0.96, 0.14, C.woodL, 0, 0, 0.55)
+    .box(13.24, 4.35, 0.98, 0.42, 0.24, 0.22, C.gold, 0, 0, 0.55)
+    .box(13, 4.02, 0.96, 0.16, 0.96, 0.14, C.woodL, 0, 0, -0.55)
+    .box(12.76, 4.35, 0.98, 0.42, 0.24, 0.22, iron, 0, 0, -0.55);
   label(13,-1.6,"小锤铸剑坊",4.6);
   for (const x of [10,16]) {
     stone.boxB(x,0,-3,1.05,5,1.05,iron).boxB(x,4.9,-3,1.28,.34,1.28,copper);
@@ -105,7 +136,22 @@ function paint({W,stone,glow,lights,circle,obstacle,group,label,R}) {
   const lavaSheet = new THREE.Mesh(new THREE.PlaneGeometry(58,4.52),glowMat(0xff460e,.76));
   lavaSheet.rotation.x = -pi/2; lavaSheet.position.set(0,-.18,-11); lavaSheet.layers.set(LAYER_FX);
   group.add(lavaSheet);
-  W.anim.push(t=>{lavaSheet.material.opacity = .64+.2*Math.sin(t*3.5);});
+  // 地下熔岩河动态翻涌火流带（不消耗随机源 R，沿河道横向滚涌）
+  const flowV = new VB();
+  for (let i = 0; i < 42; i++) {
+    const fx = -24 + i * 1.18, fz = -11 + Math.sin(i * 1.7) * 1.35;
+    flowV.box(fx, 0, fz, 0.85 + (i % 3) * 0.35, 0.045, 0.16 + (i % 2) * 0.08, i % 3 === 0 ? 0xffe47a : fire, 0, Math.cos(i) * 0.18);
+  }
+  const lavaFlow = new THREE.Mesh(flowV.geo(), glowMat(0xffae38, 0.85));
+  lavaFlow.position.y = -0.11;
+  lavaFlow.layers.set(LAYER_FX);
+  group.add(lavaFlow);
+  W.anim.push(t=>{
+    lavaSheet.material.opacity = .64+.2*Math.sin(t*3.5);
+    const p = (t * 0.28) % 1;
+    lavaFlow.position.x = p * 4.8 - 2.4;
+    lavaFlow.material.opacity = 0.55 + 0.32 * Math.sin(pi * p);
+  });
   for (let j=0;j<120;j++) glow.box(R()*47-23,-.125,-13+R()*4,.24+R()*.8,.036,.08,j%2 ? fire : 0xffc750,0,R()*.27);
   label(0,-15,"赤焰裂谷",3.15);
   for (let side of [-1,1]) {

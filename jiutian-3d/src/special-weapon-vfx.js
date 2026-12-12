@@ -3,6 +3,7 @@
 import { THREE, LAYER_FX, glowMat } from "./gfx.js";
 import { VFX_ASSETS } from "./fx.js";
 import { getV080MeshGeo } from "./special-weapon-meshes.js";
+import { getCh4MeshGeo } from "./ch4-meshes.js";
 import { getSwordBladeGeo, getPillarGeo, getVortexGeo, getCrescentWaveGeo, createLightningBoltGeo } from "./vfx-meshes.js";
 import { createFlowScrollMat, createLightningMat } from "./vfx-shaders.js";
 
@@ -65,7 +66,22 @@ export const SPECIAL_ICONS = {
   // 6. 奇兵·镇海玄武拳铠（镇海 / 覆海 / 千钧）
   zhenhai_atk: mkSvg(`<rect x="28" y="28" width="72" height="66" rx="16" fill="#1e4e5c" stroke="#1c1816" stroke-width="7"/><polygon points="64,36 86,48 86,74 64,86 42,74 42,48" fill="#2e829c" stroke="#e0b34a" stroke-width="5" stroke-linejoin="round"/><rect x="24" y="22" width="80" height="14" rx="5" fill="#e0b34a" stroke="#1c1816" stroke-width="5"/><circle cx="52" cy="60" r="5" fill="#7af8ff"/><circle cx="76" cy="60" r="5" fill="#7af8ff"/><path d="M22,106 Q64,90 106,106" fill="none" stroke="#7af8ff" stroke-width="7" stroke-linecap="round"/>`),
   zhenhai_q:   mkSvg(`<polygon points="48,18 96,34 110,64 96,94 48,110 28,64" fill="#1d5264" stroke="#1c1816" stroke-width="7" stroke-linejoin="round"/><polygon points="56,30 88,42 98,64 88,86 56,98 42,64" fill="#38a6c8" stroke="#e0b34a" stroke-width="4" stroke-linejoin="round"/><path d="M12,44 L36,44 M8,64 L32,64 M12,84 L36,84" stroke="#fff5e6" stroke-width="6" stroke-linecap="round"/><path d="M92,22 C112,44 112,84 92,106" fill="none" stroke="#88f8ff" stroke-width="6" stroke-linecap="round"/>`),
-  zhenhai_e:   mkSvg(`<ellipse cx="64" cy="102" rx="48" ry="14" fill="#164668" stroke="#1c1816" stroke-width="6"/><rect x="46" y="14" width="36" height="86" rx="8" fill="#38b6ec" stroke="#1c1816" stroke-width="6"/><rect x="56" y="18" width="14" height="78" rx="4" fill="#d8fbff"/><path d="M22,94 C26,68 38,62 46,78 M106,94 C102,68 90,62 82,78" fill="none" stroke="#1c1816" stroke-width="11" stroke-linecap="round"/><path d="M22,94 C26,68 38,62 46,78 M106,94 C102,68 90,62 82,78" fill="none" stroke="#8cf8ff" stroke-width="5" stroke-linecap="round"/>`)
+  zhenhai_e:   mkSvg(`<ellipse cx="64" cy="102" rx="48" ry="14" fill="#164668" stroke="#1c1816" stroke-width="6"/><rect x="46" y="14" width="36" height="86" rx="8" fill="#38b6ec" stroke="#1c1816" stroke-width="6"/><rect x="56" y="18" width="14" height="78" rx="4" fill="#d8fbff"/><path d="M22,94 C26,68 38,62 46,78 M106,94 C102,68 90,62 82,78" fill="none" stroke="#1c1816" stroke-width="11" stroke-linecap="round"/><path d="M22,94 C26,68 38,62 46,78 M106,94 C102,68 90,62 82,78" fill="none" stroke="#8cf8ff" stroke-width="5" stroke-linecap="round"/>`),
+
+  // 7. 仙兵·破军庚金剑（破军 / 冲阵 / 杀阵）
+  pojun_atk: mkSvg(`<line x1="18" y1="110" x2="36" y2="92" stroke="#1c1816" stroke-width="15" stroke-linecap="round"/><line x1="18" y1="110" x2="36" y2="92" stroke="#363d4f" stroke-width="8" stroke-linecap="round"/><polygon points="26,76 48,70 58,80 52,102" fill="#f4c44e" stroke="#1c1816" stroke-width="5" stroke-linejoin="round"/><polygon points="44,72 86,26 114,14 102,42 56,84" fill="#f2f6ff" stroke="#1c1816" stroke-width="6.5" stroke-linejoin="round"/><line x1="50" y1="78" x2="104" y2="24" stroke="#ffd86e" stroke-width="5" stroke-linecap="round"/>`),
+  pojun_q:   mkSvg(`<polygon points="114,14 58,36 70,58 92,70" fill="#fff4b8" stroke="#1c1816" stroke-width="6" stroke-linejoin="round"/><polygon points="114,14 36,68 60,92" fill="#f2f6ff" stroke="#1c1816" stroke-width="6" stroke-linejoin="round"/><path d="M14,88 L56,46 M26,110 L74,62 M12,114 L46,80" stroke="#ffd563" stroke-width="7" stroke-linecap="round"/>`),
+  pojun_e:   mkSvg(`<ellipse cx="64" cy="98" rx="46" ry="14" fill="#3a2f1d" stroke="#1c1816" stroke-width="6"/><polygon points="64,12 73,32 69,94 64,106 59,94 55,32" fill="#fff4c4" stroke="#1c1816" stroke-width="5.5"/><polygon points="32,26 40,42 37,92 32,102 27,92 24,42" fill="#eef4ff" stroke="#1c1816" stroke-width="5"/><polygon points="96,26 104,42 101,92 96,102 91,92 88,42" fill="#eef4ff" stroke="#1c1816" stroke-width="5"/><path d="M20,46 L108,82 M108,46 L20,82" stroke="#ffd563" stroke-width="5" stroke-linecap="round"/>`),
+
+  // 8. 英魂·守门破阵枪（破阵 / 铁血 / 镇城）
+  shoumen_atk: mkSvg(`<line x1="16" y1="112" x2="78" y2="50" stroke="#1c1816" stroke-width="15" stroke-linecap="round"/><line x1="16" y1="112" x2="78" y2="50" stroke="#5a3326" stroke-width="8" stroke-linecap="round"/><path d="M74,54 C58,52 46,62 42,76 C56,74 68,66 78,56 Z" fill="#e03428" stroke="#1c1816" stroke-width="4.5"/><polygon points="74,46 114,14 82,54" fill="#eef4fa" stroke="#1c1816" stroke-width="6" stroke-linejoin="round"/><circle cx="76" cy="52" r="8" fill="#f0c254" stroke="#1c1816" stroke-width="4"/>`),
+  shoumen_q:   mkSvg(`<path d="M16,112 L84,44" stroke="#6e2820" stroke-width="11" stroke-linecap="round"/><polygon points="116,12 68,38 90,60" fill="#fff2d6" stroke="#1c1816" stroke-width="6" stroke-linejoin="round"/><path d="M46,34 A42,42 0 0,1 94,82" fill="none" stroke="#ff5e3a" stroke-width="8" stroke-linecap="round"/><path d="M30,50 A46,46 0 0,1 78,98" fill="none" stroke="#ffc45c" stroke-width="5" stroke-linecap="round"/>`),
+  shoumen_e:   mkSvg(`<ellipse cx="44" cy="106" rx="28" ry="10" fill="#3d3530" stroke="#1c1816" stroke-width="5"/><line x1="36" y1="14" x2="36" y2="108" stroke="#f0c254" stroke-width="9" stroke-linecap="round"/><polygon points="36,8 44,24 28,24" fill="#eef4fa" stroke="#1c1816" stroke-width="4"/><polygon points="40,26 110,32 96,54 112,76 40,72" fill="#c92a22" stroke="#1c1816" stroke-width="6" stroke-linejoin="round"/><circle cx="72" cy="50" r="11" fill="#ffe27a" stroke="#1c1816" stroke-width="4"/>`),
+
+  // 9. 凶兵·血影焚沙双刃（焚沙 / 双闪 / 沙暴）
+  fensha_atk: mkSvg(`<path d="M102,16 C116,42 94,82 42,104 L30,90 C70,70 88,42 102,16 Z" fill="#ffe09c" stroke="#1c1816" stroke-width="6.5" stroke-linejoin="round"/><path d="M26,16 C12,42 34,82 86,104 L98,90 C58,70 40,42 26,16 Z" fill="#ff5e36" stroke="#1c1816" stroke-width="6.5" stroke-linejoin="round"/><circle cx="64" cy="68" r="9" fill="#fff6d6" stroke="#1c1816" stroke-width="4"/>`),
+  fensha_q:   mkSvg(`<polyline points="20,104 98,74 30,44 108,18" fill="none" stroke="#1c1816" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/><polyline points="20,104 98,74 30,44 108,18" fill="none" stroke="#ff683b" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><polyline points="20,104 98,74 30,44 108,18" fill="none" stroke="#ffe59e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`),
+  fensha_e:   mkSvg(`<path d="M22,30 Q64,14 106,30 Q84,48 42,44 Q98,58 96,74 Q54,84 36,78 Q82,92 74,108 Q54,116 46,104" fill="none" stroke="#1c1816" stroke-width="16" stroke-linecap="round"/><path d="M22,30 Q64,14 106,30 Q84,48 42,44 Q98,58 96,74 Q54,84 36,78 Q82,92 74,108" fill="none" stroke="#ff6a38" stroke-width="9" stroke-linecap="round"/><path d="M32,30 Q64,20 96,30 M46,60 Q72,56 88,68" fill="none" stroke="#ffe599" stroke-width="4" stroke-linecap="round"/>`)
 };
 
 /* ============================================================================
@@ -590,6 +606,144 @@ export const DEFAULT_SPECIAL_VFX = {
       });
       fx.flipbook(origin.x, gy + 1.85, origin.z, { texUrl: VFX_ASSETS.tideBurst.url, size: 5.6, life: 0.82, palette: "ice", preserveColor: true });
       fx.flashLight(origin.x, gy + 2.2, origin.z, 0x62e8ff, 8.2, 13, 0.45);
+    }
+  },
+
+  /** 7. 仙兵·破军庚金剑：锋矢重剑金罡 / Q 白金巨剑锋矢冲锋锥 / E 庚金万剑杀阵悬空巨剑领域 */
+  sb_pojun({ fx, action, index, face, origin, target }) {
+    const dx = Math.sin(face), dz = Math.cos(face);
+    if (action === "attack") {
+      fx.sparkle(origin.x + dx * 1.4, origin.y + 0.95, origin.z + dz * 1.4, 0xfff3b8, 6 + index * 2);
+      if (index === 2) {
+        const lance = new THREE.Mesh(getCh4MeshGeo("pojunLanceHead", false), glowMat(0xfff4c2, 0.88));
+        lance.userData.sharedGeo = true; lance.layers.set(LAYER_FX);
+        lance.position.set(origin.x + dx * 0.8, origin.y + 0.92, origin.z + dz * 0.8);
+        lance.rotation.y = face;
+        fx.spawnMesh(lance, {
+          life: 0.28,
+          update: (_, k) => {
+            lance.position.set(origin.x + dx * (0.8 + k * 4.6), origin.y + 0.92, origin.z + dz * (0.8 + k * 4.6));
+            lance.rotation.z = k * 8;
+            lance.material.opacity = 0.88 * (1 - k * k);
+          }
+        });
+      }
+    } else if (action === "q") {
+      // Q《破军冲阵斩》：人剑合一立体白金巨剑锋矢破浪狂突 6.5 米！
+      const g = new THREE.Group();
+      const lm = glowMat(0xffffff, 0.94); lm.vertexColors = true;
+      const head = new THREE.Mesh(getCh4MeshGeo("pojunLanceHead", false), lm);
+      head.userData.sharedGeo = true;
+      head.scale.set(1.35, 1.35, 1.65);
+      const shock = new THREE.Mesh(new THREE.TorusGeometry(1.05, 0.06, 6, 18), glowMat(0xffe27a, 0.86));
+      g.add(head, shock); markFxTree(g);
+      g.position.set(origin.x, origin.y + 0.95, origin.z);
+      g.rotation.y = face;
+      fx.spawnMesh(g, {
+        life: 0.36, disposeGeo: true,
+        update: (_, k) => {
+          const d = Math.min(1, k * 2.2) * 5.8;
+          g.position.set(origin.x + dx * d, origin.y + 0.95, origin.z + dz * d);
+          shock.scale.setScalar(0.8 + k * 1.1);
+          lm.opacity = 0.94 * (1 - k * k);
+          shock.material.opacity = 0.86 * (1 - k);
+        }
+      });
+      fx.flashLight(origin.x + dx * 3.2, origin.y + 1.4, origin.z + dz * 3.2, 0xfff0a8, 7.5, 12, 0.35);
+    } else if (action === "e") {
+      // E《庚金万剑杀阵》：阵界四周矗立 6 柄白金破军巨剑镇阵 + 旋转庚金星环
+      const gy = fx.groundH(target.x, target.z);
+      const g = new THREE.Group();
+      const sm = glowMat(0xffffff, 0.9); sm.vertexColors = true;
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        const sw = new THREE.Mesh(getCh4MeshGeo("pojunSword", false), sm);
+        sw.userData.sharedGeo = true;
+        sw.scale.setScalar(2.4);
+        sw.rotation.x = Math.PI / 2;
+        sw.position.set(Math.cos(a) * 3.65, 2.2, Math.sin(a) * 3.65);
+        g.add(sw);
+      }
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(3.8, 0.055, 6, 36), glowMat(0xffe484, 0.72));
+      rim.rotation.x = Math.PI / 2; rim.position.y = 0.14;
+      g.add(rim); markFxTree(g);
+      g.position.set(target.x, gy, target.z);
+      fx.spawnMesh(g, {
+        life: 5.0, disposeGeo: true,
+        update: (_, k) => {
+          g.rotation.y = k * 2.4;
+          const fade = Math.min(1, k * 15, (1 - k) * 10);
+          sm.opacity = 0.9 * fade;
+          rim.material.opacity = 0.72 * fade;
+        }
+      });
+    }
+  },
+
+  /** 8. 英魂·守门破阵枪：铁血龙牙枪风 / Q 五米赤金龙枪贯阵 / E 一夫当关镇城铁旗气场 */
+  sb_shoumen({ fx, action, index, face, origin }) {
+    const dx = Math.sin(face), dz = Math.cos(face);
+    if (action === "attack") {
+      if (index === 3) {
+        // 第 4 式回马挑月：立体赤金新月挑空枪罡
+        const arc = new THREE.Mesh(getCrescentWaveGeo({ radius: 2.1, tube: 0.13 }), glowMat(0xff9e4a, 0.9));
+        arc.userData.sharedGeo = true; arc.layers.set(LAYER_FX);
+        arc.position.set(origin.x + dx * 1.4, origin.y + 1.0, origin.z + dz * 1.4);
+        arc.rotation.set(0.32, face, Math.PI / 2);
+        fx.spawnMesh(arc, { life: 0.34, update: (_, k) => { arc.position.y += 0.08; arc.scale.setScalar(0.9 + k * 0.55); arc.material.opacity = 0.9 * (1 - k); } });
+      }
+    } else if (action === "q") {
+      // Q《铁血破阵刺》：巨型守门破阵枪虚影向前贯出五米碎盾！
+      const spMat = glowMat(0xffffff, 0.92); spMat.vertexColors = true;
+      const sp = new THREE.Mesh(getCh4MeshGeo("shoumenSpear", false), spMat);
+      sp.userData.sharedGeo = true; sp.layers.set(LAYER_FX);
+      sp.scale.set(2.4, 2.4, 2.8);
+      sp.position.set(origin.x + dx * 0.8, origin.y + 0.98, origin.z + dz * 0.8);
+      sp.rotation.y = face;
+      fx.spawnMesh(sp, {
+        life: 0.34,
+        update: (_, k) => {
+          const d = Math.min(1, k * 2.5) * 2.6;
+          sp.position.set(origin.x + dx * d, origin.y + 0.98, origin.z + dz * d);
+          spMat.opacity = 0.92 * (1 - k * k);
+        }
+      });
+      fx.flashLight(origin.x + dx * 2.6, origin.y + 1.3, origin.z + dz * 2.6, 0xff7a45, 7, 10, 0.32);
+    } else if (action === "e") {
+      fx.flashLight(origin.x, origin.y + 2.0, origin.z, 0xffb454, 8, 12, 0.5);
+    }
+  },
+
+  /** 9. 凶兵·血影焚沙双刃：双弯刀灼沙弧火 / Q Z字狂沙双闪 / E 白骨焚沙暴立体火焰沙龙卷 */
+  sb_fensha({ fx, action, index, face, origin }) {
+    const dx = Math.sin(face), dz = Math.cos(face);
+    if (action === "attack") {
+      if (index === 4) {
+        // 第 5 式焚沙鬼爪爆：双侧交叉赤金火焰鬼爪撕裂
+        for (const s of [-1, 1]) {
+          const claw = new THREE.Mesh(getCrescentWaveGeo({ radius: 1.65, tube: 0.12 }), glowMat(s > 0 ? 0xff5a32 : 0xffd27a, 0.9));
+          claw.userData.sharedGeo = true; claw.layers.set(LAYER_FX);
+          claw.position.set(origin.x + dx * 1.45, origin.y + 0.96, origin.z + dz * 1.45);
+          claw.rotation.set(0.25, face, s * 0.78);
+          fx.spawnMesh(claw, { life: 0.30, update: (_, k) => { claw.scale.setScalar(0.85 + k * 0.7); claw.material.opacity = 0.9 * (1 - k); } });
+        }
+      }
+    } else if (action === "e") {
+      // E《白骨焚沙暴》：立体高速旋转的赤金烈焰沙暴龙卷风锥（持续 4.5s）
+      const grp = new THREE.Group();
+      const vMat = createFlowScrollMat({ palette: "fire", scroll: [3.2, -3.8], scale: [4.2, 2.2], fps: 15, pixelGrid: 32, edgeFadeU: 0, edgeFadeV: 0.22, boost: 1.15 });
+      const vortex = new THREE.Mesh(getVortexGeo({ rBottom: 1.35, rTop: 4.4, height: 2.85, twist: Math.PI * 2.5 }), vMat);
+      vortex.userData.sharedGeo = true;
+      grp.add(vortex); markFxTree(grp);
+      grp.position.set(origin.x, origin.y + 0.05, origin.z);
+      fx.spawnMesh(grp, {
+        life: 4.5, disposeGeo: true,
+        update: (_, k) => {
+          vortex.rotation.y = k * 28;
+          const fade = Math.min(1, k * 12, (1 - k) * 8);
+          grp.scale.set(0.92 + 0.08 * Math.sin(k * 20), fade, 0.92 + 0.08 * Math.sin(k * 20));
+        }
+      });
     }
   }
 };

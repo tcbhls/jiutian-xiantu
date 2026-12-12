@@ -1,7 +1,8 @@
 // 传世神兵固定成品。style 用于道统加成，atkStyle 与 look.special 用于动作及模型替换。
 import { fxSwordRushGhost, fxSlaySwordLotusBloom, fxMageIceSpikes, fxMageThunderCloud, fxBodySlamImpact } from "./gongfa-vfx.js";
 import { dist, point, live, within, strip, moveTo, lift, repeat, heal, shield, glyph } from "./combat-shapes.js";
-import { VB, glowMat } from "./gfx.js";
+import { VB, THREE, LAYER_FX, glowMat } from "./gfx.js";
+import { getCh4MeshGeo } from "./ch4-meshes.js";
 import { stepCityGear } from "./gear-visuals.js";
 import { angDiff } from "./runtime.js";
 import { SPECIAL_ICONS, DEFAULT_SPECIAL_VFX, spawnWuyaSwordFormation, spawnGuixuGiantDrop } from "./special-weapon-vfx.js";
@@ -18,13 +19,13 @@ function weapon(id, special, style, n, name, color, stats, look, frames, q, e, d
     ranged: style === "gourd" || style === "mage", q: skill(q, 1, "q"), e: skill(e, 2, "e") };
 }
 export const RELICS4 = {
-  b_star_chart: { slot: "b", tier: 4, ic: "disc", n: "名宝 · 周天星图", mp: 65, atk: 14, crit: .08, cult: .16,
+  b_star_chart: { slot: "b", tier: 4, ic: "star_chart", n: "名宝 · 周天星图", mp: 65, atk: 14, crit: .08, cult: .16,
     proc: "starchart", d: "周天星轨绕身运转，技能冷却速度加快12%。", look: { cityRelic: "starchart" } },
-  b_yanqiu_flag: { slot: "b", tier: 4, ic: "banner", n: "名宝 · 砚秋青旗", hp: 90, def: .12, spd: .08,
+  b_yanqiu_flag: { slot: "b", tier: 4, ic: "yanqiu_flag", n: "名宝 · 砚秋青旗", hp: 90, def: .12, spd: .08,
     proc: "qingqi", d: "青旗引阵，施展身法后获得两秒阵光减伤。", look: { cityRelic: "qingqi" } },
-  b_firefly_lamp: { slot: "b", tier: 4, ic: "orb", n: "名宝 · 萤火因果灯", mp: 55, crit: .12, spd: .06, cult: .12,
+  b_firefly_lamp: { slot: "b", tier: 4, ic: "firefly_lamp", n: "名宝 · 萤火因果灯", mp: 55, crit: .12, spd: .06, cult: .12,
     proc: "firefly", d: "阿萤定情之物，灯照因果，暴击伤害额外提升20%。", look: { cityRelic: "firefly" } },
-  b_copper_cane: { slot: "b", tier: 4, ic: "seal", n: "名宝 · 炉婆婆赤铜拐", hp: 150, atk: 12, def: .1,
+  b_copper_cane: { slot: "b", tier: 4, ic: "copper_cane", n: "名宝 · 炉婆婆赤铜拐", hp: 150, atk: 12, def: .1,
     proc: "furnace", d: "太阳精金辟火镇煞，所受火焰、魔煞伤害降低25%，每秒自然回血增强。", look: { cityRelic: "furnace" } }
 };
 export const SPECIAL_WEAPONS = {
@@ -40,7 +41,7 @@ export const SPECIAL_WEAPONS = {
     ["庚金万剑杀阵","杀阵",36,10.5,"五秒杀阵，每0.45秒交叉剑气凌迟碎盾"],
     "攻+56 · 暴击+18% · 灵+45。四式无视25%减伤，挑戈破甲、贯阵刺、旋斩六道追踪剑芒。"),
   shoumen: weapon("w_shoumen_spear", "shoumen", "body", "英魂 · 守门破阵枪", "沙场破阵", "#ffba74",
-    { tier: 4, atk: 52, hp: 220, def: .18, ic: "staff" }, { weapon: "spear", blade: 0xf9e7b9, shaft: 0x974325, sheath: null },
+    { tier: 4, atk: 52, hp: 220, def: .18, ic: "spear_ic" }, { weapon: "spear", blade: 0xf9e7b9, shaft: 0x974325, sheath: null },
     [
       ["shoumen_sweep", .35, .14, 3, 4, 1.23, 3.6],
       ["shoumen_rise", .38, .17, 3, 3.8, 1.46, 1.95],
@@ -51,7 +52,7 @@ export const SPECIAL_WEAPONS = {
     ["一夫当关·镇城域","镇城",32,11,"镇城旗护六秒，域内减伤40%且气血不低于1，震退减速来敌"],
     "攻+52 · 血+220 · 减伤18%。霸体大枪四式，横拦崩挑，龙牙四刺吸血破盾，回马挑月。"),
   fensha: weapon("w_huangsha_blades", "fensha", "saber", "凶兵 · 血影焚沙双刃", "大漠狂沙", "#ff8654",
-    { tier: 4, atk: 53, crit: .15, spd: .12, ic: "saber" }, { weapon: "blades", blade: 0xff6844, sheath: null },
+    { tier: 4, atk: 53, crit: .15, spd: .12, ic: "twin_blades" }, { weapon: "blades", blade: 0xff6844, sheath: null },
     [
       ["fensha_scissor", .16, .06, 5, 2.5, .8, 2.2],
       ["fensha_rise", .17, .07, 5, 2.6, .9, 2.1],
@@ -243,19 +244,26 @@ export function createSpecialRuntime(G, { dealHit, breakWind, nearestFoe }) {
     for (const o of within(G, f, 2.2)) strike(o, .44 * stacks, 3.5, false, 0, f, fire);
   }
   function raiseBanner(c) {
-    const vb = new VB();
-    vb.cyl(0,1.55,0,.045,.065,3.1,0xf2cf84,7).cyl(0,3.3,0,.01,.16,.45,0xfff0b7,5);
-    for (let k=0; k<9; ++k) {
-      const x = .086 + k*.16, h = 1.1 - .044*k;
-      vb.box(x, 2.98-h/2, .095*Math.sin(k), .18,h,.06, 0xd1492c);
-      vb.box(x, 2.95, .095*Math.sin(k), .18,.065,.075, 0xffdc72);
-    }
-    const mat = glowMat(0xffffff, .93); mat.vertexColors = true;
-    const m = vb.mesh(mat, false); m.position.set(c.x, y(c), c.z); m.rotation.y = P.face;
-    return fx.spawnMesh(m, {life:6,disposeGeo:true,update:(_,k) => {
-      m.scale.y = Math.min(1, k*40, (1-k)*30);
-      m.rotation.y += Math.sin(k*55) * .001;
-    }});
+    const g = new THREE.Group();
+    const mat = glowMat(0xffffff, .94); mat.vertexColors = true;
+    const banner = new THREE.Mesh(getCh4MeshGeo("shoumenWarBanner", false), mat);
+    banner.userData.sharedGeo = true;
+    const auraRing = new THREE.Mesh(new THREE.TorusGeometry(4.45, 0.055, 6, 40), glowMat(0xffbe5c, .72));
+    auraRing.rotation.x = Math.PI / 2; auraRing.position.y = 0.08;
+    g.add(banner, auraRing);
+    g.traverse((o) => { o.layers.set(LAYER_FX); });
+    g.position.set(c.x, y(c), c.z); g.rotation.y = P.face;
+    return fx.spawnMesh(g, {
+      life: 6, disposeGeo: true,
+      update: (_, k) => {
+        g.scale.y = Math.min(1, k * 40, (1 - k) * 30);
+        banner.rotation.y = Math.sin(k * 28) * .06;
+        auraRing.rotation.z = k * 2.2;
+        const fade = Math.min(1, (1 - k) * 12);
+        mat.opacity = .94 * fade;
+        auraRing.material.opacity = .72 * fade;
+      }
+    });
   }
   // 只在跨过阵界时震退；滞留阵内的首领不会被逐帧震退、无限打断。
   function defend() {

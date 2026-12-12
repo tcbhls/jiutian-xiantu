@@ -6,6 +6,7 @@
 import { THREE, VB, vcMat, makeActorMat, glowMat, LAYER_FX } from "./gfx.js";
 import { getRuyiStageGeo } from "./ruyi-meshes.js";
 import { getV080MeshGeo } from "./special-weapon-meshes.js";
+import { getCh4MeshGeo } from "./ch4-meshes.js";
 import { getSwordBladeGeo } from "./vfx-meshes.js";
 import { applyWeaponIdlePose, applyWeaponMovePose, applyWeaponFlyPose, applyWeaponDashPose, driveWeaponAttack } from "./actor-motions.js";
 
@@ -72,6 +73,13 @@ LOOKS.scout_blood = { ...LOOKS.bandit, robe: 0x421526, mask: 0x321019, weapon: "
 LOOKS.tianji_enf = { ...LOOKS.ql, robe: 0x17436c, sash: GOLD, blade: 0xa1edff };
 LOOKS.heisha_hunter = { ...LOOKS.sm, robe: 0x231e37, mask: 0xd6caaa, weapon: "saber" };
 LOOKS.siren_gen = { ...LOOKS.boss, skin: 0x629ca8, skin2: 0x487a86, hair: 0x12323e, beard: 0, fullBeard: 0, style: "siren_crown", armor: 0x1b4c60, armorKind: "royal", pauldron: 0x286e82, weapon: "trident", scales: 0x3ee0d8, robe: 0x14384e, robe2: 0xd84654, blade: 0x8cfaff, eyeCol: 0x66f8ff, big: 1.42 };
+// 第四章 · 百城风云核心人物外观（与 Google Flow 256×256 国风像素透明立绘 1:1 严格对齐衣饰特征）
+LOOKS.syq = { robe: 0xecf4f3, robe2: 0x2f7d7e, inner: 0xffffff, sash: 0x246266, hair: 0x1c2026, style: "crown", crown: 0xe6f8f4, ribbon: 0x62cfc8, jade: 0x76ebd8, craneRobe: 1, skirt: "long", sleeve: "wide", weapon: "array_flag", pose: "array_master", brow: -0.14 };
+LOOKS.qgs = { robe: 0x642e58, robe2: 0xebbd4e, inner: 0xf7eed8, sash: 0xd9a438, hair: 0x2c2420, style: "merchant_cap", mustache: 0x2c2420, squintEyes: 1, merchantRings: 1, jade: 0x4ae09a, skirt: "long", sleeve: "wide", big: 1.09, pose: "clasp", brow: 0.32 };
+LOOKS.lpp = { skin: 0xdcb490, skin2: 0xbe9470, robe: 0x76342a, robe2: 0xc28658, inner: 0xdccab4, sash: 0x44221c, hair: 0xe6e2d8, browCol: 0xebe6dc, style: "iron_bun", fem: 1, hunch: 1, skirt: "long", sleeve: "narrow", apron: 0x522820, weapon: "copper_cane", pose: "cane", brow: 0.24 };
+LOOKS.dyq = { skin: 0xdca880, skin2: 0xbc8862, robe: 0x2c282a, robe2: 0x8e322a, sash: 0x68241e, cape: 0x221e20, hair: 0x1e1a18, style: "topknot", eyepatch: 1, scarLeft: 1, stubble: 1, bloodCoins: 1, skirt: "mid", sleeve: "narrow", pants: 0x1e1b1d, pose: "akimbo", brow: -0.44 };
+LOOKS.agu = { skin: 0xb67a4c, skin2: 0x965e36, robe: 0xc8a46e, robe2: 0x9e3628, sash: 0x8e2e22, armor: 0x704c2e, armorKind: "leather", hair: 0x201a16, beard: 0x201a16, stubble: 1, style: "turban", canteen: 1, skirt: "mid", sleeve: "narrow", pants: 0x463424, big: 1.07, pose: "akimbo", brow: 0.16 };
+LOOKS.hc  = { robe: 0x364a62, robe2: GOLD, sash: 0x8e202c, hair: 0x7c8088, beard: 0x888c94, browCol: 0x9498a0, style: "crown", crown: GOLD, skirt: "long", sleeve: "wide", weapon: "sword", blade: 0xff4a62, sheath: 0x262e3c, eyeCol: 0xff364c, scales: 0x8e1828, big: 1.12, pose: "behind", brow: -0.56 };
 export function lookOf(kind) { return LOOKS[kind] || LOOKS.hero; }
 
 function joint(parent, x = 0, y = 0, z = 0) { const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g); return g; }
@@ -106,6 +114,13 @@ function headVB(L) {
   if (L.stubble) v.box(0, 0.065, FZ + 0.001, 0.26, 0.075, 0.004, 0xc9a07e).box(-0.17, 0.12, FZ - 0.02, 0.04, 0.1, 0.04, 0xc9a07e).box(0.17, 0.12, FZ - 0.02, 0.04, 0.1, 0.04, 0xc9a07e);
   if (L.mask) v.box(0, 0.09, FZ + 0.008, HW + 0.02, 0.13, 0.014, L.mask).box(0, 0.09, -FZ - 0.005, HW + 0.02, 0.1, 0.012, L.mask);
   if (L.scar) v.box(0.1, 0.2, FZ + 0.007, 0.022, 0.16, 0.006, 0x9a3a30, 0, 0, 0.35);
+  if (L.scarLeft) v.box(-0.088, 0.19, FZ + 0.006, 0.022, 0.18, 0.006, 0x9a342c, 0, 0, -0.14);
+  if (L.eyepatch) {
+    // 独眼老七专属：左眼黑皮眼罩 + 斜贯前额与后脑的玄黑皮绳
+    v.box(-0.086, 0.175, FZ + 0.011, 0.095, 0.082, 0.014, 0x1e1a1c)
+      .box(0.01, 0.215, FZ + 0.009, HW + 0.02, 0.022, 0.012, 0x262022, 0, 0, -0.34)
+      .box(0, 0.215, -FZ - 0.008, HW + 0.02, 0.022, 0.012, 0x262022, 0, 0, 0.24);
+  }
   if (L.mustache) v.box(-0.05, 0.108, FZ + 0.008, 0.085, 0.022, 0.01, L.mustache, 0, 0, 0.22).box(0.05, 0.108, FZ + 0.008, 0.085, 0.022, 0.01, L.mustache, 0, 0, -0.22);
   if (L.beard && !L.fullBeard) {     // 长须
     const B = L.beard;
@@ -256,6 +271,32 @@ function headVB(L) {
         .box(-HW / 2 - 0.045, 0.2, -0.02, 0.08, 0.15, 0.02, 0x48f0e0, 0, -0.35, 0.25)
         .box(HW / 2 + 0.045, 0.2, -0.02, 0.08, 0.15, 0.02, 0x48f0e0, 0, 0.35, -0.25);
       break;
+    case "merchant_cap":
+      // 钱管事专属：万宝拍卖行黑缎镶金六合员外帽 + 翡翠红宝帽顶珠
+      back(H, 0.1); sides();
+      v.cyl(0, 0.365, -0.005, 0.23, 0.24, 0.075, 0x241c22, 10)
+        .cyl(0, 0.332, -0.005, 0.246, 0.246, 0.028, GOLD, 10)
+        .blob(0, 0.415, -0.005, 0.165, 0x2e222c, 0.52)
+        .blob(0, 0.468, -0.005, 0.036, 0xe03c2e, 0.9)
+        .box(0, 0.345, FZ + 0.026, 0.052, 0.042, 0.018, 0x4ae09a);
+      break;
+    case "iron_bun":
+      // 炉婆婆专属：满头苍银盘髻 + 横穿发髻的乌铁锻火长簪（簪头微透炉火赤芒）
+      cap(); back(H, 0.09); sides(); fringePart(H, 0.305); locks(0.16);
+      v.blob(0, 0.415, -0.09, 0.115, H, 0.85)
+        .cyl(0, 0.418, -0.09, 0.016, 0.012, 0.34, 0x383c44, 6, 0, 0, Math.PI / 2 - 0.12)
+        .blob(-0.175, 0.438, -0.09, 0.028, 0xff6e28, 0.95);
+      break;
+    case "turban":
+      // 阿古专属：西域防沙厚缠黄沙头巾 + 暗红编织箍绳与垂尾
+      back(H, 0.1);
+      v.cyl(0, 0.382, -0.005, 0.255, 0.235, 0.125, 0xd8b882, 10)
+        .cyl(0, 0.435, -0.01, 0.225, 0.248, 0.07, 0xc4a068, 10)
+        .box(0, 0.352, FZ + 0.018, 0.28, 0.045, 0.035, 0xe4c896, 0, 0, 0.12)
+        .cyl(0, 0.344, 0, 0.252, 0.252, 0.028, 0x9e2c22, 10)
+        .box(0.14, 0.26, -FZ - 0.04, 0.055, 0.16, 0.028, 0xd8b882, 0, 0, -0.32)
+        .box(0.09, 0.25, -FZ - 0.045, 0.036, 0.15, 0.024, 0x9e2c22, 0, 0, -0.18);
+      break;
   }
   return v;
 }
@@ -263,11 +304,15 @@ function headVB(L) {
 /* ---------- 兵器（握把在原点，刃朝本地 +z；平举时 +y 朝上为刀脊、-y 朝下为迎敌刃口） ---------- */
 function weaponVB(L) {
   const wv = new VB(), bc = L.blade || 0xc8d0d8;
-  // 六大传世特殊神兵：优先加载本机 Blender 5.3 离线精雕的专属流形网格
+  // 传世特殊神兵与第四章新神兵：优先加载本机 Blender 5.3 离线精雕的专属闭合流形网格
   if (L.special === "duanyue") { wv.g.push(getV080MeshGeo("duanyueSaber", true)); return wv; }
   if (L.special === "qingming") { wv.g.push(getV080MeshGeo("qingmingSword", true)); return wv; }
   if (L.special === "bihai") { wv.g.push(getV080MeshGeo("bihaiSword", true)); return wv; }
   if (L.special === "longhun") { wv.g.push(getV080MeshGeo("longhunStaff", true)); return wv; }
+  if (L.special === "pojun") { wv.g.push(getCh4MeshGeo("pojunSword", true)); return wv; }
+  if (L.special === "shoumen") { wv.g.push(getCh4MeshGeo("shoumenSpear", true)); return wv; }
+  if (L.special === "fensha") { wv.g.push(getCh4MeshGeo("fenshaScimitar", true)); return wv; }
+  if (L.special === "kugu") { wv.g.push(getCh4MeshGeo("kuguHalberd", true)); return wv; }
   switch (L.weapon) {
     case "sword": {
       const sk = L.swordKind || "default";
@@ -392,6 +437,31 @@ function weaponVB(L) {
         .blob(0, 0.045, 0.34, 0.072, 0xdffcf4, 0.62, 1)
         .blob(-0.045, 0.038, 0.31, 0.044, 0x9beddf, 0.6, 1)
         .blob(0.045, 0.038, 0.31, 0.044, 0x9beddf, 0.6, 1);
+      break;
+    case "array_flag":
+      // 沈砚秋专属：天机青铜八卦阵旗（aimW(-PI/2) 竖持时 +z 朝上为旗冠与燕尾青旗，-z 朝下为铜鐏）
+      wv.cyl(0, 0, 0.16, 0.018, 0.021, 1.38, 0x5c4228, 8, Math.PI / 2, 0, 0)
+        .cyl(0, 0, -0.52, 0.024, 0.016, 0.07, GOLD, 6, Math.PI / 2, 0, 0)
+        .cyl(0, 0, 0.78, 0.032, 0.026, 0.06, GOLD, 8, Math.PI / 2, 0, 0)
+        .blob(0, 0, 0.86, 0.042, 0x7ef2e0, 1.1)
+        .box(0, -0.13, 0.75, 0.024, 0.28, 0.028, GOLD)
+        .box(0, -0.14, 0.56, 0.022, 0.24, 0.36, 0x1e7874)
+        .box(0, -0.14, 0.73, 0.028, 0.25, 0.032, GOLD)
+        .box(0, -0.14, 0.58, 0.028, 0.10, 0.10, GOLD, Math.PI / 4, 0, 0)
+        .box(0, -0.14, 0.58, 0.032, 0.056, 0.056, 0x8cf8e8, Math.PI / 4, 0, 0)
+        .box(0, -0.20, 0.33, 0.020, 0.09, 0.14, 0x1e7874, -0.16, 0, 0)
+        .box(0, -0.08, 0.33, 0.020, 0.09, 0.14, 0x1e7874, 0.16, 0, 0);
+      break;
+    case "copper_cane":
+      // 炉婆婆专属：太阳精金赤铜龙头火拐（aimW(-PI/2) 拄地时 -z 为铁拐底箍，+z 为赤铜炉火龙头）
+      wv.cyl(0, 0, 0.06, 0.025, 0.021, 1.24, 0x9c4224, 8, Math.PI / 2, 0, 0)
+        .cyl(0, 0, -0.54, 0.032, 0.026, 0.08, GOLD, 7, Math.PI / 2, 0, 0)
+        .cyl(0, 0, 0.24, 0.030, 0.030, 0.028, GOLD, 7, Math.PI / 2, 0, 0)
+        .cyl(0, 0, 0.48, 0.032, 0.032, 0.030, GOLD, 7, Math.PI / 2, 0, 0)
+        .cyl(0, 0, 0.66, 0.052, 0.042, 0.10, GOLD, 8, Math.PI / 2, 0, 0)
+        .box(0, -0.065, 0.70, 0.058, 0.16, 0.068, 0xb6562e, 0.25, 0, 0)
+        .blob(0, -0.02, 0.77, 0.064, 0xff6e24, 1.15)
+        .blob(0, -0.02, 0.80, 0.036, 0xfff0a8, 1.2);
       break;
     case "spear": wv.box(0, 0, 0.3, 0.05, 0.05, 1.8, 0x6a4428).box(0, 0, 1.28, 0.09, 0.03, 0.26, 0xc8d0d8).box(0, 0, 1.12, 0.14, 0.06, 0.05, 0x8a2f25).box(0, -0.06, 1.1, 0.06, 0.1, 0.04, 0x8a2f25); break;
     case "staff": wv.box(0, 0, 0.12, 0.05, 0.05, 1.42, 0x6a4a2c).box(0, 0, 0.8, 0.07, 0.07, 0.06, 0x4a3420).box(0, -0.05, 0.76, 0.03, 0.08, 0.03, 0xcaa23a); break;
@@ -679,10 +749,18 @@ export function makeHumanoid(kind, over) {
       .cyl(0, 0.16, 0, w * 0.72, w * 0.96, 0.16, 0x765c34, 8);
   }
   if (L.craneRobe) {
-    // 沧海真人专属：碧青仙鹤云肩滚边与胸前白玉仙鹤徽纹
+    // 沧海真人 / 沈砚秋专属：碧青仙鹤/天机云肩滚边与胸前白玉徽纹
     for (const sx of [-1, 1]) cv.box(sx * (w * 0.44), 0.35, 0, 0.12, 0.045, d + 0.036, L.robe2, 0, 0, sx * -0.16);
     cv.box(0.08, 0.21, lz + 0.012, 0.055, 0.02, 0.008, 0xeefaf6, 0, 0, 0.38)
       .box(0.11, 0.23, lz + 0.012, 0.045, 0.016, 0.008, 0xeefaf6, 0, 0, -0.32);
+  }
+  if (L.canteen) {
+    // 阿古专属：斜挎皮带 + 右胯鼓囊缝线羊皮水囊与木塞红绳
+    cv.box(-0.01, 0.20, lz + 0.014, 0.036, 0.42, 0.012, 0x4a2e1b, 0, 0, 0.60)
+      .box(-0.01, 0.20, -d / 2 - 0.014, 0.036, 0.42, 0.012, 0x4a2e1b, 0, 0, 0.60)
+      .blob(w * 0.50, -0.02, 0.03, 0.088, 0xb8864e, 1.15)
+      .cyl(w * 0.50, 0.075, 0.03, 0.024, 0.030, 0.048, 0x5c3a20, 7, 0, 0, -0.22)
+      .cyl(w * 0.50, 0.052, 0.03, 0.034, 0.034, 0.018, 0x9e2c22, 7, 0, 0, -0.22);
   }
   part(cv, mat, chest, 0, 0, 0, "so");
   let cape = null;
@@ -784,10 +862,15 @@ export function makeHumanoid(kind, over) {
   part(headVB(L), mat, head, 0, 0, 0, "so");
   let eyes = null;
   if (!L.blind && !L.puppet) {
-    const eh = fem ? 0.082 : 0.07, ew = fem ? 0.06 : 0.055, ev = new VB();
+    const eh = L.squintEyes ? 0.024 : (fem ? 0.082 : 0.07), ew = L.squintEyes ? 0.072 : (fem ? 0.06 : 0.055), ev = new VB();
     const EC = L.eyeCol || INK;
-    ev.box(-0.085, 0, 0.004, ew, eh, 0.008, EC).box(0.085, 0, 0.004, ew, eh, 0.008, EC)
-      .box(-0.073, 0.015, 0.009, 0.02, 0.022, 0.004, WHITE).box(0.097, 0.015, 0.009, 0.02, 0.022, 0.004, WHITE);
+    if (L.squintEyes) {
+      // 钱管事专属：富态笑眯眯弯月眼
+      ev.box(-0.085, 0.008, 0.004, ew, eh, 0.008, EC, 0, 0, 0.14).box(0.085, 0.008, 0.004, ew, eh, 0.008, EC, 0, 0, -0.14);
+    } else {
+      if (!L.eyepatch) ev.box(-0.085, 0, 0.004, ew, eh, 0.008, EC).box(-0.073, 0.015, 0.009, 0.02, 0.022, 0.004, WHITE);
+      ev.box(0.085, 0, 0.004, ew, eh, 0.008, EC).box(0.097, 0.015, 0.009, 0.02, 0.022, 0.004, WHITE);
+    }
     if (fem) ev.box(-0.097, 0.046, 0.006, 0.078, 0.018, 0.008, INK, 0, 0, -0.25).box(0.097, 0.046, 0.006, 0.078, 0.018, 0.008, INK, 0, 0, 0.25);
     eyes = part(ev, mat, head, 0, 0.172, FZ, "f");
   }
@@ -844,6 +927,16 @@ export function makeHumanoid(kind, over) {
       fv.box(0, -0.08, 0, 0.115, 0.17, 0.13, L.robe).box(0, -0.17, 0, 0.125, 0.04, 0.14, L.robe2);
     }
     fv.box(0, -0.235, 0.005, 0.085, 0.085, 0.095, SK);
+    if (L.merchantRings) {
+      // 钱管事专属：满手翡翠玉扳指与鎏金储物戒
+      fv.box(-0.022, -0.245, 0.054, 0.028, 0.024, 0.018, 0x4ae09a)
+        .box(0.018, -0.248, 0.054, 0.024, 0.022, 0.018, GOLD);
+    }
+    if (L.bloodCoins && sx < 0) {
+      // 独眼老七专属：左手双指夹着两枚染血古铜钱
+      fv.cyl(-0.025, -0.275, 0.055, 0.032, 0.032, 0.010, GOLD, 8, 0, 0.28, 0.2)
+        .cyl(0.012, -0.282, 0.062, 0.032, 0.032, 0.010, 0xb83228, 8, 0, -0.18, -0.15);
+    }
     if (L.special === "zhenhai") {
       // 奇兵·镇海玄武拳铠：加载 Blender 5.3 精雕沉海仙舟玄武龙龟兽首重水臂铠
       fv.g.push(getV080MeshGeo("zhenhaiGauntlet", true));
@@ -985,12 +1078,12 @@ export function makeHumanoid(kind, over) {
         rodFx.sparks.push(spk);
       }
     }
-    if (L.special === "qingming" || L.special === "bihai" || L.special === "longhun" || L.special === "duanyue") {
+    if (L.special === "qingming" || L.special === "bihai" || L.special === "longhun" || L.special === "duanyue" || L.special === "pojun" || L.special === "shoumen" || L.special === "fensha") {
       // 传世神兵常驻器灵微光环（挂 LAYER_FX，随时间呼吸自转）
       specialWeaponFx = new THREE.Group();
-      const fxCol = L.special === "qingming" ? 0x56ffe0 : L.special === "bihai" ? 0x82ecff : L.special === "longhun" ? 0x6ef6ff : 0xff5228;
-      const zp = L.special === "longhun" ? 0.75 : L.special === "duanyue" ? 0.82 : 0.62;
-      const rRing = new THREE.Mesh(new THREE.TorusGeometry(L.special === "longhun" ? 0.115 : 0.072, 0.008, 5, 14), glowMat(fxCol, 0.75));
+      const fxCol = L.special === "qingming" ? 0x56ffe0 : L.special === "bihai" ? 0x82ecff : L.special === "longhun" ? 0x6ef6ff : L.special === "pojun" ? 0xfff0a0 : L.special === "shoumen" ? 0xff9a42 : L.special === "fensha" ? 0xff5a36 : 0xff5228;
+      const zp = L.special === "shoumen" ? 1.02 : L.special === "duanyue" ? 0.82 : L.special === "longhun" ? 0.75 : L.special === "pojun" ? 0.68 : L.special === "fensha" ? 0.56 : 0.62;
+      const rRing = new THREE.Mesh(new THREE.TorusGeometry(L.special === "longhun" ? 0.115 : L.special === "shoumen" ? 0.086 : 0.072, 0.008, 5, 14), glowMat(fxCol, 0.75));
       rRing.position.z = zp; rRing.layers.set(LAYER_FX);
       const rMote = new THREE.Mesh(new THREE.OctahedronGeometry(0.024, 0), glowMat(0xffffff, 0.9));
       rMote.position.set(0.06, 0, zp); rMote.layers.set(LAYER_FX);
@@ -999,7 +1092,7 @@ export function makeHumanoid(kind, over) {
       weapon.add(specialWeaponFx);
     }
     if (L.blade && L.weapon !== "bow") {
-      const bz = L.weapon === "ruyi" ? (0.94 + (L.rodStage || 1) * 0.06) : (L.weapon === "greatsaber" || L.weapon === "trident") ? 1.38 : L.weapon === "mage_staff" ? 0.82 : L.weapon === "whisk" ? 0.72 : 1.02;
+      const bz = L.weapon === "ruyi" ? (0.94 + Math.min(4, L.rodStage || 1) * 0.06) : L.special === "kugu" ? 1.50 : (L.special === "shoumen" || L.weapon === "spear") ? 1.42 : (L.weapon === "greatsaber" || L.weapon === "trident") ? 1.38 : L.special === "pojun" ? 1.08 : L.special === "fensha" ? 0.92 : L.weapon === "mage_staff" ? 0.82 : L.weapon === "whisk" ? 0.72 : 1.02;
       blade = new THREE.Object3D(); blade.position.set(0, 0, bz); weapon.add(blade);
     }
     if (L.weapon === "ruyi" && L.earPin) {
@@ -1067,8 +1160,8 @@ export function makeHumanoid(kind, over) {
 
 const lerp = (a, b, t) => a + (b - a) * t, clamp01 = (v) => Math.max(0, Math.min(1, v)), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const ease = (t) => t * t * (3 - 2 * t), easeOut = (t) => 1 - (1 - t) * (1 - t);
-const HOLD = { spear: 1, trident: 1, staff: 1, fish_rod: 1, jade_ruyi: 1, bow: 1, mage_staff: 1, whisk: 1, hammer: 1, small_hammer: 1, diviner: 1 }; // 常驻右手持物，对话手势只用左手
-const isPole = (w) => w === "spear" || w === "trident" || w === "staff" || w === "fish_rod" || w === "mage_staff" || w === "broom" || w === "hoe" || w === "ruyi";
+const HOLD = { spear: 1, trident: 1, staff: 1, fish_rod: 1, jade_ruyi: 1, array_flag: 1, copper_cane: 1, bow: 1, mage_staff: 1, whisk: 1, hammer: 1, small_hammer: 1, diviner: 1 }; // 常驻右手持物，对话手势只用左手
+const isPole = (w) => w === "spear" || w === "trident" || w === "staff" || w === "fish_rod" || w === "array_flag" || w === "copper_cane" || w === "mage_staff" || w === "broom" || w === "hoe" || w === "ruyi";
 
 /* 关节姿态：s* 肩，e* 肘，h* 髋，k 膝；L/R 为左右；wx/wy/wz 为右手兵器三维握角 */
 function newPose() { return { spinY: 0, shiftZ: 0, bob: 0, by: 0, lean: 0, brz: 0, brx: 0, tw: 0, cx: 0, cz: 0, hx: 0, hy: 0, hz: 0,
@@ -1096,9 +1189,15 @@ function demeanor(p, A, T, armed) {
       p.hx = 0.1; p.hz = -0.09 + Math.sin(T * 0.8) * 0.04; p.brz = Math.sin(T * 0.8) * 0.015; break;
     case "guard":                        // 持枪/持锤站岗，右臂微外展避开头侧与肩甲
       p.rsx = -0.22; p.rsz = 0.28; p.rex = -1.05; aimW(p, -Math.PI / 2); p.wy = 0.22; p.lsz = -0.08; p.lex = -0.12; p.lean = -0.05; p.hx = -0.04; break;
-    case "cane":                         // 拄杖/拄扫帚捋须，外展防擦袍
+    case "cane":                         // 拄杖/拄扫帚/赤铜拐捋须，外展防擦袍
       p.rsx = -0.45; p.rsz = 0.22; p.rex = -0.48; aimW(p, -Math.PI / 2); p.wy = 0.14;
-      p.lsx = -0.7; p.lsz = 0.15; p.lex = -1.5 + Math.sin(T * 1.6) * 0.12; p.lez = 0.85; p.hx = -0.14 + Math.sin(T * 0.6) * 0.04; p.hy = Math.sin(T * 0.37) * 0.15; p.lean = 0.06; break;
+      p.lsx = -0.7; p.lsz = 0.15; p.lex = -1.5 + Math.sin(T * 1.6) * 0.12; p.lez = 0.85; p.hx = -0.14 + Math.sin(T * 0.6) * 0.04; p.hy = Math.sin(T * 0.37) * 0.15; p.lean = L.hunch ? 0.20 : 0.06;
+      if (L.hunch) { p.cx += 0.14; p.by -= 0.035; p.lk = 0.22; p.rk = 0.22; }
+      break;
+    case "array_master":                 // 洁癖阵师沈砚秋：挺拔卓立，右手正执天机青铜阵旗，左手胸前竖天机阵诀
+      p.rsx = -0.34; p.rsz = 0.26; p.rex = -0.68; aimW(p, -Math.PI / 2); p.wy = 0.16;
+      p.lsx = -0.78 + br * 0.6; p.lsz = 0.16; p.lex = -1.26; p.lez = 0.62;
+      p.lean = -0.02; p.hx = -0.04; p.hy = Math.sin(T * 0.45) * 0.08; break;
     case "behind":                       // 负手而立，下巴微抬
       p.lsx = 0.65; p.lsz = 0; p.lex = 0; p.lez = 1.0; p.rsx = 0.65; p.rsz = 0; p.rex = 0; p.rez = -1.0; p.hx = -0.08; p.lean = -0.03; break;
     case "cross":                        // 抱臂
@@ -1244,14 +1343,10 @@ export function animateHumanoid(A, dt, st) {
     const wMod = driveWeaponAttack(p, st.attack, A);
     wScaleX = wMod.wScaleX; wScaleZ = wMod.wScaleZ; wPosZ = wMod.wPosZ;
   }
-  if (st.dash) {           // 闪身：前倾、手臂外展正手后掠，零反手倒提、零插地、零穿胸头
+  if (st.dash) {           // 6 大可进阶身法专属骨骼闪避姿态：踏风、旋雪、迷踪、霸体铁山撞、血影折跃、奔雷腾空
     A._wFloat = null;
     const k = Math.sin(clamp01(st.dash) * Math.PI);
-    const pole = isPole(L.weapon);
-    p.lean = lerp(p.lean, 0.62, k);
-    p.lsx = lerp(p.lsx, 1.05, k); p.lsz = lerp(p.lsz, -0.3, k); p.lex = lerp(p.lex, -0.2, k);
-    applyWeaponDashPose(p, L, k, pole);
-    p.lhx = lerp(p.lhx, 0.7, k); p.rhx = lerp(p.rhx, -0.9, k); p.lk = lerp(p.lk, 0.9, k); p.rk = lerp(p.rk, 0.3, k); p.by -= 0.08 * k;
+    applyWeaponDashPose(p, L, k, isPole(L.weapon), st.dashStyle, st.dash);
   }
   if (st.hurt) {
     const k = clamp01(st.hurt);

@@ -7,15 +7,15 @@ export const REALMS4 = [
 
 // 第四章只把已经发生的事写入存档；进度、路标和重进时的目标从同一组旗标派生。
 export const NPCS4 = {
-  syq: { map:"tianji", n:"沈砚秋", tt:"天机阁客卿阵师", look:"msz", x:0, z:-12, like:"o" },
-  qgs: { map:"tianji", n:"钱管事", tt:"万宝拍卖行", look:"hss", x:-12, z:1, like:"g", face:1.2 },
+  syq: { map:"tianji", n:"沈砚秋", tt:"天机阁客卿阵师", look:"syq", x:0, z:-12, like:"o" },
+  qgs: { map:"tianji", n:"钱管事", tt:"万宝拍卖行", look:"qgs", x:-12, z:1, like:"g", face:1.2 },
   ay_tj: { map:"tianji", n:"阿萤", tt:"墙根卦摊", look:"ay", relId:"ay", romance:1, x:14, z:6, like:"g", face:-1.5, hidden:s => !!s.flags.ayCitySaved },
   ay_home: { map:"town", n:"阿萤", tt:"故园竹板声", look:"ay", relId:"ay", romance:1, x:-6.6, z:7.8, like:"g", face:2.3, hidden:s => !s.flags.ayCitySaved || s.comp === "ay" },
   lzw_tj: { map:"tianji", n:"陆醉翁", tt:"天涯酒剑仙", look:"lzw", relId:"lzw", x:-12, z:-10, like:"d", hidden:s => !s.flags.cellarMet },
   sxc_tg: { map:"tiangong", n:"石小锤", tt:"小锤铸剑坊", look:"sxc", relId:"sxc", x:13, z:3, like:"o", face:-1.4 },
-  lpp: { map:"tiangong", n:"炉婆婆", tt:"地火守炉人", look:"swl", x:-4, z:2, like:"c", hidden:s => s.flags.c4_star === "take_fire" },
-  dyq: { map:"huangsha", n:"独眼老七", tt:"鬼灯巷牙人", look:"hss", x:-14, z:2, like:"g", face:1.3 },
-  agu: { map:"huangsha", n:"阿古", tt:"白骨荒漠向导", look:"wth", x:-6, z:4, like:"d", face:-1 }
+  lpp: { map:"tiangong", n:"炉婆婆", tt:"地火守炉人", look:"lpp", x:-4, z:2, like:"c", hidden:s => s.flags.c4_star === "take_fire" },
+  dyq: { map:"huangsha", n:"独眼老七", tt:"鬼灯巷牙人", look:"dyq", x:-14, z:2, like:"g", face:1.3 },
+  agu: { map:"huangsha", n:"阿古", tt:"白骨荒漠向导", look:"agu", x:-6, z:4, like:"d", face:-1 }
 };
 
 const at = (map,x,z,d) => ({ map, at:() => [x,z], d });

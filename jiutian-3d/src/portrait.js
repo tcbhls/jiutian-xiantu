@@ -35,7 +35,13 @@ export const SPRITE_PORTRAITS = {
   jxm: "portraits/jxm.png",
   lzw: "portraits/lzw.png",
   jwy: "portraits/jwy.png",
-  scr: "portraits/scr.png"
+  scr: "portraits/scr.png",
+  syq: "portraits/syq.png",
+  qgs: "portraits/qgs.png",
+  lpp: "portraits/lpp.png",
+  dyq: "portraits/dyq.png",
+  agu: "portraits/agu.png",
+  hc: "portraits/hc.png"
 };
 export const portraitUrl = (kind) => SPRITE_PORTRAITS[kind] || null;
 

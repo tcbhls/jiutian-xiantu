@@ -41,6 +41,42 @@ function paint({W, group, stone, glow, lights, label, obstacle, circle, R}) {
     star.rotation.order = "YXZ"; star.rotation.x = .45 + i*.19;
     W.anim.push(t => { star.rotation.y = i*Math.PI/3+t*.18; });
   }
+  // 周天观星巨盘升级：高空悬浮自转立体青铜白玉浑天双环与北极星核（高悬 y=3.35，完全不挡中央打坐视野与通行）
+  const armOuter = new THREE.Group();
+  armOuter.position.set(0, 3.35, 0);
+  const aoV = new VB()
+    ._push(new THREE.TorusGeometry(1.75, 0.055, 8, 36), 0, 0, 0, bronze)
+    ._push(new THREE.TorusGeometry(1.62, 0.028, 6, 36), 0, 0, 0, jade);
+  for (let i = 0; i < 12; i++) {
+    const a = i * Math.PI / 6;
+    aoV.box(Math.cos(a) * 1.68, Math.sin(a) * 1.68, 0, 0.08, 0.14, 0.07, i % 3 === 0 ? C.gold : patina, 0, 0, a);
+  }
+  armOuter.add(aoV.mesh(undefined, false));
+  const armInner = new THREE.Group();
+  const aiV = new VB()
+    ._push(new THREE.TorusGeometry(1.28, 0.045, 8, 32), 0, 0, 0, jade)
+    ._push(new THREE.TorusGeometry(1.28, 0.045, 8, 32).rotateY(Math.PI / 2), 0, 0, 0, C.gold);
+  armInner.add(aiV.mesh(undefined, false));
+  const poleStar = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 1), glowMat(0xb8f8ff, 0.92));
+  poleStar.layers.set(LAYER_FX);
+  const poleHalo = new THREE.Mesh(new THREE.RingGeometry(0.30, 0.44, 24), glowMat(0x74e4ff, 0.66));
+  poleHalo.layers.set(LAYER_FX);
+  armInner.add(poleStar, poleHalo);
+  armOuter.add(armInner);
+  group.add(armOuter);
+  W.anim.push(t => {
+    armOuter.position.y = 3.35 + Math.sin(t * 1.5) * 0.10;
+    armOuter.rotation.set(0.38, t * 0.28, 0.18);
+    armInner.rotation.set(t * -0.52, t * 0.41, 0.32);
+    poleHalo.rotation.z = -t * 1.8;
+  });
+  // 巨盘外沿四隅青铜星宿短柱（贴合外圈石阶，不加碰撞不挡路）
+  for (let i = 0; i < 4; i++) {
+    const a = i * Math.PI / 2 + Math.PI / 4, px = Math.sin(a) * 3.72, pz = Math.cos(a) * 3.72;
+    stone.cyl(px, 0.34, pz, 0.13, 0.17, 0.56, bronze, 8)
+      .cyl(px, 0.64, pz, 0.18, 0.14, 0.08, jade, 8);
+    glow.blob(px, 0.78, pz, 0.11, 0x9cf4ff);
+  }
   label(0,-2.65,"周天观星巨盘 · 聚灵",3.2);
   W.motes.push([0,.4,0],[0,.6,-12]);
 
@@ -61,9 +97,15 @@ function paint({W, group, stone, glow, lights, label, obstacle, circle, R}) {
   for (const x of [-15.6,-9.4]) for (const z of [-12,-8]) stone.blob(x,3.15,z,.18,C.gold);
   jar(stone,-13,-10.7); jar(stone,-13.4,-10.1); label(-12,-11,"望星楼 · 酒旗",2.6);
 
-  // 天机阁重檐和悬挂星辰的东西两廊。
+  // 天机阁重檐、九曜攒尖星辰宝顶和悬挂星辰的东西两廊。
   house(stone,glow,0,-17,9,5,{wall:jade, windows:[-3,3],roofA:patina,roofB:slate,layers:3});
   house(stone,glow,0,-17,6.4,3.4,{y:3.14,wall:jade,door:false,windows:[-2,0,2],roofA:patina,roofB:slate,noCollide:true,noBase:true});
+  stone.cyl(0, 6.25, -17, 0.22, 0.42, 0.48, bronze, 8)
+    .cyl(0, 6.72, -17, 0.06, 0.18, 0.66, C.gold, 8);
+  glow.blob(0, 7.12, -17, 0.18, 0x9ef6ff);
+  for (const sx of [-1, 1]) {
+    stone.box(sx * 3.15, 5.75, -17, 0.24, 0.36, 0.28, C.gold, 0, 0, -sx * 0.35);
+  }
   label(0,-15,"天机阁",6.5);
   for (const s of [-1,1]) {
     for (let j=0;j<5;j++) {
@@ -87,6 +129,26 @@ function paint({W, group, stone, glow, lights, label, obstacle, circle, R}) {
 
   house(stone,glow,-12,-2.55,6.2,3.6,{windows:[-1.85,1.85],wall:0x9f4b35,roofA:0xbd8f48,roofB:0x815839});
   for (const x of [-14.6,-9.4]) lanternPost(stone,glow,lights,x,.45);
+  // 万宝拍卖行鎏金招财高幌子（迎风微摆）
+  stone.cyl(-8.7, 1.95, -0.55, 0.08, 0.10, 3.9, C.woodD, 8)
+    .box(-8.05, 3.72, -0.55, 1.46, 0.10, 0.10, C.gold)
+    .blob(-7.32, 3.72, -0.55, 0.11, C.gold);
+  const shopBanner = new VB()
+    .box(0, -0.06, 0, 0.74, 0.10, 0.06, C.gold)
+    .box(0, -0.68, 0, 0.68, 1.18, 0.045, 0x8e2430)
+    .box(0, -0.68, 0, 0.74, 1.06, 0.032, C.gold)
+    .box(0, -0.68, 0, 0.58, 1.02, 0.052, 0x761d28)
+    .cyl(0, -0.56, 0, 0.19, 0.19, 0.07, C.gold, 12, Math.PI / 2, 0, 0)
+    .box(0, -0.56, 0, 0.11, 0.11, 0.08, 0x4ae09a, 0, 0, Math.PI / 4)
+    .box(-0.22, -1.38, 0, 0.12, 0.28, 0.04, C.gold, 0, 0, 0.12)
+    .box(0.22, -1.38, 0, 0.12, 0.28, 0.04, C.gold, 0, 0, -0.12)
+    .mesh(undefined, false);
+  shopBanner.position.set(-7.75, 3.66, -0.55);
+  group.add(shopBanner);
+  W.anim.push(t => {
+    shopBanner.rotation.z = Math.sin(t * 2.1) * 0.09;
+    shopBanner.rotation.y = Math.cos(t * 1.5) * 0.12;
+  });
   label(-12,-1.5,"万宝拍卖行",3.95);
   // 阿萤的青竹伞与龟甲卦案。
   stone.cyl(14,1.17,4.6,.064,.082,2.34,C.wood,8).cone(14,2.55,4.6,1.56,.64,0x399681,12)

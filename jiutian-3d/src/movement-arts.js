@@ -3,37 +3,38 @@ import { clamp, owns, record } from "./runtime.js";
 import { glyph, dist, point, within, live, moveTo, shield, heal } from "./combat-shapes.js";
 import { groundH } from "./world.js";
 import { movementCue } from "./movement-effects.js";
+import { MOVE_ICONS } from "./movement-vfx.js";
 
-function art(n, lb, mp, clue, color, shape, school, levels) {
+function art(id, n, lb, mp, clue, color, shape, school, levels) {
   let prior = { charges: 1, dur: .22, inv: 0 };
-  return { n, lb, mp, clue, school, icon: glyph(lb[1], color, shape), color: parseInt(color.slice(1), 16),
+  return { n, lb, mp, clue, school, icon: MOVE_ICONS[id] || glyph(lb[1], color, shape), color: parseInt(color.slice(1), 16),
     levels: levels.map(([dist, cd, desc, xp, coin, extra], i) => {
       prior = { ...prior, ...extra };
       return { ...prior, lv:i+1, dist, cd, mp, desc, xp, coin };
     }) };
 }
 export const MOVE_ARTS = {
-  ma_wind: art("御风步","御风",0,"入门即得","#8ee7be",1,null,[
+  ma_wind: art("ma_wind","御风步","御风",0,"入门即得","#8ee7be",1,null,[
     [3.6,.78,"踏风避险，不耗灵力。",0,0,{inv:.30}],
     [4.5,.64,"落地后 1.5 秒移速 +15%。",220,90,{dur:.24,inv:.38}],
     [5.4,.56,"可连闪两次，贴身避开蓄力时回灵 12。",650,260,{inv:.46,charges:2}]]),
-  ma_cloud: art("踏雪流云步","流云",4,"青云宝库兑换、问剑胜秦烈或与寒玉剑共鸣。","#91dcff",1,"sword",[
+  ma_cloud: art("ma_cloud","踏雪流云步","流云",4,"青云宝库兑换、问剑胜秦烈或与寒玉剑共鸣。","#91dcff",1,"sword",[
     [4.2,1.05,"穿敌而过，起步处留霜云减速 1.5 秒。",0,0,{inv:.34,echo:1.5}],
     [5,.92,"残影维持 2.2 秒，消散时寒霜剑环炸裂。",360,150,{inv:.42,echo:2.2}],
     [5.8,.82,"穿敌施加冻伤易伤，下一击普攻必暴。",950,380,{inv:.48}]]),
-  ma_maze: art("萤火迷踪步","迷踪",5,"阿萤好感达 60，或在东海、天机城助她脱险。","#c7f179",0,"gourd",[
+  ma_maze: art("ma_maze","萤火迷踪步","迷踪",5,"阿萤好感达 60，或在东海、天机城助她脱险。","#c7f179",0,"gourd",[
     [4,1.20,"原地留下萤火幻身，诱敌 1.8 秒。",0,0,{inv:.36,echo:1.8}],
     [4.8,1.05,"诱敌 2.6 秒；幻身星爆致盲并打断蓄力。",420,180,{inv:.44,echo:2.6}],
     [5.6,1.05,"双闪，星爆使敌受暴率 +15%，极限脱困回灵 8。",1100,420,{charges:2}]]),
-  ma_bull: art("金刚踏罡冲","踏罡",0,"完成武沧的石锁试炼，或与赵大川守城。","#ffd576",2,"body",[
+  ma_bull: art("ma_bull","金刚踏罡冲","踏罡",0,"完成武沧的石锁试炼，或与赵大川守城。","#ffd576",2,"body",[
     [3.8,1.15,"8% 气血盾，冲撞霸体减伤 70%，震退沿途敌人。",0,0,{dur:.28,shield:.08}],
     [4.8,1,"12% 气血盾，霸体延长 0.5 秒，破盾断蓄力。",400,160,{shield:.12}],
     [5.8,.88,"重踏震晕 0.9 秒，每撞中一人减冷却 0.22 秒。",1050,400]]),
-  ma_shadow: art("血影瞬步","瞬步",6,"黄沙黑市购得，或收下韩崇的封口金直入二重。","#ff8068",1,"saber",[
+  ma_shadow: art("ma_shadow","血影瞬步","瞬步",6,"黄沙黑市购得，或收下韩崇的封口金直入二重。","#ff8068",1,"saber",[
     [4.6,1.2,"瞬间越过地面险阵，无飞行过程。",0,0,{inv:.28,dur:0}],
     [5.8,1.02,"起落两端绽开血刃，伤者持续流血。",520,240,{inv:.36}],
     [6.8,.88,"朝敌闪至侧后，2.2 秒内普攻攻速 +25%。",1350,520,{inv:.44}]]),
-  ma_thunder: art("九霄雷光遁","雷遁",7,"助成周天星斗阵，或渡过元婴天劫。","#c29aff",2,"mage",[
+  ma_thunder: art("ma_thunder","九霄雷光遁","雷遁",7,"助成周天星斗阵，或渡过元婴天劫。","#c29aff",2,"mage",[
     [5.2,1.15,"雷光疾掠，使沿途敌人感电。",0,0,{dur:.16,inv:.36}],
     [6.4,.98,"落点紫霄雷环麻痹 0.65 秒。",620,280,{inv:.44}],
     [7.5,.98,"两次连闪的落点间结成雷网，电击持续 2.5 秒。",1600,650,{charges:2}]])

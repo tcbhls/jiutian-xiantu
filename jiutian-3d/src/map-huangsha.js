@@ -1,7 +1,8 @@
 // 黄沙城：东门外的白骨沙丘渐高，沿布幡、断轮和鬼灯可辨认古战场的行进方向。
-import { VB, THREE, LAYER_FX, glowMat } from "./gfx.js";
+import { VB, THREE, LAYER_FX, glowMat, makeActorMat } from "./gfx.js";
 import { C, sstep, vnoise, hash, stall, jar, barrel, crate, rock } from "./kit.js";
 import { cityMap, halo, dial } from "./city-kit.js";
+import { getCh4MeshGeo } from "./ch4-meshes.js";
 
 const sand = 0xdaae71, clay = 0xae734c, bone = 0xeee0b8, ink = 0x302831, poison = 0x6dffc1;
 const groundH = (x,z) => sstep(1,8,x)*(.22+1.33*vnoise(x*.17,z*.19));
@@ -12,20 +13,19 @@ function color(x,z) {
   return h < .3 ? sand : h < .74 ? 0xe3bb79 : 0xe5bf84;
 }
 
-function camel(v, x, z) {
-  v.box(x,1.16,z,1.6,.64,.69,0xac7245).box(x,1.42,z,1.4,.32,.79,0x963833)
-    .box(x+.86,1.58,z,.32,1.1,.36,0xaf7545,0,0,-.4)
-    .box(x+1.25,2.15,z,.68,.32,.35,0xbd8955).box(x+1.48,2.05,z,.32,.24,.32,0xd8aa71);
-  for (const s of [-1,1]) {
-    v.blob(x+s*.41,1.52,z,.43,0xb98047,1.45)
-      .box(x+1.24,2.21,z+s*.18,.08,.07,.025,ink)
-      .cone(x+1.06,2.37,z+s*.12,.075,.19,0x96603d)
-      .box(x,1.19,z+s*.39,.48,.48,.2,C.woodD).box(x,1.35,z+s*.4,.55,.14,.23,C.woodL);
-    for (const k of [-1,1]) {
-      const u=x+s*.63, w=z+k*.24;
-      v.box(u,.57,w,.17,1.14,.16,0xb47d4b).box(u+.04,.085,w,.27,.17,.2,C.woodD);
-    }
-  }
+function camel(W, group, x, z) {
+  // 阿古驿站旁的双峰老骆驼“沙驹”：加载 Blender 5.3 闭合流形网格，带温顺呼吸与晃脑动态
+  const m = new THREE.Mesh(getCh4MeshGeo("sandCamel", false), makeActorMat());
+  m.castShadow = true;
+  m.userData.sharedGeo = true;
+  const y0 = groundH(x, z);
+  m.position.set(x, y0, z);
+  group.add(m);
+  W.anim.push(t => {
+    m.scale.set(1, 1 + Math.sin(t * 2.1) * 0.018, 1);
+    m.rotation.z = Math.sin(t * 1.2) * 0.016;
+    m.rotation.y = Math.sin(t * 0.75) * 0.04;
+  });
 }
 
 function wreck(v,x,z,face) {
@@ -78,30 +78,54 @@ function paint({ W, group, stone, glow, R, label, obstacle, circle, lights }) {
     const flag=flagV.mesh(undefined,false); flag.position.set(x,3.72,z+1.4); group.add(flag);
     W.anim.push(t=>{ flag.rotation.y=.36*Math.sin(t*2.6+i); flag.rotation.z=.09*Math.cos(t*3.1-i); });
     for (const side of [-1,1]) {
-      const u=x+1.2, w=side*7.2;
+      const u=x+1.2, w=side*7.2, lz = w - side * 0.78;
       stone.boxB(u,0,w,.14,2.74,.14,ink).box(u,2.61,w-side*.41,.15,.14,1.12,ink)
-        .box(u,2.37,w-side*.78,.46,.14,.46,ink).box(u,1.73,w-side*.78,.36,.08,.36,ink);
-      glow.cyl(u,2.04,w-side*.78,.23,.21,.55,poison,8); circle(u,w,.18);
+        .box(u,2.39,lz,.50,.15,.50,ink).box(u,1.72,lz,.40,.09,.40,ink)
+        .blob(u,2.30,lz,.18,bone,0.85);
+      for (const cx of [-1, 1]) for (const cz of [-1, 1]) {
+        stone.box(u + cx * 0.19, 2.05, lz + cz * 0.19, 0.04, 0.56, 0.04, bone);
+      }
+      glow.cyl(u,2.04,lz,.21,.19,.52,poison,8);
+      const flameHalo = new THREE.Mesh(new THREE.OctahedronGeometry(0.19, 0), glowMat(poison, 0.52));
+      flameHalo.position.set(u, 2.04, lz);
+      flameHalo.layers.set(LAYER_FX);
+      group.add(flameHalo);
+      W.anim.push(t => {
+        const fl = 0.85 + 0.22 * Math.sin(t * 7.2 + i * 1.9 + side);
+        flameHalo.scale.set(fl, fl * 1.25, fl);
+        flameHalo.material.opacity = 0.36 + 0.24 * Math.sin(t * 5.8 + i + side);
+      });
+      circle(u,w,.18);
       if (i===1 || i===3) lights.push([u,1.92,w-side*.84,poison]);
     }
   }
   for (let i=0;i<6;i++) { barrel(stone,-18+.7*i,4); crate(stone,-18+.75*i,-10); }
-  camel(stone,-5,6.3); obstacle(-4.7,6.3,2.5,.85);
+  camel(W, group, -5, 6.3); obstacle(-4.7,6.3,2.5,.85);
   label(-11,-4.5,"鬼灯巷 · 黄沙黑市",3.8);
   W.motes.push([-11,1,-5],[-16,1,6]);
 
-  // 古道分叉处的巨兽肋骨和战车残骸；遗物拾取后只隐藏弯刀，不影响再入城。
+  // 古道分叉处的半埋荒古巨兽肋骨拱门、脊椎骨节与古战车残旗；遗物拾取后只隐藏弯刀，不影响再入城。
   for (let i=0;i<6;i++) {
-    const x=6+1.37*i, z=8.5, y=groundH(x,z)-.32, h=1.85-.13*i;
+    const x=6+1.37*i, z=8.5, y=groundH(x,z)-.32, h=2.05-.13*i;
+    // 拱顶合拢脊椎骨节（悬空在 y + h*1.92 之上，绝不阻挡拱门下方通行）
+    stone.box(x, y + h * 1.96, z, 0.52, 0.34, 0.56, bone)
+      .cone(x, y + h * 2.26, z, 0.14, 0.42, 0xd8c89e, 5);
     for (const s of [-1,1]) {
       const b=z+2*s;
-      stone.box(x,y+h*.49,b,.33,h*1.31,.35,bone,-.23*s)
-        .box(x,y+h*1.31,b-.53*s,.3,h,.28,bone,-.78*s)
-        .box(x,y+h*1.72,b-1.37*s,.19,1.2,.22,bone,-1.37*s);
+      stone.box(x,y+h*.49,b,.36,h*1.32,.38,bone,-.23*s)
+        .box(x,y+h*1.31,b-.53*s,.32,h,.30,bone,-.78*s)
+        .box(x,y+h*1.74,b-1.35*s,.22,1.32,.24,0xe4d4aa,-1.38*s);
       circle(x,b,.28);
     }
   }
-  for (const [x,z,a] of [[7,-7,1.3],[18,7,2.8],[24,13,1.6]]) { wreck(stone,x,z,a); circle(x,z,1.3); }
+  for (const [x,z,a] of [[7,-7,1.3],[18,7,2.8],[24,13,1.6]]) {
+    wreck(stone,x,z,a);
+    const wy = groundH(x, z);
+    stone.cyl(x + 0.3, wy + 1.25, z - 0.2, 0.035, 0.045, 2.6, C.woodD, 6, 0.22, a, -0.18)
+      .box(x + 0.52, wy + 2.15, z - 0.12, 0.72, 0.46, 0.05, 0x7e2824, 0, a, -0.18)
+      .cone(x + 0.42, wy + 2.58, z - 0.24, 0.08, 0.28, 0x9aa2a8, 4, a);
+    circle(x,z,1.3);
+  }
   label(11,5,"白骨荒漠 · 古战场",3.6);
   const blade = new VB().box(0,.94,0,.48,.07,.08,C.gold).box(0,1.17,0,.085,.46,.1,C.woodD)
     .box(0,.67,0,.18,.56,.055,0xbec0ba).box(.075,.21,0,.16,.5,.05,0xe8dfc6,0,0,.31);

@@ -1,5 +1,5 @@
 // 百城敌人表。任务相位、首杀材料和唯一神兵在剧情结算，野外刷新不重复发放任务物品。
-import { makeFireCrow, animateFireCrow, makeBeastKing } from "./city-actors.js";
+import { makeFireCrow, animateFireCrow, makeBeastKing, makeYanmoBoss, makeKuguGeneral } from "./city-actors.js";
 
 function enemy(n,model,hp,atk,props={}) {
   const boss=!!props.boss, elite=!!props.elite;
@@ -24,17 +24,16 @@ export const FOES4={
     elite:1,reach:6,spd:4.15,element:"fire",over:{armor:0xc09046,robe:0x582029,blade:0xd77738,big:1.19}
   }),
   yanmo_boss:enemy("炎魔 · 焚心","ironpuppet",3400,84,{
-    boss:1,reach:10,range:2.75,element:"fire",intro:["赤焰裂谷 · 炎魔焚心","破熔岩盾，避开连环火柱"],
-    over:{big:1.88,skin:0xff6820,robe:0x852a20,armor:0x501c23,blade:0xffb32a,eyeCol:0xffec51},
+    boss:1,create:makeYanmoBoss,reach:10,range:2.75,element:"fire",intro:["赤焰裂谷 · 炎魔焚心","破熔岩盾，避开连环火柱"],
     rage:"焚心 · 地脉沸腾！",rageTint:0xff9a66
   }),
-  syq_boss:enemy("执念阵师 · 沈砚秋","msz",3600,86,{
-    boss:1,reach:11,ranged:1,spd:4.6,over:{robe:0x244d54,robe2:0xc9ebdd,big:1.16},
+  syq_boss:enemy("执念阵师 · 沈砚秋","syq",3600,86,{
+    boss:1,reach:11,ranged:1,spd:4.6,over:{big:1.14},
     intro:["演星原 · 沈砚秋","四象剑阵 · 周天星陨"],rage:"沈砚秋逆转星斗，星陨连珠！",rageTint:0x96dfff
   }),
-  lpp_boss:enemy("守火人 · 炉婆婆","swl",3500,88,{
+  lpp_boss:enemy("守火人 · 炉婆婆","lpp",3500,88,{
     boss:1,reach:8.5,element:"fire",spd:3.2,
-    over:{hair:0xe4ddce,robe:0x883b33,robe2:0xc28c68,weapon:"staff",shaft:0xb6602f,pose:"cane",big:1.12},
+    over:{big:1.12},
     intro:["地火眼 · 守火人","留意赤铜拐前方的地火裂纹"],rage:"炉火不息 · 地火浪叠涌"
   }),
   sand_corpse:enemy("荒漠沙尸","bandit",520,62,{
@@ -48,12 +47,11 @@ export const FOES4={
     intro:["天机阁 · 执律追兵","避开金锁与突刺"]
   }),
   kugu_gen:enemy("古战场统帅 · 枯骨将军","siren_gen",3800,88,{
-    boss:1,element:"demon",reach:8.3,range:3.46,
-    over:{skin:0xdfd5b6,skin2:0xa2907a,armor:0x374039,scales:0x9dffa9,robe:0x3f322a,blade:0x83ffbc,eyeCol:0x96ffac},
+    boss:1,create:makeKuguGeneral,element:"demon",reach:8.3,range:3.46,
     intro:["白骨荒漠 · 枯骨将军","鬼火巨戟 · 沙兵列阵"],rage:"白骨为兵，荒沙为阵！",rageTint:0xacffc8
   }),
-  hanchong_boss:enemy("叛宗魔长老 · 韩崇","qx",4100,92,{
-    boss:1,phase2:.5,reach:9,over:{robe:0x53688f,sash:0xe8cd82,blade:0xbcd7ef},
+  hanchong_boss:enemy("叛宗魔长老 · 韩崇","hc",4100,92,{
+    boss:1,phase2:.5,reach:9,over:{big:1.14},
     intro:["青云执事堂 · 韩崇","当众诛邪，清正门风"],rage:"韩崇揭下伪装 · 血煞噬魂！",rageTint:0xff647a
   }),
   beast_king:enemy("兽潮统领 · 赤焰裂山妖王","alpha",4500,95,{

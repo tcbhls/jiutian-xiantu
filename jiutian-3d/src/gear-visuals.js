@@ -31,31 +31,28 @@ function mountTwin(A, parts) {
   blade.userData.sharedGeo = blade.userData.sil = true;
   handle.add(blade);
   parts.twin = handle;
-  // 弧形刀尖和赤金护手独立合批，不修改原兵刃顶点。
-  for (const host of [A.weapon,handle]) {
-    solid(A,host,new VB()
-      .box(0,.13,1.07,.052,.09,.18,gold,-.55)
-      .box(0,.21,1.18,.034,.048,.15,ivory,-.78)
-      .box(0,-.058,.6,.065,.02,.76,ivory)
-      .box(0,0,.18,.255,.055,.06,gold)
-      .blob(0,.06,.18,.051,red));
+  // 右手与左手均已加载 Blender 5.3 精雕的西域赤金血纹大弯刀流形网格，仅在护手处点缀一枚赤金血髓宝珠（保持剪影与共享几何契约）。
+  for (const host of [A.weapon, handle]) {
+    solid(A, host, new VB().blob(0, 0.0, 0.155, 0.042, red).box(0, 0.0, 0.15, 0.082, 0.048, 0.048, gold));
   }
 }
 
 function rodFire(A,parts) {
   const band = new VB(), spiral = new VB();
-  for (const z of [-.48,1.02]) {
-    band.cyl(0,0,z,.069,.069,.088,red,10,Math.PI/2);
-    for (const sign of [-1,1]) band.cyl(0,0,z+sign*.042,.072,.072,.016,gold,10,Math.PI/2);
-    for (let i=0;i<12;++i) {
-      const a = i*Math.PI/6;
-      spiral.blob(.105*Math.sin(a),.105*Math.cos(a),z+.012*i-.066,.024,i%3?0xff7421:ivory);
+  for (const z of [-.46, .98]) {
+    band.cyl(0,0,z,.064,.064,.072,red,10,Math.PI/2);
+    for (const sign of [-1,1]) band.cyl(0,0,z+sign*.038,.068,.068,.015,gold,10,Math.PI/2);
+    // 首尾立体盘龙金焰悬浮神环
+    spiral._push(new THREE.TorusGeometry(.115,.012,6,18),0,0,z,0xff9428)
+      ._push(new THREE.TorusGeometry(.142,.008,5,18),0,0,z,ivory);
+    for (let i=0;i<10;++i) {
+      const a = i*Math.PI/5;
+      spiral.blob(.112*Math.sin(a),.112*Math.cos(a),z+.012*i-.054,.022,i%2?0xff6a1a:ivory);
     }
-    spiral.blob(0,.11,z+.09,.045,gold).blob(0,.114,z+.13,.03,ivory);
   }
-  for (let i=0;i<21;++i) {
-    const a = i*.82;
-    spiral.box(.043*Math.sin(a),.043*Math.cos(a),-.3+.056*i,.033,.018,.045,i%4 ? 0xff7828 : ivory,.24,0,-a);
+  for (let i=0;i<20;++i) {
+    const a = i*.78;
+    spiral.box(.046*Math.sin(a),.046*Math.cos(a),-.32+.058*i,.030,.016,.042,i%3 ? 0xff7828 : ivory,.24,0,-a);
   }
   solid(A,A.weapon,band);
   parts.rod = luminous(A.weapon,spiral);
@@ -136,9 +133,9 @@ export function stepCityGear(A,P,dt) {
   if (!parts) return;
   const t = parts.t += dt;
   if (parts.twin) {
-    const i = P?.atkI ?? -1, swing = i < 0 ? 0 : Math.sin(Math.min(1,P.atkT/.17)*Math.PI);
     parts.twin.visible = !(P?.medT > 0) && A.weapon.visible;
-    parts.twin.rotation.set(.47-swing*.79,-.31+swing*(i%2 ? 1.1 : -.78),-.2+swing*1.18);
+    // 左手弯刀保持自然正手握角，具体双刀交叉、掠风疾奔与五式狂斩全部由 actor-motions.js 驱动 armL/foreL 骨骼完成！
+    parts.twin.rotation.set(0.36, -0.08, -0.06);
   }
   if (parts.rod) parts.rod.rotation.z = t*3.1;
   const r = parts.relic;

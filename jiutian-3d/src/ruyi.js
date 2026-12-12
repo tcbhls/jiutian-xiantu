@@ -20,7 +20,10 @@ const ROD_ICONS = {
   q3:   mkSvg(`<polygon points="116,12 96,46 82,32" fill="#fff6c4"/><line x1="14" y1="114" x2="102" y2="26" stroke="#c82418" stroke-width="18" stroke-linecap="round"/><line x1="78" y1="50" x2="104" y2="24" stroke="#ffd858" stroke-width="23" stroke-linecap="round"/><line x1="14" y1="114" x2="30" y2="98" stroke="#ffd858" stroke-width="21" stroke-linecap="round"/>`),
   e1:   mkSvg(`<ellipse cx="64" cy="68" rx="48" ry="24" fill="none" stroke="#e0b34a" stroke-width="11"/><line x1="24" y1="84" x2="104" y2="48" stroke="#fff5e6" stroke-width="10" stroke-linecap="round"/>`),
   e2:   mkSvg(`<circle cx="64" cy="64" r="42" fill="none" stroke="#ffb25c" stroke-width="12" stroke-dasharray="52 16"/><circle cx="64" cy="64" r="24" fill="none" stroke="#fff5e6" stroke-width="7" stroke-dasharray="32 14"/><line x1="26" y1="102" x2="102" y2="26" stroke="#e0b34a" stroke-width="10" stroke-linecap="round"/>`),
-  e3:   mkSvg(`<rect x="52" y="10" width="24" height="84" rx="8" fill="#c82418" stroke="#1c1816" stroke-width="5"/><rect x="48" y="10" width="32" height="18" rx="4" fill="#ffd858"/><rect x="48" y="76" width="32" height="18" rx="4" fill="#ffd858"/><path d="M14,108 Q64,82 114,108" fill="none" stroke="#fff6c4" stroke-width="10" stroke-linecap="round"/>`)
+  e3:   mkSvg(`<rect x="52" y="10" width="24" height="84" rx="8" fill="#c82418" stroke="#1c1816" stroke-width="5"/><rect x="48" y="10" width="32" height="18" rx="4" fill="#ffd858"/><rect x="48" y="76" width="32" height="18" rx="4" fill="#ffd858"/><path d="M14,108 Q64,82 114,108" fill="none" stroke="#fff6c4" stroke-width="10" stroke-linecap="round"/>`),
+  atk5: mkSvg(`<circle cx="64" cy="64" r="46" fill="none" stroke="#ff7a24" stroke-width="7" stroke-dasharray="18 8"/><line x1="16" y1="112" x2="112" y2="16" stroke="#9e1812" stroke-width="18" stroke-linecap="round"/><path d="M30,98 Q52,60 98,30" fill="none" stroke="#ff9428" stroke-width="8" stroke-linecap="round"/><line x1="16" y1="112" x2="34" y2="94" stroke="#ffe46b" stroke-width="22" stroke-linecap="round"/><line x1="94" y1="34" x2="112" y2="16" stroke="#ffe46b" stroke-width="22" stroke-linecap="round"/><circle cx="64" cy="64" r="9" fill="#fff6c4"/>`),
+  q5:   mkSvg(`<path d="M18,110 C42,88 74,56 106,22" fill="none" stroke="#ff5e1a" stroke-width="26" stroke-linecap="round" opacity=".55"/><polygon points="118,10 96,46 82,32" fill="#fff6c4" stroke="#1c1816" stroke-width="4"/><line x1="14" y1="114" x2="102" y2="26" stroke="#c82418" stroke-width="18" stroke-linecap="round"/><line x1="78" y1="50" x2="104" y2="24" stroke="#ffe46b" stroke-width="23" stroke-linecap="round"/><line x1="14" y1="114" x2="30" y2="98" stroke="#ffe46b" stroke-width="21" stroke-linecap="round"/>`),
+  e5:   mkSvg(`<ellipse cx="64" cy="106" rx="48" ry="12" fill="#521612" stroke="#1c1816" stroke-width="5"/><rect x="22" y="26" width="16" height="68" rx="5" transform="rotate(-14 30 60)" fill="#ff7824" stroke="#1c1816" stroke-width="4.5"/><rect x="90" y="26" width="16" height="68" rx="5" transform="rotate(14 98 60)" fill="#ff7824" stroke="#1c1816" stroke-width="4.5"/><rect x="52" y="12" width="24" height="84" rx="7" fill="#c82418" stroke="#1c1816" stroke-width="5.5"/><rect x="48" y="12" width="32" height="16" rx="4" fill="#ffe46b"/><rect x="48" y="80" width="32" height="16" rx="4" fill="#ffe46b"/>`)
 };
 
 /* ---------- 五阶实装成长表 + 后续地图升级蓝图 ---------- */
@@ -104,7 +107,7 @@ export const RUYI_STAGES = {
     d: "【五阶混元神兵】赤金龙鳞流火，盘龙金焰绕箍。第三、五式有毫毛分身侧翼协击，额外造成35%棍罡伤害。",
     styleName: "棍修·混元大圣", styleDesc: "五式混元大圣连段，三、五式唤出金猿协击。巨棒贯空留焰，三猿齐落引爆地火。",
     look: { weapon: "ruyi", rodStage: 5, earPin: 1, blade: 0xffb438, sheath: null, pose: "relaxed", atkStyle: "rod5" },
-    atkIc: ROD_ICONS.atk3,
+    atkIc: ROD_ICONS.atk5,
     atkFrames: [
       { motion: "ruyi_sweep", dur: .28, hit: .10, range: 3.2, arc: 2.22, mul: 1.52, lunge: 4.2, kb: 3.6 },
       { motion: "ruyi_flurry", dur: .32, hit: .10, range: 3.4, arc: 2, mul: .64, hits: 3, lunge: 4, kb: 3.8 },
@@ -112,8 +115,8 @@ export const RUYI_STAGES = {
       { motion: "ruyi_spin360", dur: .38, hit: .15, range: 4, arc: Math.PI, mul: 2.24, lunge: 3, kb: 6.2 },
       { motion: "ruyi_pillar_smash", dur: .56, hit: .27, range: 4.4, arc: 2.25, mul: 3.65, lunge: 6, kb: 10.5 }
     ],
-    q: { n: "混元·如意破天", lb: "破天", mp: 18, cd: 3.2, ic: ROD_ICONS.q3, d: "十米赤金巨棒贯空，破甲震晕，三秒流火灼烧沿途敌人" },
-    e: { n: "身外化身·千钧棒阵", lb: "千钧", mp: 34, cd: 10, ic: ROD_ICONS.e3, d: "三尊金猿齐擎巨棒轰落，引爆混元地火" },
+    q: { n: "混元·如意破天", lb: "破天", mp: 18, cd: 3.2, ic: ROD_ICONS.q5, d: "十米赤金巨棒贯空，破甲震晕，三秒流火灼烧沿途敌人" },
+    e: { n: "身外化身·千钧棒阵", lb: "千钧", mp: 34, cd: 10, ic: ROD_ICONS.e5, d: "三尊金猿齐擎巨棒轰落，引爆混元地火" },
     nextCost: null
   }
 };

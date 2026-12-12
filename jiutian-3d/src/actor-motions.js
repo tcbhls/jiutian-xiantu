@@ -127,6 +127,28 @@ export function applyWeaponIdlePose(p, A, T, armed) {
     return true;
   }
 
+  // 11. 英魂 · 守门破阵枪（首把玩家长枪！）：沉稳弓马步，右手握后把于右胯侧、左手前伸正握中前杆，龙牙枪尖斜指前上方
+  if (L.special === "shoumen" || L.atkStyle === "sb_shoumen") {
+    p.by = -0.055; p.tw = -0.32; p.lean = 0.04;
+    p.lhx = -0.28; p.lhz = -0.10; p.lk = 0.38;
+    p.rhx = 0.22; p.rhz = 0.10; p.rk = 0.28;
+    p.rsx = -0.34 + breath * 0.02; p.rsy = 0.16; p.rsz = 0.34; p.rex = -0.66;
+    p.wx = 0.34; p.wy = -0.22; p.wz = 0.06;
+    p.lsx = -0.92 + breath * 0.02; p.lsy = -0.24; p.lsz = 0.34; p.lex = -0.68; p.lez = 0.32;
+    return true;
+  }
+
+  // 12. 凶兵 · 血影焚沙双刃（首把玩家双弯刀！）：低伏猎豹桩，左右双手双弯刀在胸前呈凶悍十字交叉蓄杀姿
+  if (L.special === "fensha" || L.atkStyle === "sb_fensha") {
+    p.by = -0.08; p.lean = 0.14; p.tw = 0.08;
+    p.lhx = -0.34; p.lhz = -0.14; p.lk = 0.50;
+    p.rhx = 0.26; p.rhz = 0.14; p.rk = 0.40;
+    p.rsx = -0.78 + breath * 0.025; p.rsy = -0.46; p.rsz = 0.24; p.rex = -0.82; p.rez = -0.24;
+    p.wx = 0.36; p.wy = -0.22; p.wz = 0.42;
+    p.lsx = -0.84 + breath * 0.025; p.lsy = 0.46; p.lsz = -0.24; p.lex = -0.78; p.lez = 0.24;
+    return true;
+  }
+
   // 以下为可收鞘/藏耳兵刃：仅在已拔出（armed 或无鞘）时应用入战专属持械架势
   if (A.sheathable && !armed) return false;
 
@@ -174,6 +196,12 @@ export function applyWeaponIdlePose(p, A, T, armed) {
       p.rsx = -0.48 + breath * 0.02; p.rsy = 0.24; p.rsz = 0.46; p.rex = -0.74;
       p.wx = 0.06; p.wy = 0.14; p.wz = 0.12;
       p.lsx = -0.66; p.lsz = -0.20; p.lex = -1.04; p.lez = 0.38;
+    } else if (stg >= 5) {
+      // 五阶混元大圣架势：傲立微蹲，右手金箍棒斜擎肩外侧流火吞吐，左手胸前单掌立佛道混元印
+      p.by = -0.045; p.tw = -0.28; p.lhx = -0.24; p.lk = 0.32; p.rhx = 0.18; p.rk = 0.22;
+      p.rsx = -0.62 + breath * 0.03; p.rsy = 0.26; p.rsz = 0.48; p.rex = -0.78;
+      p.wx = 0.12; p.wy = 0.16; p.wz = 0.18;
+      p.lsx = -0.82 + breath * 0.025; p.lsz = 0.12; p.lex = -1.28; p.lez = 0.58;
     } else {
       // 三/四阶大圣架势：灵动微蹲，右手外展斜擎金箍棒，左手齐眉探爪
       p.by = -0.04; p.tw = -0.26; p.lhx = -0.22; p.lk = 0.30; p.rhx = 0.16; p.rk = 0.22;
@@ -181,6 +209,16 @@ export function applyWeaponIdlePose(p, A, T, armed) {
       p.wx = 0.08; p.wy = 0.14; p.wz = 0.16;
       p.lsx = -0.96 + breath * 0.03; p.lsz = -0.16; p.lex = -1.16; p.lez = 0.44;
     }
+    return true;
+  }
+
+  // 仙兵 · 破军庚金剑：杀伐剑帅架势（右手正手横提白金重剑于胸肩侧前，左手剑指按于虎首剑格蓄势）
+  if (L.special === "pojun" || L.atkStyle === "sb_pojun") {
+    p.by = -0.045; p.tw = -0.26;
+    p.lhx = -0.22; p.lk = 0.30; p.rhx = 0.18; p.rk = 0.22;
+    p.rsx = -0.68 + breath * 0.02; p.rsy = -0.18; p.rsz = 0.34; p.rex = -0.76;
+    p.wx = 0.42; p.wy = -0.24; p.wz = -0.28;
+    p.lsx = -0.86 + breath * 0.02; p.lsy = -0.22; p.lsz = 0.34; p.lex = -1.04; p.lez = 0.42;
     return true;
   }
 
@@ -217,6 +255,20 @@ export function applyWeaponMovePose(q, A, sp, sw, holding) {
   if (L.special === "zhenhai") {
     q.lsx = -0.78 - sw * 0.35; q.lsz = 0.14; q.lex = -1.36; q.lez = 0.42;
     q.rsx = -0.78 + sw * 0.35; q.rsz = -0.14; q.rex = -1.36; q.rez = -0.42;
+    return;
+  }
+  if (L.special === "shoumen" || L.atkStyle === "sb_shoumen") {
+    // 守门破阵枪：双手正手斜提长枪破风冲锋（右手握后把、左手前托枪杆，枪尖斜朝前上方，枪尾离地绝不插地！）
+    q.rsx = -0.32 + sw * 0.08; q.rsy = 0.16; q.rsz = 0.36; q.rex = -0.76;
+    q.wx = 0.38; q.wy = -0.20; q.wz = 0.06;
+    q.lsx = -0.84 + sw * 0.06; q.lsy = -0.26; q.lsz = 0.40; q.lex = -0.72; q.lez = 0.32;
+    return;
+  }
+  if (L.special === "fensha" || L.atkStyle === "sb_fensha") {
+    // 血影焚沙双刃：双刃掠风疾奔（左右双臂向两侧外后方舒展平提双弯刀，100% 正手如大漠苍鹰掠沙！）
+    q.rsx = 0.28 + sw * 0.12; q.rsy = 1.78; q.rsz = 0.46; q.rex = -0.36;
+    q.wx = 0.38; q.wy = 0.12; q.wz = -0.18;
+    q.lsx = 0.28 - sw * 0.12; q.lsy = -1.78; q.lsz = -0.46; q.lex = -0.36; q.lez = 0.18;
     return;
   }
   if (!holding) return;
@@ -268,6 +320,11 @@ export function applyWeaponMovePose(q, A, sp, sw, holding) {
 
 /** 御剑飞行持械姿态：正手平掠身侧外后方，绝不反手倒提亦绝不向下插穿脚下飞剑 */
 export function applyWeaponFlyPose(p, L, sp, pole) {
+  if (L.special === "fensha") {
+    p.rsx = 0.28 + sp * 0.16; p.rsy = 1.82; p.rsz = 0.48; p.rex = -0.30; p.wx = 0.34; p.wy = 0.12;
+    p.lsx = 0.28 + sp * 0.16; p.lsy = -1.82; p.lsz = -0.48; p.lex = -0.30;
+    return;
+  }
   if (!L.weapon) return;
   if (pole) {
     p.rsx = -0.32 + sp * 0.15; p.rsy = 0.48; p.rsz = 0.46; p.rex = -0.68;
@@ -278,8 +335,84 @@ export function applyWeaponFlyPose(p, L, sp, pole) {
   }
 }
 
-/** 闪身冲刺持械姿态：正手外展向后平掠破风，零反手零插地 */
-export function applyWeaponDashPose(p, L, k, pole) {
+/** 6 大可进阶【身法】专属全身骨骼闪避身姿 + 全兵种正手外展持械保护（零反手、零穿地） */
+export function applyWeaponDashPose(p, L, k, pole, dashStyle = "ma_wind", rawProgress = 0.5) {
+  const u = clamp01(rawProgress);
+  if (dashStyle === "ma_bull") {
+    // 4. 《金刚踏罡冲》：重装霸体铁山猛撞身姿！（沉马步低重心、拧腰顶右肩屈肘狂冲，绝非轻飘闪避！）
+    p.by = lerp(p.by, -0.055, k);
+    p.lean = lerp(p.lean, 0.12, k);
+    p.cx = lerp(p.cx || 0, 0.32, k);
+    p.tw = lerp(p.tw, 0.92, k);
+    p.brz = lerp(p.brz, -0.18, k);
+    p.rhx = lerp(p.rhx, -0.76, k); p.rk = lerp(p.rk, 0.68, k);
+    p.lhx = lerp(p.lhx, 0.58, k); p.lk = lerp(p.lk, 0.26, k);
+    p.lsx = lerp(p.lsx, -0.78, k); p.lsz = lerp(p.lsz, -0.32, k); p.lex = lerp(p.lex, -1.48, k);
+    if (!L.weapon) {
+      p.rsx = lerp(p.rsx, -1.12, k); p.rsz = lerp(p.rsz, -0.20, k); p.rex = lerp(p.rex, -1.86, k);
+    } else if (pole) {
+      p.rsx = lerp(p.rsx, -0.44, k); p.rsy = lerp(p.rsy, 0.42, k); p.rsz = lerp(p.rsz, 0.48, k); p.rex = lerp(p.rex, -0.92, k);
+      p.wx = lerp(p.wx, 0.26, k); p.wy = lerp(p.wy, 0.14, k);
+    } else {
+      p.rsx = lerp(p.rsx, 0.28, k); p.rsy = lerp(p.rsy, 1.88, k); p.rsz = lerp(p.rsz, 0.46, k); p.rex = lerp(p.rex, -0.52, k);
+      p.wx = lerp(p.wx, 0.34, k); p.wy = lerp(p.wy, 0.12, k);
+    }
+    p.mouth = Math.max(p.mouth, 0.72 * k);
+    return;
+  }
+
+  if (dashStyle === "ma_cloud") {
+    // 2. 《踏雪流云步》：翩若惊鸿侧身 360° 轻灵旋掠，左手竖剑指拈雪，凌波微浮！
+    p.spinY = ease(u) * Math.PI * 2;
+    p.by = lerp(p.by, 0.14, k);
+    p.lean = lerp(p.lean, 0.10, k);
+    p.brz = lerp(p.brz, -0.14, k);
+    p.lhx = lerp(p.lhx, -0.42, k); p.lk = lerp(p.lk, 0.64, k);
+    p.rhx = lerp(p.rhx, 0.28, k); p.rk = lerp(p.rk, 0.36, k);
+    p.lsx = lerp(p.lsx, -1.28, k); p.lsz = lerp(p.lsz, 0.18, k); p.lex = lerp(p.lex, -1.16, k); p.lez = lerp(p.lez, 0.56, k);
+  } else if (dashStyle === "ma_maze") {
+    // 3. 《萤火迷踪步》：优雅旋腰侧滑步，左手拈天机卦诀于额前洒出流萤！
+    p.by = lerp(p.by, 0.11, k);
+    p.lean = lerp(p.lean, -0.06, k);
+    p.tw = lerp(p.tw, -0.72, k);
+    p.brz = lerp(p.brz, 0.16, k);
+    p.lhx = lerp(p.lhx, -0.48, k); p.lk = lerp(p.lk, 0.56, k);
+    p.rhx = lerp(p.rhx, 0.36, k); p.rk = lerp(p.rk, 0.32, k);
+    p.lsx = lerp(p.lsx, -1.58, k); p.lsz = lerp(p.lsz, -0.24, k); p.lex = lerp(p.lex, -0.96, k); p.lez = lerp(p.lez, 0.48, k);
+  } else if (dashStyle === "ma_thunder") {
+    // 6. 《九霄雷光遁》：化作奔雷腾空电射，双膝微收凌空破阵，左手剑指前引紫电！
+    p.by = lerp(p.by, 0.18, k);
+    p.lean = lerp(p.lean, 0.14, k);
+    p.cx = lerp(p.cx || 0, 0.28, k);
+    p.lhx = lerp(p.lhx, -0.58, k); p.lk = lerp(p.lk, 0.86, k);
+    p.rhx = lerp(p.rhx, 0.46, k); p.rk = lerp(p.rk, 0.48, k);
+    p.lsx = lerp(p.lsx, -1.54, k); p.lsz = lerp(p.lsz, -0.10, k); p.lex = lerp(p.lex, -0.08, k);
+  } else if (dashStyle === "ma_shadow") {
+    // 5. 《血影瞬步》：刺客暗影鬼步折跃，压低上身，左手鬼爪横护胸前
+    p.by = lerp(p.by, -0.04, k);
+    p.lean = lerp(p.lean, 0.14, k);
+    p.cx = lerp(p.cx || 0, 0.26, k);
+    p.tw = lerp(p.tw, 0.48, k);
+    p.lhx = lerp(p.lhx, 0.64, k); p.rhx = lerp(p.rhx, -0.82, k); p.lk = lerp(p.lk, 0.82, k); p.rk = lerp(p.rk, 0.32, k);
+    p.lsx = lerp(p.lsx, -1.06, k); p.lsz = lerp(p.lsz, 0.26, k); p.lex = lerp(p.lex, -0.92, k);
+  } else {
+    // 1. 《御风步》（默认轻身）：清风绕足踏风疾掠（轻盈离地 +8cm 免擦地，双臂如青鹏双翼向后舒展）
+    p.by = lerp(p.by, 0.08, k);
+    p.lean = lerp(p.lean, 0.14, k);
+    p.cx = lerp(p.cx || 0, 0.30, k);
+    p.lsx = lerp(p.lsx, 1.05, k); p.lsz = lerp(p.lsz, -0.34, k); p.lex = lerp(p.lex, -0.20, k);
+    p.lhx = lerp(p.lhx, 0.68, k); p.rhx = lerp(p.rhx, -0.86, k); p.lk = lerp(p.lk, 0.88, k); p.rk = lerp(p.rk, 0.30, k);
+  }
+
+  // 右手与双刀兵刃在一切身法下均 100% 保持正手握持外展破风，绝不反手倒提或插地！
+  if (L.special === "fensha") {
+    p.rsx = lerp(p.rsx, 0.38, k); p.rsy = lerp(p.rsy, 1.88, k); p.rsz = lerp(p.rsz, 0.48, k); p.rex = lerp(p.rex, -0.30, k);
+    p.wx = lerp(p.wx, 0.34, k); p.wy = lerp(p.wy, 0.12, k);
+    if (dashStyle === "ma_wind" || dashStyle === "ma_shadow") {
+      p.lsx = lerp(p.lsx, 0.38, k); p.lsy = lerp(p.lsy, -1.88, k); p.lsz = lerp(p.lsz, -0.48, k); p.lex = lerp(p.lex, -0.30, k);
+    }
+    return;
+  }
   if (!L.weapon) {
     p.rsx = lerp(p.rsx, 0.85, k); p.rsz = lerp(p.rsz, 0.42, k); p.rex = lerp(p.rex, -0.25, k);
     return;
@@ -288,7 +421,7 @@ export function applyWeaponDashPose(p, L, k, pole) {
     p.rsx = lerp(p.rsx, -0.28, k); p.rsy = lerp(p.rsy, 0.56, k); p.rsz = lerp(p.rsz, 0.54, k); p.rex = lerp(p.rex, -0.62, k);
     p.wx = lerp(p.wx, 0.24, k); p.wy = lerp(p.wy, 0.14, k);
   } else {
-    p.rsx = lerp(p.rsx, 0.46, k); p.rsy = lerp(p.rsy, 2.02, k); p.rsz = lerp(p.rsz, 0.48, k); p.rex = lerp(p.rex, -0.28, k);
+    p.rsx = lerp(p.rsx, 0.42, k); p.rsy = lerp(p.rsy, 1.98, k); p.rsz = lerp(p.rsz, 0.48, k); p.rex = lerp(p.rex, -0.28, k);
     p.wx = lerp(p.wx, 0.34, k); p.wy = lerp(p.wy, 0.12, k);
   }
 }
@@ -992,7 +1125,8 @@ export function driveWeaponAttack(p, attack, A) {
       const jump = Math.sin(clamp01(a / 0.66) * Math.PI);
       const s = snap;
       const g3 = (s > 0 ? Math.sin(clamp01(s * 0.92) * Math.PI * 0.68) : 0.26 * wind) * rk;
-      p.by = jump * 0.62 - (a > 0.64 ? 0.10 * rk : 0);
+      const mul5 = (L.rodStage || 1) >= 5 ? 1.15 : 1.0;
+      p.by = jump * 0.64 - (a > 0.64 ? 0.10 * rk : 0);
       p.shiftZ = 0.30 * s * rk;
       p.lhx = -0.62 * jump - 0.42 * (1 - jump) * s * rk; p.lk = 0.82 * bell;
       p.rhx = -0.38 * jump + 0.36 * (1 - jump) * s * rk; p.rk = 0.62 * bell;
@@ -1002,8 +1136,181 @@ export function driveWeaponAttack(p, attack, A) {
       p.wx = lerp(-0.10, 0.48, s); p.wy = 0.08; p.wz = 0;
       bindTwoHands(p, rk);
       p.mouth = 0.95 * bell;
-      out.wScaleX = 1 + g3 * 0.56; out.wScaleZ = 1 + g3 * 1.45;
+      out.wScaleX = 1 + g3 * 0.62 * mul5; out.wScaleZ = 1 + g3 * 1.48 * mul5;
       out.wPosZ = (out.wScaleZ - 1) * 0.52;
+      break;
+    }
+
+    /* -------------------- 14. 仙兵·破军庚金剑四式（锋矢斜裂 → 挑戈断甲 → 千军贯阵刺 → 360° 八方破军旋斩） -------------------- */
+    case "pojun_slash": {
+      const s = snap;
+      p.shiftZ = 0.26 * s * rk; p.by = (-0.05 * wind - 0.08 * s) * rk;
+      p.rhx = lerp(0.20, -0.64, s) * rk; p.rk = 0.56; p.lhx = lerp(-0.20, 0.52, s) * rk; p.lk = 0.18;
+      p.tw = lerp(-0.76 * wind, 0.92, s) * rk; p.lean = lerp(-0.14 * wind, 0.32, s) * rk; p.brz = 0.12 * s * rk;
+      p.rsx = (s > 0 ? lerp(-2.38, -0.46, s) : lerp(-0.5, -2.38, wind)) * rk;
+      p.rsz = lerp(0.52, -0.10, s) * rk; p.rex = -0.16;
+      p.wx = lerp(0.20, 0.58, s); p.wy = 0.14; p.wz = lerp(-0.22, 0.38, s);
+      bindTwoHands(p, 0.85 * rk);
+      break;
+    }
+    case "pojun_rise": {
+      const s = snap;
+      p.shiftZ = 0.22 * s * rk; p.by = (-0.10 * wind + 0.14 * s) * rk;
+      p.lhx = lerp(0.18, -0.58, s) * rk; p.lk = 0.48; p.rhx = lerp(-0.18, 0.46, s) * rk;
+      p.tw = lerp(0.78 * wind, -0.94, s) * rk; p.lean = lerp(0.22 * wind, -0.20, s) * rk;
+      p.rsx = (s > 0 ? lerp(-0.24, -2.28, s) : lerp(-0.6, -0.24, wind)) * rk;
+      p.rsz = lerp(0.58, 0.20, s) * rk; p.rex = -0.16;
+      p.wx = 0.34; p.wy = 0.16; p.wz = -0.86 * rk;
+      bindTwoHands(p, 0.78 * rk);
+      break;
+    }
+    case "pojun_pierce": {
+      // 千军贯阵刺：全身压成极低破甲锋矢大弓步，双手合握重剑柄极速贯空直刺！
+      const s = snap;
+      p.shiftZ = (-0.14 * wind + 0.44 * s) * rk; p.by = (-0.08 * wind - 0.16 * s) * rk;
+      p.rhx = lerp(0.28 * wind, -0.88, s) * rk; p.rk = 0.80;
+      p.lhx = lerp(-0.28 * wind, 0.78, s) * rk; p.lk = 0.08;
+      p.tw = lerp(-0.48 * wind, 0.52, s) * rk; p.lean = lerp(-0.12 * wind, 0.44, s) * rk;
+      p.rsx = lerp(-0.76, -1.26, s) * rk; p.rsz = 0.08; p.rex = -0.04;
+      p.wx = 0.80 * s * rk; p.wy = 0; p.wz = 0;
+      bindTwoHands(p, 0.88 * rk);
+      out.wPosZ = 0.30 * s * rk;
+      p.mouth = 0.68 * s * rk;
+      break;
+    }
+    case "pojun_spin": {
+      // 八方破军旋斩：腾空跃起 360° 疾旋一周迸发六道庚金剑芒！
+      const spinK = ease(clamp01((a - 0.04) / 0.86));
+      p.spinY = spinK * Math.PI * 2;
+      p.by = Math.sin(clamp01(a / 0.82) * Math.PI) * 0.34;
+      p.lhx = -0.42 * bell; p.lk = 0.62 * bell; p.rhx = 0.30 * bell; p.rk = 0.42 * bell;
+      p.lean = 0.18 * bell; p.brz = 0.14 * bell;
+      p.rsx = -1.48 * bell - 0.22; p.rsz = 0.86 * bell + 0.18; p.rex = -0.10;
+      p.wx = 0.42; p.wy = 0.16; p.wz = 1.44 * bell;
+      p.lsx = -1.56 * bell; p.lsz = -0.82 * bell; p.lex = -0.16;
+      break;
+    }
+
+    /* -------------------- 15. 英魂·守门破阵枪四式（双手拦江大横扫 → 拿枪崩挑 → 弓步疾抖枪花百裂四刺 → 360° 回马挑月！） -------------------- */
+    case "shoumen_sweep": {
+      // 第 1 式：大跨步沉马，双手紧握百炼长枪从右后向正前左方 200° 拦江大横扫！
+      const s = snap;
+      p.by = -0.11 * bell; p.shiftZ = 0.24 * s * rk;
+      p.lhx = -0.52 * bell; p.lhz = -0.20; p.lk = 0.56;
+      p.rhx = 0.44 * bell; p.rhz = 0.20; p.rk = 0.38;
+      p.tw = (s > 0 ? lerp(-0.96, 1.04, s) : -0.96 * wind) * rk;
+      p.lean = 0.24 * bell;
+      p.rsx = -1.36 * rk; p.rsz = (s > 0 ? lerp(0.94, -0.18, s) : lerp(0.36, 0.94, wind)) * rk; p.rex = -0.16;
+      p.wx = 0.32; p.wy = -0.10; p.wz = 1.46 * rk;
+      bindTwoHands(p, 0.95 * rk);
+      out.wPosZ = 0.22 * bell;
+      break;
+    }
+    case "shoumen_rise": {
+      // 第 2 式：压膝沉枪拿拦，随即双手合力由下而上猛烈崩挑破甲！
+      const s = snap;
+      p.shiftZ = 0.22 * s * rk; p.by = (-0.12 * wind + 0.16 * s) * rk;
+      p.rhx = -0.56 * s * rk; p.rk = 0.52; p.lhx = 0.46 * s * rk; p.lk = 0.22;
+      p.lean = (s > 0 ? lerp(0.30, -0.22, s) : 0.30 * wind) * rk;
+      p.tw = (s > 0 ? lerp(-0.56, 0.62, s) : -0.56 * wind) * rk;
+      p.rsx = (s > 0 ? lerp(-0.26, -2.18, s) : lerp(-0.4, -0.26, wind)) * rk;
+      p.rsz = 0.26; p.rex = -0.22;
+      p.wx = lerp(0.56, 0.24, s); p.wy = -0.14; p.wz = -0.35 * rk;
+      bindTwoHands(p, 0.95 * rk);
+      out.wPosZ = 0.18 * s * rk;
+      break;
+    }
+    case "shoumen_flurry": {
+      // 第 3 式（龙牙百裂扎）：深弓步扎稳城门桩，双手疾抖枪花向前高频狂扎 4 枪！
+      const jab = Math.sin(a * Math.PI * 8);
+      const jabPos = 0.5 + 0.5 * Math.max(-0.4, jab);
+      const env = Math.sin(clamp01(a / 0.94) * Math.PI);
+      p.by = -0.14 * env; p.shiftZ = (0.14 + 0.10 * jabPos) * env;
+      p.lhx = -0.78 * env; p.lk = 0.74 * env;
+      p.rhx = 0.68 * env; p.rk = 0.16;
+      p.lean = 0.34 * env; p.tw = (-0.24 + jab * 0.10) * env;
+      p.rsx = (-1.18 - jab * 0.08) * env; p.rsz = 0.22; p.rex = -0.10;
+      p.wx = 0.74 * env; p.wy = -0.12 + jab * 0.07; p.wz = jab * 0.28;
+      bindTwoHands(p, 0.95 * env);
+      out.wPosZ = (0.12 + 0.34 * jabPos) * env;
+      p.mouth = 0.75 * env;
+      break;
+    }
+    case "shoumen_return": {
+      // 第 4 式（360° 回马挑月）：全身大步 360° 回旋蓄满沙场离心力，终段腾身双手大枪挑月掀飞群敌！
+      const spinK = ease(clamp01(a / 0.76));
+      p.spinY = -spinK * Math.PI * 2;
+      const liftK = a > 0.36 ? Math.sin(clamp01((a - 0.36) / 0.56) * Math.PI) : 0;
+      p.by = 0.28 * liftK - 0.06 * (1 - liftK) * bell;
+      p.shiftZ = 0.34 * snap * rk;
+      p.lhx = -0.58 * bell; p.lk = 0.64 * bell; p.rhx = 0.42 * bell; p.rk = 0.34 * bell;
+      p.lean = lerp(0.20, -0.24, liftK) * rk;
+      p.rsx = lerp(-1.32, -2.24, liftK) * rk; p.rsz = lerp(0.76, 0.24, liftK) * bell; p.rex = -0.16;
+      p.wx = 0.34; p.wy = -0.10; p.wz = lerp(1.38, -0.42, liftK) * bell;
+      bindTwoHands(p, 0.92 * bell);
+      out.wPosZ = 0.28 * bell;
+      p.mouth = 0.88 * bell;
+      break;
+    }
+
+    /* -------------------- 16. 凶兵·血影焚沙双刃五式（双牙剪 → 交叉反撩 → 贴地陀螺双刃旋割 → 腾空X撕裂 → 焚沙鬼爪爆！） -------------------- */
+    case "fensha_scissor": {
+      // 第 1 式：猛扑垫步，左右双弯刀由外向内水平对向交叉剪斩！
+      const s = snap;
+      p.by = -0.10 * bell; p.lean = 0.30 * bell; p.shiftZ = 0.26 * s * rk;
+      p.rhx = -0.58 * s * rk; p.rk = 0.56; p.lhx = 0.48 * s * rk; p.lk = 0.22;
+      p.rsx = -1.42 * rk; p.rsz = (s > 0 ? lerp(0.92, -0.46, s) : 0.92 * wind) * rk; p.rex = -0.16;
+      p.lsx = -1.42 * rk; p.lsz = (s > 0 ? lerp(-0.92, 0.46, s) : -0.92 * wind) * rk; p.lex = -0.16;
+      p.wx = 0.42; p.wy = 0.10; p.wz = 1.38 * rk;
+      break;
+    }
+    case "fensha_rise": {
+      // 第 2 式：压膝拧腰，左右双弯刀贴地交叉后同时自下而上逆风反撩！
+      const s = snap;
+      p.by = (-0.12 * wind + 0.14 * s) * rk; p.shiftZ = 0.22 * s * rk;
+      p.lhx = -0.56 * s * rk; p.lk = 0.50; p.rhx = 0.44 * s * rk; p.rk = 0.24;
+      p.lean = (s > 0 ? lerp(0.28, -0.18, s) : 0.28 * wind) * rk;
+      p.rsx = (s > 0 ? lerp(-0.22, -2.24, s) : -0.22 * wind) * rk; p.rsz = lerp(-0.26, 0.56, s) * rk; p.rex = -0.18;
+      p.lsx = (s > 0 ? lerp(-0.22, -2.24, s) : -0.22 * wind) * rk; p.lsz = lerp(0.26, -0.56, s) * rk; p.lex = -0.18;
+      p.wx = 0.36; p.wy = 0.14; p.wz = -0.82 * rk;
+      break;
+    }
+    case "fensha_whirl": {
+      // 第 3 式：极低身形双臂平展如赤金双刃飞轮，全身高速 720° 贴地陀螺狂旋三连割！
+      const spinK = ease(clamp01(a / 0.92));
+      p.spinY = spinK * Math.PI * 4;
+      p.by = -0.15 * bell; p.lean = 0.32 * bell;
+      p.lhx = -0.58 * bell; p.lhz = -0.20 * bell; p.lk = 0.74 * bell;
+      p.rhx = -0.46 * bell; p.rhz = 0.20 * bell; p.rk = 0.66 * bell;
+      p.rsx = -1.48 * bell; p.rsz = 0.96 * bell; p.rex = -0.08;
+      p.lsx = -1.48 * bell; p.lsz = -0.96 * bell; p.lex = -0.08;
+      p.wx = 0.40; p.wy = 0.14; p.wz = 1.48 * bell;
+      break;
+    }
+    case "fensha_cross": {
+      // 第 4 式：腾空高跃，双弯刀高举过顶交叉成 X 形向下猛力撕裂劈落！
+      const jump = Math.sin(clamp01(a / 0.68) * Math.PI);
+      const s = snap;
+      p.by = jump * 0.48; p.shiftZ = 0.30 * s * rk;
+      p.lhx = -0.58 * jump; p.lk = 0.80 * jump; p.rhx = -0.36 * jump; p.rk = 0.62 * jump;
+      p.lean = (s > 0 ? lerp(-0.26, 0.44, s) : -0.26 * wind) * rk;
+      p.rsx = (s > 0 ? lerp(-2.52, -0.54, s) : lerp(-0.6, -2.52, wind)) * rk; p.rsz = lerp(-0.34, 0.52, s) * rk; p.rex = -0.16;
+      p.lsx = (s > 0 ? lerp(-2.52, -0.54, s) : lerp(-0.6, -2.52, wind)) * rk; p.lsz = lerp(0.34, -0.52, s) * rk; p.lex = -0.16;
+      p.wx = 0.48; p.wy = 0.08; p.wz = 0.26;
+      break;
+    }
+    case "fensha_burst": {
+      // 第 5 式（焚沙鬼爪爆）：沉马步双刃胸前蓄压 → 向左右两侧猛然震臂怒吼引爆灼沙火暴！
+      const s = snap;
+      p.by = (-0.08 * wind - 0.14 * s) * rk; p.shiftZ = 0.14 * s * rk;
+      p.lhx = p.rhx = -0.54 * bell; p.lhz = -0.24 * bell; p.rhz = 0.24 * bell; p.lk = p.rk = 0.64 * bell;
+      p.lean = (s > 0 ? lerp(0.34, -0.16, s) : 0.34 * wind) * rk;
+      p.rsx = (s > 0 ? lerp(-1.12, -1.64, s) : -1.12 * wind) * rk;
+      p.rsz = (s > 0 ? lerp(-0.42, 1.04, s) : -0.42 * wind) * rk; p.rex = lerp(-0.95, -0.14, s);
+      p.lsx = (s > 0 ? lerp(-1.12, -1.64, s) : -1.12 * wind) * rk;
+      p.lsz = (s > 0 ? lerp(0.42, -1.04, s) : 0.42 * wind) * rk; p.lex = lerp(-0.95, -0.14, s);
+      p.wx = 0.44; p.wy = 0.16; p.wz = 1.24 * s * rk;
+      p.mouth = 0.92 * bell;
       break;
     }
 

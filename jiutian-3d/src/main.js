@@ -46,7 +46,9 @@ document.getElementById("load").remove();
 const LOOK_BY_NAME = {
   "沈墨": "sm", "黑鳞附体·沈墨": "sm", "厉坤": "boss", "劫修首领·厉坤": "boss",
   "地窖酒剑仙": "lzw", "酒剑仙": "lzw", "酒剑仙·陆醉翁": "lzw", "无归": "lzw",
-  "直钩钓叟": "dsou", "蓬莱岛主·沧海真人": "chzr"
+  "直钩钓叟": "dsou", "蓬莱岛主·沧海真人": "chzr",
+  "韩崇": "hc", "叛宗魔长老 · 韩崇": "hc", "叛宗魔长老·韩崇": "hc",
+  "执念阵师 · 沈砚秋": "syq", "守火人 · 炉婆婆": "lpp"
 };
 for (const id in NPCS) LOOK_BY_NAME[NPCS[id].n] = NPCS[id].look;
 LOOK_BY_NAME["守祠人"] = "scr";
