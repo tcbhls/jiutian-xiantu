@@ -1,0 +1,355 @@
+// 传世神兵固定成品。style 用于道统加成，atkStyle 与 look.special 用于动作及模型替换。
+import { THREE, LAYER_FX, glowMat } from "./gfx.js";
+import { getSwordBladeGeo } from "./vfx-meshes.js";
+import { fxSwordRushGhost, fxSlaySwordLotusBloom, fxMageIceSpikes, fxMageThunderCloud, fxBodySlamImpact } from "./gongfa-vfx.js";
+import { dist, point, live, within, strip, moveTo, lift, repeat, heal, shield, glyph } from "./combat-shapes.js";
+import { angDiff } from "./runtime.js";
+
+function weapon(id, special, style, n, name, color, stats, look, frames, q, e, desc) {
+  const icon = (word, i) => glyph(word[0], color, i);
+  const skill = ([n, lb, mp, cd, d], i) => ({ n, lb, mp, cd, d, ic: icon(lb, i) });
+  const atk = frames.map(([dur, hit, lunge, range, mul, arc = Math.PI]) => ({ dur, hit, lunge, range, mul, arc }));
+  const atkStyle = "sb_" + special;
+  const gear = { slot: "w", tier: 3, style, n, special, ...stats, d: desc + " · 器灵 " + q[0] + " / " + e[0], look: { ...look, atkStyle, special } };
+  return { id, special, gear, n: name, short: name.slice(0, 2), atkStyle, desc, atk, atkIc: icon(name, 0),
+    ranged: style === "gourd" || style === "mage", q: skill(q, 1), e: skill(e, 2) };
+}
+export const SPECIAL_WEAPONS = {
+  duanyue: weapon("w_likun_saber", "duanyue", "saber", "凶兵 · 黑鳞断岳刀", "黑鳞断岳", "#ff7353",
+    { atk: 26, hp: 45, def: 0.08, ic: "saber", unlockGf: "gf_saber_blood" },
+    { weapon: "greatsaber", blade: 0xb83c28, sheath: 0x2b1924 },
+    [[.42,.16,3.4,2.9,1.4,1.55],[.49,.21,3,3.4,1.65,Math.PI*5/6],[.64,.29,5,3.1,1.9]],
+    ["黑鳞噬血劈","噬血",14,3.4,"燃当前气血8%猛扑破盾，命中回复已损气血的15%～28%"],
+    ["断岳崩天阵","崩天",26,9.2,"五米黑炎震飞，六秒霸体、攻速+30%并吸血"],
+    "攻击+26 · 气血+45 · 减伤8%。三式霸体减伤35%，碎甲横扫、追踪三裂，半血下增伤22%。"),
+  qingming: weapon("w_qingming","qingming","sword","神兵 · 青冥幽影剑","幽冥魅影","#68f6b7",
+    { atk: 28, crit: .15, spd: .08, ic: "sword" }, { weapon: "sword", swordKind: "qingming", blade: 0x4df5d0, sheath: 0x16383a },
+    [[.26,.1,3,2.4,1],[.31,.12,2,2.6,.76],[.35,.14,0,2.5,1.65],[.49,.2,2,3,1.5]],
+    ["青冥鬼步斩","鬼步",13,3,"闪至强敌背后施加冥蚀，斩杀立即刷新"],
+    ["冥海剑影狱","剑狱",28,9.5,"五秒剑域，两道分身追斩回灵"],
+    "攻击+28 · 暴击+15% · 移速+8%。四式瞬步双斩，背刺必暴，收招引爆所有冥蚀。"),
+  bihai: weapon("w_bihai","bihai","sword","仙兵 · 碧海潮生剑","沧澜叠浪","#53d4ff",
+    { atk: 42, mp: 55, crit: .12, cult: .12, ic: "sword" }, { weapon: "sword", swordKind: "hanyu", blade: 0x5ef3ff, sheath: 0x154671 },
+    [[.29,.12,3,2.6,1.1,1.5],[.33,.13,3.2,3,1.25,1.9],[.4,.16,1.6,4.2,1.32],[.52,.21,2.7,8,2.1]],
+    ["潮汐剑涡","剑涡",16,4.2,"牵引切割2.5秒，收势击飞"],
+    ["碧海明月夜","明月",32,10.5,"六秒月域内疾行、闪避、回灵，挥剑降雨"],
+    "攻击+42 · 灵力+55 · 暴击、修炼+12%。四式叠潮，漩涡聚敌，八米剑潮冰封。"),
+  wuya: weapon("w_wuya_box","wuya","gourd","奇兵 · 无涯三十六剑匣","天罡开匣","#f0b749",
+    { atk: 45, crit: .14, mp: 40, ic: "gourd" }, { weapon: null, sheath: null, pose: "caster", swordBox: true, blade: 0xffda80 },
+    [[.31,.11,0,11,.65],[.42,.14,0,11,.35],[.48,.18,0,11,.42],[.66,.25,0,12,.33]],
+    ["天罡锁龙网","锁龙",18,5,"六剑钉地，四秒雷火剑网定身破甲"],
+    ["无涯归墟剑","归墟",34,11,"三十六剑归一，巨剑暴击并激起余波"],
+    "攻击+45 · 暴击+14% · 灵力+40。双燕、六合、八剑墙、天罡开屏远程贯杀。"),
+  longhun: weapon("w_longhun_staff","longhun","mage","奇兵 · 沧溟龙魂杖","真龙唤潮","#b191ff",
+    { atk: 40, mp: 85, crit: .1, cult: .15, ic: "staff" }, { weapon: "mage_staff", staffKind: "thunder", shaft: 0x344483, blade: 0xccadff, sheath: null, pose: "caster" },
+    [[.37,.15,0,11,.78],[.43,.17,0,11,1.35],[.59,.24,0,11,2.2]],
+    ["怒海蛟龙缚","蛟缚",18,4.6,"蛟龙卷敌至尽头，冰雷双爆"],
+    ["紫霄龙王怒","龙怒",35,11.5,"五道紫金龙雷，对感电或潮湿者增伤35%"],
+    "攻击+40 · 灵力+85 · 暴击+10% · 修炼+15%。双蛟回灵，水牢禁锢，连锁感电。"),
+  zhenhai: weapon("w_zhenhai_gauntlet","zhenhai","body","奇兵 · 镇海玄武拳铠","玄武重水","#6ae1da",
+    { atk: 38, hp: 190, def: .2, ic: "fist" }, { weapon: null, sheath: null, gauntlet: 0x16475b, gauntletTrim: 0x61e7e0, gauntletKind: "iron", pose: "martial" },
+    [[.24,.09,2,2,1,1.3],[.27,.11,2.8,2.4,1.2,1.6],[.39,.15,7,2.6,1.5,1.6],[.34,.14,1,3.7,1.35],[.52,.22,3,4,2.1]],
+    ["玄武覆海撞","覆海",14,4,"霸体突进，每撞中一人叠一层玄水盾"],
+    ["怒涛千钧破","千钧",26,9,"震碎护甲六秒，附加最大气血真伤"],
+    "攻击+38 · 气血+190 · 减伤20%。五式重水，铁壁靠免伤反震，终式获12%护盾。")
+};
+const byId = new Map(Object.values(SPECIAL_WEAPONS).map(w => [w.id, w]));
+export const specialOf = S => byId.get(S?.eq?.w);
+export const spiritSlots = S => !!specialOf(S) || S?.eq?.w === "w_ruyi";
+
+// 美术接入点：参数为招式标识、坐标和生命期，所有占位特效走场景统一回收。
+function swords(G, c, count, life, mode) {
+  const group = new THREE.Group(), y = G.groundH(c.x, c.z);
+  group.position.set(c.x, y, c.z);
+  const mat = glowMat(0xffda79, .92);
+  for (let i = 0; i < count; i++) {
+    const m = new THREE.Mesh(getSwordBladeGeo(), mat);
+    m.layers.set(LAYER_FX); m.userData.sharedGeo = true;
+    m.rotation.x = Math.PI / 2; group.add(m);
+  }
+  G.fx.spawnMesh(group, { life, sharedGeo: true, update(_, k) {
+    const merge = mode === "merge";
+    for (let i = 0; i < count; i++) {
+      const a = i * 2 * Math.PI / count + (merge ? k * 3 : 0);
+      const r = merge ? 3.8 * (1 - k) : 3.1;
+      group.children[i].position.set(Math.sin(a) * r, merge ? 1 + k * 7 : .7 + Math.max(0, 3 - k * 40), Math.cos(a) * r);
+    }
+  } });
+}
+function giant(G, c) {
+  const m = new THREE.Mesh(getSwordBladeGeo(), glowMat(0xffefaf, .96));
+  m.scale.set(7, 7, 12); m.rotation.x = Math.PI / 2;
+  G.fx.spawnMesh(m, { life: .78, sharedGeo: true, update(_, k) {
+    m.position.set(c.x, G.groundH(c.x, c.z) + 6 + Math.max(0, 9 - k * 33), c.z);
+    m.material.opacity = Math.min(1, (1 - k) * 3);
+  } });
+}
+
+export function createSpecialRuntime(G, { dealHit, breakWind, nearestFoe }) {
+  const { P, fx, sfx } = G;
+  // 美术可向 fx.specialVfx.sb_流派 注册表现回调；只传坐标快照，伤害仍由本模块结算。
+  fx.specialVfx ||= Object.create(null);
+  function cue(w, action, target, index) {
+    const draw = fx.specialVfx[w.atkStyle];
+    if (draw) draw({ fx, action, index, look: w.gear.look, face: P.face,
+      origin: { x:P.x, y:P.y, z:P.z }, target: { x:target.x, y:y(target), z:target.z } });
+  }
+  let rage = 0, armor = 0, moon = null;
+  const key = () => specialOf(G.S)?.special;
+  const wall = () => key() === "zhenhai" && P.atkI === 2 && P.atkT <= .39;
+  const armored = () => armor > 0 || rage > 0 || wall() || (key() === "duanyue" && P.atkI >= 0);
+  const inMoon = () => moon && dist(P, moon) <= 5;
+  const y = c => G.groundH(c.x, c.z);
+  const ring = (c, r, color = 0x73dbff, life = .4) => fx.ring(c.x, y(c) + .12, c.z, r, color, life, true);
+  const domain = (c, r, life, palette = "ice") => fx.runeCircle(c.x, y(c) + .07, c.z, r, life, { palette });
+  function strike(f, mul, kb = 2, skill = false, crit = 0, origin = P) {
+    if (!live(f)) return;
+    const d = dist(f, origin) || 1;
+    dealHit(f, mul, (f.x - origin.x) / d, (f.z - origin.z) / d, kb, skill, crit);
+  }
+  function arc(palette, radius, arc = Math.PI, face = P.face) {
+    fx.slashArc(P.x, P.y, P.z, face, { palette, radius, arc, life: .27 });
+  }
+  function step(f, back) {
+    if (!live(f)) return;
+    fxSwordRushGhost(G, P.x, P.y, P.z, P.face, 2);
+    moveTo(P, point(f, back ? -1.05 : 1.12, back ? f.face : Math.atan2(P.x - f.x, P.z - f.z)));
+    P.face = Math.atan2(f.x - P.x, f.z - P.z); P.y = y(P); P.vx = P.vz = 0;
+  }
+  function wave(c, face, length, color, scale = 1.6) {
+    fx.projectile({ kind: "crescent", x: c.x, y: y(c) + 1, z: c.z, color, scale,
+      dx: Math.sin(face), dz: Math.cos(face), speed: 17, life: length / 17 });
+  }
+  function volley(i, a, target, dragon = false) {
+    const count = dragon ? 2 : [2, 6, 8, 12 + Math.floor(Math.random() * 7)][i];
+    const face = P.face, u = Math.sin(face), v = Math.cos(face);
+    const targets = within(G, P, a.range).sort((a, b) => dist(P, a) - dist(P, b));
+    sfx.fly();
+    for (let n = 0; n < count; ++n) {
+      const side = n - (count - 1) / 2, off = side * [.8, .13, .51, .24][i];
+      const x = P.x + v * off, z = P.z - u * off, hit = new Set();
+      const tg = i === 3 ? targets[n % (targets.length || 1)] : target;
+      const dir = tg && i !== 2 ? Math.atan2(tg.x - x, tg.z - z) : face + (i === 3 ? .075 * side : 0);
+      fx.projectile({ kind: dragon ? "starbolt" : "gourd_sword", color: dragon ? 0x74e2ff : 0xffd368,
+        gilded: !dragon, x, y: P.y + 1.12 + (i === 3 ? 1.3 - Math.abs(side) * .13 : 0), z,
+        dx: Math.sin(dir), dz: Math.cos(dir), speed: dragon ? 12 : 19, life: dragon ? 1.04 : .68,
+        delay: i === 1 ? n * .046 : i === 3 ? .14 + Math.abs(side) * .015 : 0, curve: i === 0 ? side * .95 : 0,
+        homing: i === 2 ? null : () => live(tg) ? tg : nearestFoe(a.range),
+        hitTest(x, z) {
+          for (const f of G.foes) {
+            if (!live(f) || hit.has(f) || Math.hypot(x - f.x, z - f.z) > .55 + f.d.r) continue;
+            hit.add(f); strike(f, a.mul, i === 2 ? 6 : .55);
+            if (dragon) { f.wet = 5; heal(G, 0, 3); }
+            if (i < 2) return true;
+          }
+          return false;
+        } });
+    }
+  }
+  function attack(i) {
+    const w = specialOf(G.S), a = w?.atk[i];
+    if (!a) return;
+    const target = nearestFoe(w.ranged ? 11 : 4.8), c = target ? point(target) : point(P, 3);
+    cue(w, "attack", c, i);
+    const front = () => within(G, P, a.range).filter(f => Math.abs(angDiff(Math.atan2(f.x - P.x, f.z - P.z), P.face)) <= a.arc);
+    if (w.special === "wuya") return volley(i, a, target);
+    if (w.special === "longhun") {
+      if (!i) return volley(i, a, target, true);
+      if (i === 1) {
+        fx.shieldDome(c.x, y(c), c.z, 2.4, 1.6, { palette: "ice" });
+        for (const f of within(G, c, 2.55)) { f.rootT = 1.6; f.slowT = 3; f.wet = 5; strike(f, a.mul, 0); }
+      } else {
+        fx.thunderStrike(c.x, y(c), c.z, 3);
+        const chain = within(G, c, 2.9);
+        for (const f of within(G, c, 5)) if (chain.some(o => dist(o, f) < 2.4) && !chain.includes(f)) chain.push(f);
+        for (const f of chain) {
+          f.shock = 5; f.stun = Math.max(f.stun, .72); fx.petLeopardZap(f.x, y(f), f.z); strike(f, a.mul);
+        }
+      }
+      return;
+    }
+    if (w.special === "duanyue") {
+      arc("blood", a.range, a.arc * 2);
+      for (const f of front()) {
+        if (i === 1) f.brk = 4;
+        const hp = f.hp; strike(f, a.mul * (f.hp < f.mhp * .5 ? 1.22 : 1), i === 2 ? 5 : 2.5);
+        if (rage > 0) heal(G, Math.max(0, hp - f.hp) * .15);
+      }
+      if (i === 2 && !G.ui.dlgOpen) {
+        const origin = point(P), face = P.face;
+        repeat(G, 3, .16, n => {
+          const t = live(target) ? target : nearestFoe(8, 1.3);
+          const d = t ? Math.min(dist(origin, t), 1.9 + n * 2.1) : 1.9 + n * 2.1;
+          const b = point(origin, d, t ? Math.atan2(t.x - origin.x, t.z - origin.z) : face);
+          fx.abyssEruption(b.x, y(b), b.z, 1.65);
+          for (const f of within(G, b, 1.7)) strike(f, f.hp < f.mhp / 2 ? .976 : .8, 1);
+        });
+      }
+    } else if (w.special === "qingming") {
+      if (i === 0 || i === 2) step(target, i === 2);
+      arc("wood", a.range);
+      if (i === 1) arc("sword", 2.2, Math.PI, P.face + .68);
+      for (const f of front()) {
+        if (i === 2) f.eclipse = 1;
+        strike(f, a.mul, 1, false, i === 2 ? 1 : 0);
+        if (i === 1) strike(f, a.mul, 1);
+      }
+      if (i === 3) for (const f of [...G.foes]) if (live(f) && f.eclipse) {
+        f.eclipse = 0; fxSlaySwordLotusBloom(G, f.x, y(f), f.z, 2);
+        for (const o of within(G, f, 2.2)) strike(o, 1.55, 3);
+      }
+    } else if (w.special === "bihai") {
+      const b = point(P, 1.45);
+      arc("ice", Math.min(3, a.range));
+      if (i === 2) domain(b, 3.4, .6);
+      if (i === 3) wave(P, P.face, 8, 0x68ddff, 2);
+      for (const f of i === 3 ? strip(G, P, P.face, 8, 2) : front()) {
+        f.wet = 5; f.tide = Math.min(3, (f.tide || 0) + 1);
+        if (i === 2) moveTo(f, b, .8);
+        if (i === 3 && f.tide === 3) {
+          f.stun = 1.2; f.tide = 0; fxMageIceSpikes(G, f.x, y(f), f.z, 1, 2);
+        }
+        strike(f, a.mul, i === 2 ? 0 : 2);
+      }
+      if (inMoon()) {
+        const center = target ? point(target) : b;
+        repeat(G, 3, .09, n => {
+          const at = point(center, .65, n * 2.1);
+          fx.pillar(at.x, y(at), at.z, 0xbaefff, .27);
+          for (const o of within(G, at, 1.8)) strike(o, .43, .5, true);
+        });
+      }
+    } else {
+      arc("ice", a.range);
+      if (i === 2) fx.petTurtleShield(P.x, P.y, P.z, () => P);
+      if (i === 4) { shield(P, .12); fx.petKunTide(P.x, P.y, P.z, 4); }
+      for (const f of front()) {
+        if (!i) f.slowT = 3;
+        if (i === 3) moveTo(f, P, .55);
+        strike(f, a.mul, [1, 3, 5, 0, 6][i]);
+      }
+    }
+  }
+
+  function cast(slot) {
+    const q = slot === "q", origin = point(P), face = P.face;
+    const w = key();
+    const target = w === "qingming" && q
+      ? within(G, P, 10).sort((a,b) => Number(!!(b.d.elite || b.d.boss)) - Number(!!(a.d.elite || a.d.boss)) || dist(P,a) - dist(P,b))[0]
+      : nearestFoe(9);
+    const c = target ? point(target) : point(P, 3);
+    const yaw = target ? Math.atan2(c.x - P.x, c.z - P.z) : face;
+    P.face = yaw; P.castT = q ? .34 : .58; P.combat = 4; sfx.cast();
+    cue(SPECIAL_WEAPONS[w], slot, c);
+    if (w === "duanyue" && q) {
+      P.hp = Math.max(1, P.hp * .92); armor = .42;
+      moveTo(P, point(P, Math.min(5.5, Math.max(0, dist(P, c) - 1.1)), yaw));
+      arc("blood", 3.3); fx.bossLeapSlam(P.x, y(P), P.z, 3.2, "blood");
+      const hits = within(G, P, 3.15);
+      for (const f of hits) { f.shield = 0; breakWind(f, "噬血破招", .8); strike(f, 3.45, 5.5, true); }
+      if (hits.length) heal(G, (P.maxHp - P.hp) * Math.min(.28, .15 + .065 * (hits.length - 1)));
+    } else if (w === "duanyue") {
+      rage = 6; fx.abyssEruption(P.x, P.y, P.z, 5); ring(P, 5, 0xff6834);
+      for (const f of within(G, P, 5)) { breakWind(f); lift(f); strike(f, 4.3, 7, true); }
+    } else if (w === "qingming" && q) {
+      step(target, true); arc("wood", 2.8); arc("sword", 2.8, Math.PI, P.face + .65);
+      if (target) { target.eclipse = 1; strike(target, 3.25, 2, true, 1); if (target.dead) P.cd1 = 0; }
+    } else if (w === "qingming") {
+      domain(origin, 5.5, 5, "wood");
+      repeat(G, 10, .5, i => {
+        const foes = within(G, origin, 5.5);
+        for (let n = 0; n < 2; ++n) {
+          const f = foes[(n + i) % (foes.length || 1)], dir = n * Math.PI + i * .75;
+          const b = point(f || origin, f ? .86 : 2, dir);
+          fxSwordRushGhost(G, b.x, y(b), b.z, dir + Math.PI, 3);
+          fx.slashArc(b.x, y(b), b.z, dir + Math.PI, { palette: "wood", radius: 1.7 });
+          if (f) strike(f, .54, .3, true);
+        }
+        if (i % 2 && foes.length) heal(G, 0, 4);
+      });
+    } else if (w === "bihai" && q) {
+      const b = point(P, Math.min(4.5, dist(P, c)), yaw);
+      domain(b, 3.5, 2.5);
+      repeat(G, 11, .25, i => {
+        if (i === 10) fx.petKunTide(b.x, y(b), b.z, 3.6);
+        else fx.slashArc(b.x, y(b), b.z, i, { palette: "ice", radius: 3.2, arc: 5 });
+        for (const f of within(G, b, 3.6)) {
+          f.wet = 5;
+          if (i === 10) { breakWind(f); lift(f, .8); strike(f, 2, 6, true, 0, b); }
+          else { moveTo(f, b, .31); strike(f, .36, 0, true); }
+        }
+      });
+    } else if (w === "bihai") {
+      moon = { ...origin, t: 6 }; domain(origin, 5, 6);
+      const m = new THREE.Mesh(new THREE.SphereGeometry(.6, 16, 12), glowMat(0xd6faff, .85));
+      m.position.set(P.x, P.y + 3.5, P.z);
+      fx.spawnMesh(m, { life: 6, disposeGeo: true });
+      repeat(G, 6, 1, () => { if (dist(P, origin) <= 5) heal(G, 0, 5); }, 1);
+    } else if (w === "wuya" && q) {
+      swords(G, c, 6, 4, "net"); domain(c, 3.2, 4, "fire");
+      repeat(G, 10, .4, i => {
+        ring(c, 3.1, i % 2 ? 0xff9944 : 0xd5aaff);
+        for (const f of within(G, c, 3.2)) { f.rootT = .48; f.brk = 4; strike(f, .49, 0, true); }
+      });
+    } else if (w === "wuya") {
+      swords(G, c, 36, .64, "merge"); domain(c, 4.5, 1, "gold");
+      fx.schedule(.63, () => giant(G, c));
+      repeat(G, 2, .3, i => {
+        ring(c, i ? 6 : 4.5, 0xffdb67); fxBodySlamImpact(G, c.x, y(c), c.z, 4, 3);
+        for (const f of within(G, c, i ? 6 : 4.5)) { breakWind(f); strike(f, i ? 1.6 : 4.5, 6, true, i ? 0 : 1, c); }
+      }, .84);
+    } else if (w === "longhun" && q) {
+      const end = point(P, 7, yaw);
+      wave(P, yaw, 7, 0x47cfff); domain(end, 3.4, 1, "thunder");
+      const victims = strip(G, origin, yaw, 7.5, 2.2);
+      repeat(G, 5, .08, i => {
+        const b = point(origin, (i + 1) * 1.4, yaw);
+        ring(b, 1.5);
+        for (const f of victims) if (live(f) && dist(f, b) <= 3.4) { moveTo(f, b, .87); f.wet = 5; f.stun = .42; }
+      });
+      repeat(G, 2, .2, i => {
+        if (i) fx.thunderStrike(end.x, y(end), end.z, 3.4);
+        else fxMageIceSpikes(G, end.x, y(end), end.z, 3.4, 3);
+        for (const f of within(G, end, 3.5)) { f.stun = 1.25; f.shock = 5; strike(f, 2.3, 1, true); }
+      }, .4);
+    } else if (w === "longhun") {
+      domain(c, 4.8, 2.5, "thunder"); fxMageThunderCloud(G, c.x, y(c), c.z, 4.6, 3);
+      repeat(G, 5, .45, () => {
+        const b = within(G, c, 4.8)[0] || c;
+        fx.thunderStrike(b.x, y(b), b.z, 3.8, { palette: "gold" });
+        for (const f of within(G, b, 3.8)) strike(f, 1.48 * (f.shock > 0 || f.wet > 0 ? 1.35 : 1), .45, true);
+      }, .25);
+    } else if (q) {
+      armor = .6; fx.petTurtleShield(P.x, P.y, P.z, () => P);
+      const hit = new Set();
+      repeat(G, 6, .06, () => {
+        moveTo(P, point(P, .92, yaw)); ring(P, 1.5);
+        for (const f of within(G, P, 1.65)) if (!hit.has(f)) {
+          hit.add(f); shield(P, .075); lift(f); breakWind(f); strike(f, 3.3, 8, true);
+        }
+      });
+    } else {
+      armor = .66; domain(origin, 5, .54);
+      fx.schedule(.34, () => {
+        fx.petKunTide(origin.x, y(origin), origin.z, 5);
+        for (const f of within(G, origin, 5.4)) {
+          fx.pillar(f.x, y(f), f.z, 0x50ceff);
+          f.brk = 6; breakWind(f); strike(f, 4, 6, true);
+          if (live(f)) G.damageFoe(f, P.maxHp * .16, false, 0, 0, 0, { pure: true });
+        }
+      });
+    }
+  }
+  return {
+    cast, attack, armored, speed: () => inMoon() ? 1.32 : 1, attackRate: () => rage > 0 ? 1.3 : 1,
+    guard(dmg, source) {
+      if (wall()) {
+        if (live(source)) G.damageFoe(source, dmg, false, 0, 0, 0, { pure: true });
+        return true;
+      }
+      return inMoon() && Math.random() < .35;
+    },
+    update(dt) { rage -= dt; armor -= dt; if (moon && (moon.t -= dt) <= 0) moon = null; },
+    reset() { rage = armor = 0; moon = null; }
+  };
+}

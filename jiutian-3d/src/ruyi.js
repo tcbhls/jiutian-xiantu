@@ -1,11 +1,11 @@
+import { LINES } from "./ch3-lines.js";
 // 成长型本命神兵 · 「如意金箍棒」（棍道流派 rod）与原作核心角色【阿萤】【石小锤】第 1、2 章早期游历线。
 // 每次升阶同步蜕变三大维度：① 3D 武器外观（含三阶起脱战缩成金针藏于右耳）；② 三段普攻骨骼动作与出招实时伸长；③ 专属 Q/E 主动神通。
 import { THREE, VB, makeActorMat, glowMat, LAYER_FX } from "./gfx.js";
 import { ITEMS, bagCount, bagAdd, itemIcon, svgSlotIcon, coinIcon } from "./items.js";
 import { buildGiantRuyiCoreGeo } from "./ruyi-meshes.js";
 
-const rnd = (a, b) => a + Math.random() * (b - a);
-const angDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; };
+import { rnd, angDiff } from "./runtime.js";
 const mkSvg = (b) => "data:image/svg+xml;utf8," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">${b}</svg>`);
 
 /* ---------- 棍道各阶专属技能栏矢量图标 ---------- */
@@ -104,6 +104,7 @@ export const ruyiStage = (S) => Math.max(1, Math.min(4, (S && S.ruyi) || 1));
 /** 根据存档当前阶数 S.ruyi 实时刷新 EQUIP.w_ruyi 与 STYLES.rod */
 export function syncRuyiEquip(S, EQUIP, STYLES) {
   const stg = RUYI_STAGES[ruyiStage(S)];
+  if (STYLES.rod?.atk === stg.atkFrames && EQUIP.w_ruyi?.look === stg.look) return;
   EQUIP.w_ruyi = {
     slot: "w", style: "rod", tier: stg.tier, ic: "rod",
     n: stg.n, atk: stg.atk, hp: stg.hp, mp: stg.mp, def: stg.def, crit: stg.crit, spd: stg.spd, proc: stg.proc,
@@ -141,7 +142,7 @@ export function spawnGiantRod(G, opts) {
 
   // 3. 三道沿巨棒高速推进/盘旋的金霞破空气浪环 + 棒首破风金芒激波环
   const rings = [];
-  const ringGeos = [], ringMats = [];
+
   for (let i = 0; i < 3; i++) {
     const rgGeo = new THREE.TorusGeometry(radius * (1.85 + i * 0.28), radius * 0.13, 6, 18);
     const rgMat = glowMat(i === 2 && stg >= 4 ? 0xff9436 : 0xffe884, 0.84);
@@ -150,7 +151,7 @@ export function spawnGiantRod(G, opts) {
     rg.position.z = len * (0.18 + i * 0.28);
     g.add(rg);
     rings.push(rg);
-    ringGeos.push(rgGeo); ringMats.push(rgMat);
+
   }
   const tipShockGeo = new THREE.RingGeometry(radius * 1.25, radius * 2.75, 18);
   const tipShockMat = glowMat(0xfff6b8, 0.88);
@@ -158,12 +159,12 @@ export function spawnGiantRod(G, opts) {
   tipShock.layers.set(LAYER_FX);
   tipShock.position.z = len - radius * 1.2;
   g.add(tipShock);
-  ringGeos.push(tipShockGeo); ringMats.push(tipShockMat);
+
 
   g.position.set(x, y, z);
   g.rotation.order = "YXZ";
   g.rotation.y = face;
-  G.gfx.scene.add(g);
+
 
   const dx = Math.sin(face), dz = Math.cos(face);
   if (G.fx && G.fx.flashLight) {
@@ -198,8 +199,8 @@ export function spawnGiantRod(G, opts) {
   };
 
   // 使用 G.fx 确定性生命周期句柄驱动，完美支持暂停、j.sim() 逐帧截图并自动回收全部几何/材质显存
-  const dummy = new THREE.Object3D();
-  G.fx.spawnMesh(dummy, {
+  G.fx.spawnMesh(g, {
+    disposeGeo: true,
     life,
     update: (_fx, k) => {
       if (mode === "thrust") {
@@ -240,14 +241,6 @@ export function spawnGiantRod(G, opts) {
         tipShock.material.opacity = 0.9 * fade;
       }
       if (k >= 0.68) emitGoldenShatter();
-      if (k >= 1) {
-        emitGoldenShatter();
-        G.gfx.scene.remove(g);
-        coreGeo.dispose(); coreMat.dispose();
-        auraGeo.dispose(); auraMat.dispose();
-        for (const geo of ringGeos) geo.dispose();
-        for (const mat of ringMats) mat.dispose();
-      }
     }
   });
 }
@@ -482,7 +475,7 @@ export function buildRuyiTalk(G, rewardRuyi) {
     if (S.fav.sxc_s) { S.fav.sxc = Math.max(S.fav.sxc || 0, S.fav.sxc_s); }
     const ops = [];
     if (S.ruyi) {
-      ops.push([`淬炼本命神兵 · 【${RUYI_STAGES[ruyiStage(S)].n}】`, () => setTimeout(() => openRuyiPanel(G), 0)]);
+      ops.push([`淬炼本命神兵 · 【${RUYI_STAGES[ruyiStage(S)].n}】`, () => G.defer(() => openRuyiPanel(G), 0)]);
     }
     if (q(S, "sq_ruyi") === 1 || (S.ruyi >= 1 && !S.flags.sxcIdRuyi)) {
       ops.unshift(["请他辨认潭底拔出的【乌铁定海杆】", () => {
@@ -598,7 +591,7 @@ export function injectRuyiNpcOps(npcId, S, A, G, ops, ins) {
     }]);
   }
   if (npcId === "wts" && S.ruyi >= 1) {
-    ins([`借炉淬炼本命神兵 · 【${RUYI_STAGES[ruyiStage(S)].n}】`, () => setTimeout(() => openRuyiPanel(G), 0)]);
+    ins([`借炉淬炼本命神兵 · 【${RUYI_STAGES[ruyiStage(S)].n}】`, () => G.defer(() => openRuyiPanel(G), 0)]);
   }
 }
 
@@ -672,13 +665,13 @@ export function ruyiWorldSpots(G, grantRuyi) {
     // 4. 东海望潮镇初探升级奇物：海中灵礁北侧礁隙 -> 【定海神珍铁髓】
     if (!S.flags.gotRuyiMat3) {
       out.push({
-        x: -8.6, z: 19.2, r: 2.3, text: "拾取灵礁同源神珍铁髓",
+        x: -8.6, z: 18.8, r: 2.3, text: "拾取灵礁同源神珍铁髓",
         fn: () => {
           S.flags.gotRuyiMat3 = 1; bagAdd(S, "ruyi_mat3", 1);
           G.sfx.pickup(); G.sfx.level();
-          G.fx.petKunTide(-8.6, G.groundH(-8.6, 19.2), 19.2, 2.5);
+          G.fx.petKunTide(-8.6, G.groundH(-8.6, 18.8), 18.8, 2.5);
           G.ui.toast("获东海奇物 · 【定海神珍铁髓】（可晋升四阶齐天·如意金箍棒！）");
-          G.API.say("旁白", ["（东海潮汐冲刷的灵礁石缝中，一点紫金神芒与你耳畔/手中的金箍棒轰然共鸣——竟是当年大禹治水遗落东海的同源【定海神珍铁髓】！）"]);
+          G.API.say("旁白", LINES.iron);
         }
       });
     }

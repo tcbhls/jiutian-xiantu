@@ -57,6 +57,16 @@ LOOKS.msz = { robe: 0x2e425a, robe2: 0xe2eef8, sash: 0xcaa23a, hair: 0x464a52, s
 /* 原作早期游历核心角色：天机阁弃徒女卜者·阿萤 / 天工城铁匠学徒·石小锤 */
 LOOKS.ay = { robe: 0x2c786c, robe2: 0xf4ecda, sash: 0xd9a441, hair: 0x201a1c, style: "pony", ribbon: 0x52dfa8, fem: 1, skirt: "long", sleeve: "wide", jade: 0x7ef2c8, eyeCol: 0x1e3c38, divinerGear: 1, weapon: "diviner", pose: "diviner", brow: -0.14 };
 LOOKS.sxc = { skin: 0xe4b48a, skin2: 0xc6946c, robe: 0x5c4a3c, robe2: 0x9c7852, sash: 0x7a3e26, apron: 0x322a24, hair: 0x221c18, style: "bandana", bandanaLow: 1, mask: 0, skirt: "mid", sleeve: "narrow", pants: 0x2c2826, gauntlet: 0xcab89c, gauntletTrim: 0x8a3a28, gauntletKind: "wraps", smithGear: 1, weapon: "small_hammer", pose: "apprentice", brow: 0.24 };
+// 蓬莱人物与海妖临时轮廓，保留独立外观键供后续模型替换。
+LOOKS.jwy = { ...LOOKS.han, hair: 0xf5f4ee, sash: 0xa42e34, swordBox: true, pose: "behind" };
+LOOKS.chzr = { ...LOOKS.qx, robe: 0x357b83, robe2: 0xe2ebdd, jade: 0x9beddf };
+LOOKS.dsou = { ...LOOKS.wxz, robe: 0x725436, robe2: 0xb49961, style: "hat", weapon: "staff" };
+LOOKS.jxm = { ...LOOKS.ycs, robe: 0x263b56, robe2: 0x6796ad, style: "pony", sleeve: "narrow" };
+LOOKS.lzw = { ...LOOKS.sy, robe: 0x646467, sash: 0x814426, gourd: { body: 0x914026, rim: GOLD } };
+LOOKS.scout_blood = { ...LOOKS.bandit, robe: 0x421526, mask: 0x321019, weapon: "blades" };
+LOOKS.tianji_enf = { ...LOOKS.ql, robe: 0x17436c, sash: GOLD, blade: 0xa1edff };
+LOOKS.heisha_hunter = { ...LOOKS.sm, robe: 0x231e37, mask: 0xd6caaa, weapon: "saber" };
+LOOKS.siren_gen = { ...LOOKS.boss, weapon: "spear", scales: 0x399797, robe: 0x193f58, blade: 0xaffdff };
 export function lookOf(kind) { return LOOKS[kind] || LOOKS.hero; }
 
 function joint(parent, x = 0, y = 0, z = 0) { const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g); return g; }
@@ -565,7 +575,7 @@ export function makeHumanoid(kind, over) {
   cv.box(0, 0.03, 0, w + 0.03, 0.08, d + 0.03, L.sash).box(0.07, -0.07, d / 2 + 0.025, 0.05, 0.14, 0.015, L.sash).box(0.12, -0.05, d / 2 + 0.022, 0.04, 0.1, 0.015, L.sash);
   if (L.jade && L.relic !== "jade") cv.box(-0.1, -0.08, d / 2 + 0.028, 0.012, 0.09, 0.01, 0xd0553a).box(-0.1, -0.15, d / 2 + 0.03, 0.06, 0.06, 0.02, L.jade);
   if (L.quiver) cv.box(0.08, 0.2, -d / 2 - 0.06, 0.1, 0.42, 0.1, L.quiver, 0, 0, 0.35).box(0.15, 0.43, -d / 2 - 0.06, 0.08, 0.08, 0.06, 0xe8e2d0, 0, 0, 0.35).box(-0.05, 0.2, fz + 0.002, 0.03, 0.42, 0.01, L.quiver, 0, 0, -0.7);
-  if (L.gourd || (L.sheath && (L.weapon === "saber" || L.weapon === "greatsaber"))) {
+  if (L.swordBox || L.gourd || (L.sheath && (L.weapon === "saber" || L.weapon === "greatsaber"))) {
     // 前后闭环斜挎皮带（右肩 → 左腰，与背鞘方向完全一致）+ 胸前铜方扣
     cv.box(0.01, 0.2, lz + 0.008, 0.04, 0.44, 0.012, 0x4a2e1b, 0, 0, -0.62)
       .box(0.01, 0.2, -d / 2 - 0.012, 0.04, 0.44, 0.012, 0x4a2e1b, 0, 0, -0.62)
@@ -608,7 +618,7 @@ export function makeHumanoid(kind, over) {
   part(cv, mat, chest, 0, 0, 0, "so");
   let cape = null;
   if (L.cape) {
-    const hasBackGear = !!(L.gourd || (L.sheath && (L.weapon === "saber" || L.weapon === "greatsaber")));
+    const hasBackGear = !!(L.swordBox || L.gourd || (L.sheath && (L.weapon === "saber" || L.weapon === "greatsaber")));
     cape = joint(chest, 0, 0.355, -d / 2 - 0.018);
     // 双肩鎏金披风扣 + 上窄下宽梯形飘逸披帛与底缘镶金滚边
     const cpv = new VB()
@@ -620,6 +630,16 @@ export function makeHumanoid(kind, over) {
       .box(0, -0.32, -0.022, 0.08, 0.42, 0.01, L.robe2);
     part(cpv, mat, cape);
     if (hasBackGear) cape.userData.backOffset = 0.02;
+  }
+  // 神兵外观挂点：剑匣随胸骨运动，齐射子剑独立挂特效层。
+  if (L.swordBox) {
+    const box = joint(chest, -.06, .1, -d / 2 - .18);
+    box.rotation.z = .35;
+    const v = new VB().box(0, 0, 0, .4, 1.04, .18, 0x38312b);
+    for (const h of [-.46, -.25, .25, .46]) v.box(0, h, 0, .43, .044, .21, GOLD);
+    for (let i = -2; i <= 2; i++) v.box(i * .072, .53, 0, .038, .22 - .04 * Math.abs(i), .055, 0xf3cc80);
+    v.box(0, 0, -.1, .19, .19, .036, 0x86e6ea, 0, 0, .78);
+    part(v, mat, box);
   }
   // 养剑葫芦（7 段车削圆润双肚宝葫芦）+ 葫口霞光灵核 + 战斗态“品”字三柄灵剑护身
   let gourd = null, gourdGlow = null, gourdSwords = null;
@@ -773,7 +793,7 @@ export function makeHumanoid(kind, over) {
 
   // 兵器挂右手（体修/剑葫无手持长兵时仍挂空锚点供刀光安全绑定）
   let weapon = null, blade = null, sheath = null, hilt = null, earPin = null, rodFx = null, whiskTail = null, leftFingerFx = null, superArmorFx = null;
-  if (L.gourd || L.atkStyle === "gourd" || L.atkStyle === "sword") {
+  if (L.gourd || L.swordBox || L.atkStyle === "gourd" || L.atkStyle === "sword") {
     // 左手并指剑诀灵芒（剑修/养剑葫掐诀与剑指发招时在指尖绽放流光与微星环）
     const fc = (L.gourd && L.gourd.sword) || L.blade || 0x8be8ff;
     leftFingerFx = new THREE.Group();
@@ -793,7 +813,7 @@ export function makeHumanoid(kind, over) {
     tipCore.visible = tipAura.visible = tipRing.visible = false;
     armL.hand.add(leftFingerFx);
   }
-  if (L.atkStyle === "saber" || L.atkStyle === "greatsaber") {
+  if (L.atkStyle === "saber" || L.atkStyle === "greatsaber" || L.atkStyle === "sb_duanyue" || L.atkStyle === "sb_zhenhai") {
     // 刀修挥刀霸体暗金/赤焰罡气护身轮廓（仅攻击霸体期间浮现流转）
     superArmorFx = new THREE.Group();
     superArmorFx.position.y = 0.85;
@@ -1015,6 +1035,7 @@ function demeanor(p, A, T, armed) {
 
 /** 每帧姿态。st = { speed 0..1, attack: {i 第几段, t 0..1} | null, dash, hurt, dead, cast, sit, aim 0..1,
  *  armed 拔剑, talk 在对话中, speak 正在说话, look 头部偏转（弧度） } */
+const SPIRIT_POSES = { sb_duanyue: "greatsaber", sb_qingming: "sword", sb_bihai: "sword", sb_wuya: "gourd", sb_longhun: "staff_cast", sb_zhenhai: "fist" };
 export function animateHumanoid(A, dt, st) {
   const L = A.look, sp = st.speed || 0;
   A.t += dt * (0.6 + sp * 1.4); A.clock += dt;
@@ -1106,7 +1127,7 @@ export function animateHumanoid(A, dt, st) {
     p.lean = lerp(p.lean, -0.1, k); p.bob += k * 0.05; p.mouth = Math.max(p.mouth, k * 0.4);
   }
   if (st.attack) {         // 三段攻势：剑/刀/拳/法各有发力动作（wy>0 外展避头、转腰避胸腹裙摆、悬锋避地）
-    const a = clamp01(st.attack.t), i = st.attack.i, style = L.atkStyle || "sword";
+    const a = clamp01(st.attack.t), i = st.attack.i, style = SPIRIT_POSES[L.atkStyle] || L.atkStyle || "sword";
     const wind = clamp01(a / 0.28), hit = clamp01((a - 0.28) / 0.3), rec = clamp01((a - 0.58) / 0.42);
     if (style === "fist") {
       // 体修专属五段贴身武道：寸拳直轰 → 拧腰摆拳 → 铁山靠沉肩顶肘 → 旋身提膝鞭腿 → 跃空双拳崩山震地！
@@ -1422,6 +1443,16 @@ export function animateHumanoid(A, dt, st) {
       p.rsx = rsx; p.rsz = rsz; p.rex = -0.18; p.rez = 0; p.tw = tw; p.wx = wx; p.wy = wy; p.wz = wz; p.lean = lean;
       p.lhx = lerp(p.lhx, 0.35, 0.8); p.rhx = lerp(p.rhx, -0.3, 0.8); p.lk = lerp(p.lk, 0.3, 0.8); p.rk = lerp(p.rk, 0.2, 0.8);
     }
+    // 神兵动作叠层：保留原有持械约束，按命中段调整肩肘、腰胯和重心。
+    const pulse = Math.sin(a * Math.PI);
+    switch (L.atkStyle) {
+      case "sb_duanyue": p.lean += pulse * .18; p.by += pulse * (i === 2 ? .25 : -.08); p.tw += pulse * (i === 1 ? -.5 : .15); break;
+      case "sb_qingming": p.lsx -= pulse * (i === 1 ? 1.2 : .4); p.lean += pulse * (i === 2 ? .34 : .12); p.tw += pulse * (i === 3 ? .68 : -.22); break;
+      case "sb_bihai": p.rsz += Math.sin(a * Math.PI * 2) * .35; p.by += pulse * (i === 3 ? .28 : .08); p.tw -= pulse * .24; break;
+      case "sb_wuya": p.lsz -= pulse * (.18 + i * .14); p.rsz += pulse * .46; p.lsx -= pulse * .28; break;
+      case "sb_longhun": p.lsx -= pulse * .58; p.wx += pulse * (i === 2 ? -.38 : .25); p.by += pulse * .14; break;
+      case "sb_zhenhai": p.by -= pulse * .075; p.lean += pulse * (i === 2 ? .38 : .12); p.lex -= pulse * .36; break;
+    }
   }
   if (st.dash) {           // 闪身：前倾、手臂外展后掠；长杆平置身体右侧外方，单手刀剑向后外侧水平平掠，零插地零穿胸头
     const k = Math.sin(clamp01(st.dash) * Math.PI);
@@ -1562,7 +1593,7 @@ export function animateHumanoid(A, dt, st) {
   if (A.leftFingerFx) {
     // 左手剑指灵芒：养剑葫/剑修发招或掐诀时璀璨绽放，待机时收敛
     const lf = A.leftFingerFx.userData;
-    const active = !!(st.cast || (st.attack && (L.atkStyle === "gourd" || L.atkStyle === "sword")));
+    const active = !!(st.cast || (st.attack && (L.swordBox || L.atkStyle === "gourd" || L.atkStyle === "sword")));
     const kGlow = st.attack ? Math.sin(clamp01(st.attack.t) * Math.PI) : (st.cast ? Math.sin(clamp01(st.cast) * Math.PI) : 0);
     const show = active && kGlow > 0.06 && !st.sit && !st.dead;
     lf.core.visible = lf.aura.visible = lf.ring.visible = show;

@@ -1,5 +1,5 @@
 // 开放世界扩展模块：跨章暗线（地底龙吟 / 暗账迷云）、NPC 衍生关系线（韩山×柳三娘夫妻与酒剑仙、赵大川武道、王屠户×苏婉娘、林远遗札、演武与论道）及野外自由奇遇点。
-import { ITEMS, bagCount, bagAdd } from "./items.js";
+import { bagCount, bagAdd } from "./items.js";
 import { EQUIP, STYLES, grantGear, hasGear, curStyleId, ensureEquip } from "./equip.js";
 import { timeOf } from "./daytime.js";
 import { RUYI_NPCS, RUYI_QUESTS, buildRuyiTalk, injectRuyiNpcOps, ruyiWorldSpots } from "./ruyi.js";
@@ -66,7 +66,7 @@ export function buildOpenTalk(G) {
   const base = {
     wts(S, A) {
       const who = "王铁山";
-      const ops = [["开炉锻造 / 选购百兵", () => setTimeout(() => G.EQ.openForge(), 0)]];
+      const ops = [["开炉锻造 / 选购百兵", () => G.defer(() => G.EQ.openForge(), 0)]];
       if (q(S, "sq_han") === 1 && !S.flags.hanReforged) {
         ops.unshift(["请王师傅替韩山重铸裂剑（凡铁×2）", () => {
           if (bagCount(S, "iron") < 2) return A.say(who, ["（他拿火钳敲了敲铁砧）韩山那把破铁剑？剑脊断了半寸，至少得两块好凡铁补胎。镇西墙外北边的猎户矿棚就有铁矿露头，去敲两块来！"]);
@@ -662,6 +662,7 @@ export function openWorldSpots(G) {
       });
     }
   }
+  if (G.mapId === "sea" || G.mapId === "penglai") out.push(...G.C3.spots());
   out.push(...ruyiWorldSpots(G, () => { ensureEquip(G.S); grantGear(G.S, "w_ruyi", true); G.onEquipChange(); }));
   return out;
 }

@@ -1,11 +1,11 @@
 // 特效系统：方块粒子池 + 程序化 3D 特效建模 + 2.5D 像素化 Shader + Google Flow 6 套云端资产 + HD-2D 瞬时点光源池 + 渡劫天象调度器
-import { THREE, LAYER_FX, glowMat } from "./gfx.js";
+import { THREE, LAYER_FX, glowMat, disposeTree } from "./gfx.js";
 import {
   getSlashArcGeo, getPillarGeo, getVortexGeo, getDomeGeo,
   getConeShockGeo, getRuneDiscGeo, getQuadGeo, getSwordBladeGeo,
   createLightningBoltGeo, getTribulationCloudGeo, getOrbGeo,
   getSpiralConeGeo, getCrescentWaveGeo, getBaguaFrameGeo,
-  getIceSpikeClusterGeo, getLotusRingGeo, getRockChunkGeo
+  getRockChunkGeo
 } from "./vfx-meshes.js";
 import {
   createFlowScrollMat, createRuneCircleMat, createFlipbookMat,
@@ -13,7 +13,7 @@ import {
 } from "./vfx-shaders.js";
 
 const MAXP = 700;
-const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _p = new THREE.Vector3(), _c = new THREE.Color(), _e = new THREE.Euler();
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _p = new THREE.Vector3(), _c = new THREE.Color(), _c2 = new THREE.Color(), _e = new THREE.Euler();
 
 /** 全部 Google Flow 云端生成并经 tools/flow-to-spritesheet.py 转换的像素资产清单（总计 91.5 KB） */
 export const VFX_ASSETS = {
@@ -125,11 +125,11 @@ export class Fx {
   }
 
   /** 注册一个带生命周期的 Shader/Mesh 特效 */
-  spawnMesh(mesh, { life = 0.4, billboard = false, disposeGeo = false, update = null } = {}) {
+  spawnMesh(mesh, { life = 0.4, billboard = false, disposeGeo = false, sharedGeo = false, update = null } = {}) {
     mesh.layers.set(LAYER_FX);
     mesh.frustumCulled = false;
     this.scene.add(mesh);
-    const fx = { m: mesh, t: 0, life, billboard, disposeGeo, update };
+    const fx = { m: mesh, t: 0, life, billboard, disposeGeo, sharedGeo, update };
     this.meshFx.push(fx);
     return fx;
   }
@@ -737,7 +737,7 @@ export class Fx {
     geo.setIndex(idx);
     const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
     m.frustumCulled = false; m.layers.set(LAYER_FX); this.scene.add(m);
-    const tr = { m, tipObj, rootObj, n, pts: [], on: false, color: new THREE.Color(color) };
+    const tr = { m, tipObj, rootObj, n, pts: [], pool: Array.from({ length: n }, () => [new THREE.Vector3(), new THREE.Vector3()]), on: false, color: new THREE.Color(color) };
     this.trails.push(tr);
     return tr;
   }
@@ -951,7 +951,7 @@ export class Fx {
 
     // 0. 推进确定性延时事件（渡劫三幕连环天雷）与天色调制衰减
     for (let i = this.timers.length - 1; i >= 0; i--) {
-      const tm = this.timers[i];
+      const tm = this.timers[i]; if (!tm) continue;
       tm.t -= dt;
       if (tm.t <= 0) {
         this.timers.splice(i, 1);
@@ -973,7 +973,7 @@ export class Fx {
 
     // 2. 更新程序化 3D Mesh & Shader & Flipbook 特效
     for (let i = this.meshFx.length - 1; i >= 0; i--) {
-      const f = this.meshFx[i];
+      const f = this.meshFx[i]; if (!f) continue;
       f.t += dt;
       const k = Math.min(1, f.t / f.life);
       const u = f.m.material?.uniforms;
@@ -983,22 +983,8 @@ export class Fx {
       }
       if (f.billboard && cam) f.m.quaternion.copy(cam.quaternion);
       if (f.update) f.update(f, k, dt);
-      if (k >= 1) {
-        this.scene.remove(f.m);
-        if (f.m.isGroup) {
-          const shared = !!f.sharedGeo;
-          f.m.traverse((ch) => {
-            if (!ch.isMesh) return;
-            if (!shared && f.disposeGeo && ch.geometry) ch.geometry.dispose();
-            if (ch.material) {
-              if (Array.isArray(ch.material)) ch.material.forEach((mm) => mm.dispose());
-              else ch.material.dispose();
-            }
-          });
-        } else {
-          if (f.disposeGeo && f.m.geometry) f.m.geometry.dispose();
-          if (f.m.material) f.m.material.dispose();
-        }
+      if (k >= 1 && this.meshFx[i] === f) {
+        disposeTree(f.m, f.disposeGeo && !f.sharedGeo);
         this.meshFx.splice(i, 1);
       }
     }
@@ -1034,7 +1020,7 @@ export class Fx {
       const k = p.t / p.life, s = p.size * (p.shrink ? 1 - k * k : 1) * (p.grow ? 1 + k * p.grow : 1);
       _e.set(p.rot, p.rot * 0.7, 0); _q.setFromEuler(_e);
       _m.compose(_p.set(p.x, p.y, p.z), _q, _s.set(s, s, s));
-      _c.set(p.color); if (p.color2) _c.lerp(new THREE.Color(p.color2), k);
+      _c.set(p.color); if (p.color2) _c.lerp(_c2.set(p.color2), k);
       if (p.glow) { if (ng < MAXP) { const f = p.fade === false ? 1 : 1 - k; _c.multiplyScalar(f); this.glow.setMatrixAt(ng, _m); this.glow.setColorAt(ng, _c); ng++; } }
       else if (ns < MAXP) { this.solid.setMatrixAt(ns, _m); this.solid.setColorAt(ns, _c); ns++; }
     }
@@ -1065,8 +1051,11 @@ export class Fx {
 
     // 6. 刀光条带
     for (const tr of this.trails) {
-      if (tr.on) { const a = new THREE.Vector3(), b = new THREE.Vector3(); tr.tipObj.getWorldPosition(a); tr.rootObj.getWorldPosition(b); tr.pts.unshift([a, b]); if (tr.pts.length > tr.n) tr.pts.pop(); }
-      else if (tr.pts.length) tr.pts.pop();
+      if (tr.on) {
+        const pair = tr.pts.length === tr.n ? tr.pts.pop() : tr.pool.pop();
+        tr.tipObj.getWorldPosition(pair[0]); tr.rootObj.getWorldPosition(pair[1]); tr.pts.unshift(pair);
+      } else if (tr.pts.length) tr.pool.push(tr.pts.pop());
+      else { tr.m.visible = false; continue; }
       const pos = tr.m.geometry.attributes.position.array, col = tr.m.geometry.attributes.color.array, L = tr.pts.length;
       for (let i = 0; i < tr.n; i++) {
         const pt = tr.pts[Math.min(i, L - 1)], f = L > 1 && i < L ? 1 - i / L : 0, o = i * 6;
@@ -1079,7 +1068,7 @@ export class Fx {
 
     // 7. 飞行物（飞剑 / 火球 / 箭矢）
     for (let i = this.objs.length - 1; i >= 0; i--) {
-      const p = this.objs[i];
+      const p = this.objs[i]; if (!p) continue;
       if (p.delay > 0) {
         p.delay -= dt;
         if (p.delay <= 0) { p.g.visible = true; if (p.onLaunch) p.onLaunch(p); }
@@ -1136,38 +1125,37 @@ export class Fx {
         if (Math.random() < 0.9) this.add({ x: p.g.position.x, y: p.g.position.y, z: p.g.position.z, vx: (Math.random() - 0.5) * 1.2, vy: 0.8, vz: (Math.random() - 0.5) * 1.2, life: 0.28, size: 0.15, color: 0xffbe3b, color2: 0xd83214, glow: 1, shrink: true });
       }
       const dead = p.t > p.life || (p.hitTest && p.hitTest(p.g.position.x, p.g.position.z, p));
-      if (dead) {
-        this.scene.remove(p.g);
-        const shared = !!p.g.userData.sharedGeo;
-        const ownList = p.g.userData.ownToruses || [];
-        for (const tm of ownList) if (tm.geometry) tm.geometry.dispose();
-        p.g.traverse((o) => {
-          if (!shared && o.geometry) o.geometry.dispose();
-          if (o.material) {
-            if (Array.isArray(o.material)) o.material.forEach((mm) => mm.dispose());
-            else o.material.dispose();
-          }
-        });
+      if (dead && this.objs[i] === p) {
+        disposeTree(p.g);
         this.objs.splice(i, 1);
       }
     }
   }
 
-  clearProjectiles() {
-    for (const p of this.objs) {
-      this.scene.remove(p.g);
-      const shared = !!p.g.userData.sharedGeo;
-      const ownList = p.g.userData.ownToruses || [];
-      for (const tm of ownList) if (tm.geometry) tm.geometry.dispose();
-      p.g.traverse((o) => {
-        if (!shared && o.geometry) o.geometry.dispose();
-        if (o.material) {
-          if (Array.isArray(o.material)) o.material.forEach((mm) => mm.dispose());
-          else o.material.dispose();
-        }
-      });
+  cancelAttacks() {
+    this.timers.length = 0;
+    for (let i = this.objs.length - 1; i >= 0; i--) {
+      if (this.objs[i].hostile) continue;
+      disposeTree(this.objs[i].g); this.objs.splice(i, 1);
     }
+  }
+
+  clearProjectiles() {
+    for (const p of this.objs) disposeTree(p.g);
     this.objs.length = 0;
+  }
+
+  // 可能在命中回调中触发切图或切磋结束，先撤销回调，再释放特效。
+  reset() {
+    this.timers.length = 0;
+    this.clearProjectiles();
+    for (const f of this.meshFx) disposeTree(f.m, f.disposeGeo && !f.sharedGeo);
+    for (const r of this.rings) { disposeTree(r.m); disposeTree(r.edge); }
+    this.meshFx.length = this.rings.length = this.P.length = this.solid.count = this.glow.count = 0;
+    for (const tr of this.trails) { tr.on = tr.m.visible = false; tr.pool.push(...tr.pts); tr.pts.length = 0; }
+    for (const rb of this.ribbons) { rb.pts.length = 0; rb.m.visible = false; }
+    for (const s of this.lights) s.light.intensity = s.life = 0;
+    this.skyMod.flash = this.skyMod.darkT = this.skyMod.goldT = 0;
   }
 
   /* ---------- 环境粒子（每帧按概率发射） ---------- */

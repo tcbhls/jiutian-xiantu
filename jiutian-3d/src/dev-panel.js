@@ -1,3 +1,4 @@
+import { SPECIAL_WEAPONS } from "./special-weapons.js";
 // 开发期内置可视化【天道调试台（GM 面板）】：一键跳章节节点、六流派与如意棒 1~4 阶秒切、全地标瞬移、无敌/零CD/昼夜切换、召唤 Boss 木桩与三槽快照。
 // 呼出方式：① 右上角「调试」按钮；② 键盘 `~`（反引号）或 `F2`；③ 连点左上角主角头像 3 次（即使隐藏了按钮也可随时唤出）。
 import { REALMS, FOES } from "./data.js";
@@ -47,13 +48,30 @@ function buildPreset(G, id) {
     const sc = sectInit(S); sc.joined = 1; sc.rank = 2; sc.st = 220; sc.sc = 180;
     S.ruyi = 3; ensureEquip(S); grantGear(S, "a_zixiao_robe", true); grantGear(S, "w_ruyi", true); grantGear(S, "b_jade", true);
     S.map = "sect"; S.x = 0; S.z = -3.2; unlockBasicMats();
+  } else if (id === "ch3_sea" || id === "ch3_reef" || id === "ch3_boss") {
+    const reef = id === "ch3_reef", boss = id === "ch3_boss";
+    S.time = 300; S.clock = DAY_LEN * (reef || boss ? .82 : .32); S.realm = boss ? 12 : 9;
+    S.hp = S.mp = 999; S.pot = 12; S.coin = 1600;
+    S.map = reef ? "penglai" : "sea"; S.x = reef ? 0 : boss ? -10 : 7; S.z = reef ? 10.5 : boss ? 21 : 2.5;
+    S.q = { m1:"done",m2:"done",m3:"done",m4:"done",c2m1:"done",c2m2:"done",c2m3:"done",c2m4:"done",c3m1:reef || boss ? "done" : 0 };
+    S.flags = { chapter1:1,chapter2:1,fly:1,gate_金丹:1,ycs:1,bossDead:1,smDead:1,master:1,gotS2:1,gotS3:1,
+      duelWon:1,cellarMet:1,art_sword:1,art_mage:1,art_rod:1,art_body:1 };
+    unlockBasicMats(); Object.assign(sectInit(S),{joined:1,rank:2,st:260,sc:180});
+    S.ruyi = 3; ensureEquip(S);
+    for (const item of ["w_hanyu","w_chitong_saber","w_peach_staff","w_zhu_gourd","w_iron_fist","a_sect_robe"]) grantGear(S,item,item === "w_hanyu" || item === "a_sect_robe");
+    if (reef || boss) {
+      Object.assign(S.flags,{seaArrived:1,c3_stele:1,penglaiOpen:1,c3_metYcs:1});
+      Object.assign(S.bag,{c3_rubbing:1,blood_chisel:1});
+      Object.assign(S.q,{c3m2:"done",c3m3:boss ? "done" : 1});
+    }
+    if (boss) { S.flags.c3_reef = "array"; S.q.c3m4 = 0; S.bag.penglai_token = 1; S.gf.gf_sword_tide = 1; }
   } else if (id === "sandbox_all") {
-    // 档6：全解锁毕业沙盒档（筑基圆满 + 28件全装备 + 如意金箍棒四阶 + 六流派真解 + 五雷御剑 + 东海全开）
+    // 全解锁毕业沙盒档（筑基圆满 + 全装备 + 如意金箍棒四阶 + 六流派真解 + 五雷御剑 + 东海全开）
     S.realm = 8; S.xp = 1000; S.coin = 5000; S.pot = 20;
     S.q = { m1: "done", m2: "done", m3: "done", m4: "done", c2m1: "done", c2m2: "done", c2m3: "done", c2m4: "done", sq_ruyi: "done", c3m1: 0 };
     S.flags = {
       ycs: 1, gotS2: 1, gotS3: 1, fly: 1, bossDead: 1, chapter1: 1, ironDead: 1, duelWon: 1, master: 1, tombSeen: 1, smDead: 1, chapter2: 1,
-      sxcIdRuyi: 1, gotRuyiMat1: 1, gotRuyiMat2: 1, gotRuyiMat3: 1,
+      penglaiOpen: 1, cellarMet: 1, c3_stele: 1, sxcIdRuyi: 1, gotRuyiMat1: 1, gotRuyiMat2: 1, gotRuyiMat3: 1,
       art_sword: 1, art_saber: 1, art_gourd: 1, art_mage: 1, art_body: 1, art_rod: 1
     };
     const sc = sectInit(S); sc.joined = 1; sc.rank = 3; sc.st = 600; sc.sc = 500;
@@ -70,6 +88,11 @@ function buildPreset(G, id) {
 }
 
 /* ---------- 全地图核心测试传送点 ---------- */
+const CH3_PRESETS = [
+  ["ch3_sea","第三章 · 初抵望潮镇","守祠人、阿萤、季无涯与退潮石阶"],
+  ["ch3_reef","第三章 · 蓬莱护礁战与温泉前","直接守阵触发温泉；巡阵或拜访钓叟可保全渔村"],
+  ["ch3_boss","第三章 · 黑潮秘境决战前","直入第五层，测试双阶段与鲲鹏抉择"]
+];
 const TELEPORTS = [
   { n: "青云镇 · 醉仙楼前", map: "town", x: 1.2, z: -2.8 },
   { n: "青云镇 · 东街阿萤卦摊", map: "town", x: 6.4, z: 9.5 },
@@ -90,6 +113,14 @@ const TELEPORTS = [
   { n: "青云山 · 临崖论道亭(莫守拙)", map: "sect", x: 16.5, z: -17.8 },
   { n: "青云山 · 后山荒废洞府(林远遗札)", map: "sect", x: 12.5, z: -40.4, night: 1 },
   { n: "青云山 · 后山剑冢(沈墨/龙煞金髓)", map: "sect", x: 0, z: -48.5, night: 1 },
+  { n:"蓬莱 · 仙岛渡口",map:"penglai",x:0,z:22 },
+  { n:"蓬莱 · 沧海殿",map:"penglai",x:0,z:-10.5 },
+  { n:"蓬莱 · 听潮崖",map:"penglai",x:-15.5,z:-5,night:1 },
+  { n:"蓬莱 · 钓叟孤礁",map:"penglai",x:18.2,z:9.5 },
+  { n:"蓬莱 · 季小满坊市",map:"penglai",x:9.5,z:-3.5 },
+  { n:"蓬莱 · 海眼温泉",map:"penglai",x:-14,z:-24.5 },
+  { n:"蓬莱 · 南岸护礁",map:"penglai",x:0,z:10.5,night:1 },
+  { n:"东海 · 怒潮礁",map:"sea",x:20.5,z:16.5 },
   { n: "东海 · 望潮镇栈桥", map: "sea", x: 7.0, z: 2.5 },
   { n: "东海 · 海中灵礁(四阶定海铁髓)", map: "sea", x: -8.6, z: 18.8 }
 ];
@@ -148,8 +179,11 @@ export function createDevTools(G) {
     const s = buildPreset(G, id);
     s.hp = 9999; s.mp = 9999;
     await G.begin(s);
+    if (G.S === s && id === "ch3_boss") await G.DG.previewTideBoss();
     // 自动收起开局旁白，直接进入可操控状态
-    setTimeout(() => { if (G.ui.dlgOpen) G.ui.closeTalk(true); G.ui.toast("已载入调试节点 · " + label); }, 60);
+    if (G.S !== s) return;
+    if (s.time < 1 && G.ui.dlgOpen) G.ui.closeTalk(true);
+    G.ui.toast("已载入调试节点 · " + label);
   }
 
   /** 标题界面直达节点选择器 */
@@ -163,7 +197,8 @@ export function createDevTools(G) {
       ["ch1_boss", "🔥 第一章决战 · 厉坤营地前", "炼气圆满+二阶盘龙棒，直达南坡营地门口测 Boss"],
       ["ch2_join", "⛰️ 第二章入门 · 青云山演武坪", "刚入青云外门，秒测山上石小锤/演武/论道/丹房/暗账"],
       ["ch2_climax", "⚔️ 第二章高潮 · 问剑台与后山", "筑基初期+三阶如意金箍棒，测切磋秦烈/拜师/夜闯剑冢"],
-      ["sandbox_all", "👑 全解锁毕业沙盒档", "筑基圆满+全28件兵甲法器+四阶齐天棒+御剑五雷+东海全开"]
+      ...CH3_PRESETS,
+      ["sandbox_all", "👑 全解锁毕业沙盒档", "筑基圆满+全兵甲法器+四阶齐天棒+御剑五雷+东海全开"]
     ];
     let body = `<p><small>开发期免重跑剧情：点击任一节点直接建档切入（随时可在游戏右上角「调试」或按 <b>~ / F2</b> 切换流派、瞬移、开无敌）。</small></p>`;
     presets.forEach(([id, title, desc], k) => {
@@ -175,7 +210,7 @@ export function createDevTools(G) {
 
   /** 游戏内 5 标签完整调试台 */
   function openDev(tab = 0) {
-    const S = G.S, P = G.P; if (!S) return;
+    const S = G.S, P = G.P; if (!S || G.busy()) return;
     G.sfx.open();
     const tabNames = ["跳章节点", "流派神兵", "全图瞬移", "作弊木桩", "快照存档"];
     const tabs = tabNames.map((n, i) => [n, () => openDev(i), tab === i]);
@@ -193,7 +228,8 @@ export function createDevTools(G) {
       addBtn("🔥 第一章决战 · 南坡厉坤营地前", "炼气圆满+二阶赤铜盘龙棒，直面首领厉坤", () => applyPreset("ch1_boss", "第一章决战"), "切入");
       addBtn("⛰️ 第二章入门 · 青云山演武坪", "已入青云外门，测山上石小锤/武沧/莫守拙/丹房/暗账迷云", () => applyPreset("ch2_join", "第二章入门"), "切入");
       addBtn("⚔️ 第二章高潮 · 问剑台与子夜剑冢", "筑基初期+内门+三阶如意金箍棒，测秦烈切磋与剑冢沈墨", () => applyPreset("ch2_climax", "第二章高潮"), "切入");
-      addBtn("👑 全解锁毕业沙盒档（推荐试玩）", "筑基圆满+全28件装备+四阶齐天棒+六系真解+御剑五雷全开", () => applyPreset("sandbox_all", "全解锁沙盒"), "切入", true);
+      for (const [id,title,desc] of CH3_PRESETS) addBtn(title,desc,() => applyPreset(id,title),"切入");
+      addBtn("👑 全解锁毕业沙盒档（推荐试玩）", "筑基圆满+全装备+四阶齐天棒+六系真解+御剑五雷全开", () => applyPreset("sandbox_all", "全解锁沙盒"), "切入", true);
     }
 
     if (tab === 1) {
@@ -207,10 +243,18 @@ export function createDevTools(G) {
           G.ui.toast(`已切换至第 ${stg} 阶 · 【${d.n}】`); openDev(1);
         }, cur ? "当前" : "切换", cur);
       });
-      body += `<p style="margin-top:.7em"><b class="tag">其余五大流派毕业武器秒切</b></p>`;
+      body += '<p><b class="tag">六大传世特殊神兵一键秒切试招</b></p>';
+      for (const w of Object.values(SPECIAL_WEAPONS)) {
+        const on = S.eq.w === w.id;
+        addBtn(w.gear.n, w.n + " · Q《" + w.q.n + "》 · E《" + w.e.n + "》", () => {
+          S.realm = Math.max(S.realm, 2); grantGear(S, w.id, true); G.onEquipChange();
+          P.cd1 = P.cd2 = P.cd3 = 0; P.mp = P.maxMp; G.refreshHud();
+          G.ui.toast("器灵觉醒 · " + w.n); openDev(1);
+        }, on ? "当前" : "试招", on);
+      }
+      body += '<p><b class="tag">其余五大流派毕业武器秒切</b></p>';
       for (const [wid, title] of [
-        ["w_qingming", "剑修(4段剑诀) · 名宝【青冥剑】"],
-        ["w_likun_saber", "刀修(双手巨刀) · 首领【厉坤·断岳巨刀】"],
+        ["w_hanyu", "剑修(四段剑诀) · 二阶【寒玉剑】"],
         ["w_chitong_saber", "刀修(单手快刀) · 二阶【赤铜战刀】"],
         ["w_zijin_gourd", "养剑葫(4段剑指) · 二阶【紫金养剑葫】"],
         ["w_leizhu", "纯法修(灵杖天雷) · 二阶【紫霄雷灵杖】"],
@@ -227,12 +271,12 @@ export function createDevTools(G) {
           G.ui.toast(`已切换修行路线 · ${STYLES[it.style].n}（${it.n}）`); openDev(1);
         }, cur ? "当前" : "换装", cur);
       }
-      addBtn("📖 一键领悟并圆满全部 18 门功法 + 打开【功法】配招页", "解锁全功法三重圆满与六系真解（仍严格按当前手持兵刃校验专器技能与通用技）", () => {
+      addBtn("📖 一键领悟并圆满全部功法 + 打开【功法】配招页", "解锁全功法三重圆满与六系真解（仍严格按当前手持兵刃校验专器技能与通用技）", () => {
         if (!S.gf) S.gf = {};
         for (const k of Object.keys(GONGFA)) S.gf[k] = 3;
         for (const sk of ["sword", "saber", "gourd", "mage", "body", "rod"]) S.flags["art_" + sk] = 1;
         S.realm = Math.max(S.realm, 5); G.onEquipChange(); G.refreshHud();
-        G.ui.toast("全部 18 门功法已臻圆满！");
+        G.ui.toast("全部功法已臻圆满！");
         G.ui._isDev = false; G.openMenu("功法");
       }, "全满配招", true);
       addBtn("🎁 一键收入全游戏 28 件武器/护具/法器 + 御剑飞行", "解锁全部衣甲外观、悬浮法器与御剑飞行", () => {
@@ -257,8 +301,8 @@ export function createDevTools(G) {
           G.ui.toast("已瞬移至 · " + tp.n);
         }, "瞬移");
       }
-      body += `<p style="margin-top:.7em"><b class="tag">三大秘境直入测试</b></p>`;
-      for (const [dgId, dgName] of [["cave", "试炼秘境 · 机关傀儡窟"], ["tide", "东海秘境 · 幽冥黑潮渊"], ["heart", "问心秘境 · 心魔劫境"]]) {
+      body += `<p style="margin-top:.7em"><b class="tag">秘境直入测试</b></p>`;
+      for (const [dgId, dgName] of [["puppet", "试炼秘境 · 机关傀儡窟"], ["tide", "东海秘境 · 幽冥黑潮渊"]]) {
         addBtn(dgName, "直接进入秘境第 1 层测试战斗", () => { G.ui._isDev = false; G.ui.closePanel(); G.enterDungeon(dgId); }, "进入");
       }
     }
@@ -360,5 +404,5 @@ export function createDevTools(G) {
     if (dev.infMp) { P.mp = P.maxMp; P.cd1 = 0; P.cd2 = 0; P.cd3 = 0; P.dashCd = 0; P.potCd = 0; }
   }
 
-  return { dev, openDev, openTitlePresets, update, isGod: () => dev.god, speedMul: () => (dev.fast ? 2.4 : 1) };
+  return { dev, applyPreset, buildPreset: id => buildPreset(G,id), openDev, openTitlePresets, update, isGod: () => dev.god, speedMul: () => (dev.fast ? 2.4 : 1) };
 }

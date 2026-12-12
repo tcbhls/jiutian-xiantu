@@ -1,12 +1,13 @@
+import { animateMarine } from "./sea-actors.js";
+import { SEA_WIND, createSeaAI } from "./sea-ai.js";
 // 敌人 AI：闲逛 → 追击 → 蓄力（wind）→ 出手（strike）→ 回到追击；离家太远就回撤回血。
 // 招式按 d.ai 选：melee 近战（d.spin 时会旋斩）/ ranged 弓手 / beast 扑咬 / likun 厉坤 / duelist 秦烈 / shenmo 沈墨。
 // 招式：hit 劈砍 · spin 旋斩 · leap 跃击 · thrust 突刺 · wave 剑气 · tide 黑潮漫地 · summon 召黑影 · shoot 射箭 · bite 扑咬
 import { animateHumanoid, animateWolf } from "./actors.js";
 import { groundH, resolveMove } from "./world.js";
 
-const rnd = (a, b) => a + Math.random() * (b - a);
-const angDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; };
-const WIND = { spin: 0.7, leap: 0.75, thrust: 0.5, wave: 0.6, tide: 0.55, summon: 0.9 };
+import { rnd, angDiff } from "./runtime.js";
+const WIND = { ...SEA_WIND, spin: 0.7, leap: 0.75, thrust: 0.5, wave: 0.6, tide: 0.55, summon: 0.9 };
 const DUR = { spin: 0.42, leap: 0.42, thrust: 0.36, wave: 0.3, tide: 0.32, summon: 0.45, bite: 0.32, shoot: 0.3 };
 
 /** G：{ P, foes, fx, sfx, ui, gfx, hurtPlayer(dmg, fx, fz), spawnFoe(i, at), busy(), safe(m), dlgOpen(), onAggro(f), hazards[] }
@@ -14,11 +15,13 @@ const DUR = { spin: 0.42, leap: 0.42, thrust: 0.36, wave: 0.3, tide: 0.32, summo
 const ATK = (f) => f.d.atk * (f.pow || 1), MHP = (f) => f.mhp || f.d.hp;
 export function createFoeAI(G) {
   const { P, foes, fx, sfx, ui, gfx } = G;
+  const sea = createSeaAI(G, ATK);
   const hazards = [];                        // 黑潮等延时地面伤害：{ x, z, r, t, dmg, color }
 
   function telegraphAt(x, z, r, t) { fx.telegraph(x, groundH(x, z), z, r, t); }
   function pickMove(f, dist) {
     const d = f.d, ph2 = f.phase === 2, r = Math.random();
+    const move = sea.select(f, dist); if (move) return move;
     switch (d.ai) {
       case "ranged": return "shoot";
       case "beast": return "bite";
@@ -38,6 +41,7 @@ export function createFoeAI(G) {
   /** 能不能在当前距离出这一招（决定 chase 阶段何时转入 wind） */
   function reach(f, dist) {
     const d = f.d;
+    if (d.seaAI && f.kind !== "crab") return dist < 9.5;
     if (d.ai === "ranged") return dist < 10;
     if (d.ai === "duelist" || d.ai === "shenmo") return dist < 8.5;
     if (d.ai === "likun") return dist < d.range + 0.25 || dist < 11 && dist > 4;
@@ -46,6 +50,7 @@ export function createFoeAI(G) {
   function beginMove(f, dist) {
     const d = f.d, a = f.a;
     f.state = "wind"; f.t = 0; f.move = dist > d.range + 0.6 && d.ai === "likun" ? "leap" : pickMove(f, dist);
+    f.hitDone = false; sea.wind(f);
     if (f.move === "leap") { f.lx = P.x; f.lz = P.z; telegraphAt(f.lx, f.lz, 2.7, 0.75); sfx.warn(); }
     else if (f.move === "spin") { fx.telegraph(f.x, a.root.position.y, f.z, 3.4, 0.7); sfx.warn(); }
     else if (f.move === "tide") { sfx.warn(); for (let i = 0; i < (f.phase === 2 ? 4 : 3); i++) { const an = Math.random() * 6.283, rr = i === 0 ? 0 : rnd(1.6, 3.2), x = P.x + Math.cos(an) * rr, z = P.z + Math.sin(an) * rr; const life = 1.0 + i * 0.12; fx.abyssTelegraph(x, groundH(x, z), z, 1.9, life); hazards.push({ x, z, r: 1.9, t: life, dmg: ATK(f) * 1.1, color: 0x9a6aff, abyss: 1 }); } }
@@ -54,15 +59,16 @@ export function createFoeAI(G) {
   function doStrike(f) {
     const d = f.d, a = f.a, y = a.root.position.y;
     f.state = "strike"; f.t = 0; f.sx = null; if (f.trail) f.trail.on = true;
+    if (sea.strike(f)) return;
     switch (f.move) {
-      case "shoot": { sfx.arrow(); const ax = Math.sin(f.face), az = Math.cos(f.face); fx.projectile({ kind: "arrow", x: f.x + ax * 0.5, y: y + 1.05, z: f.z + az * 0.5, dx: ax, dz: az, speed: 15, life: 1.3, h: 1.0, hitTest(x, z) { if (!P.dead && Math.hypot(P.x - x, P.z - z) < 0.5) { G.hurtPlayer(ATK(f), x - ax, z - az); return true; } return false; } }); break; }
+      case "shoot": { sfx.arrow(); const ax = Math.sin(f.face), az = Math.cos(f.face); fx.projectile({ hostile: true, kind: "arrow", x: f.x + ax * 0.5, y: y + 1.05, z: f.z + az * 0.5, dx: ax, dz: az, speed: 15, life: 1.3, h: 1.0, hitTest(x, z) { if (!P.dead && Math.hypot(P.x - x, P.z - z) < 0.5) { G.hurtPlayer(ATK(f), x - ax, z - az); return true; } return false; } }); break; }
       case "bite": f.kb = 0; f.jx = Math.sin(f.face) * 11; f.jz = Math.cos(f.face) * 11; sfx.swing(1); break;
       case "thrust": f.kb = 0; f.jx = Math.sin(f.face) * 16; f.jz = Math.cos(f.face) * 16; sfx.dash(); break;
       case "wave": {
         sfx.fly(); const n = d.ai === "shenmo" ? (f.phase === 2 ? 5 : 3) : 1, spread = 0.32;
         for (let i = 0; i < n; i++) {
           const an = f.face + (i - (n - 1) / 2) * spread, ax = Math.sin(an), az = Math.cos(an);
-          fx.projectile({ kind: "sword", x: f.x + ax * 0.6, y: y + 1.0, z: f.z + az * 0.6, dx: ax, dz: az, speed: 13, life: 1.2, h: 1.0, color: d.waveColor || 0xffd27a,
+          fx.projectile({ hostile: true, kind: "sword", x: f.x + ax * 0.6, y: y + 1.0, z: f.z + az * 0.6, dx: ax, dz: az, speed: 13, life: 1.2, h: 1.0, color: d.waveColor || 0xffd27a,
             hitTest(x, z) { if (!P.dead && Math.hypot(P.x - x, P.z - z) < 0.55) { G.hurtPlayer(ATK(f) * 0.8, x - ax, z - az); return true; } return false; } });
         }
         break;
@@ -74,12 +80,27 @@ export function createFoeAI(G) {
     }
   }
 
+  function rage(f) {
+    if (f.phase !== 1) return;
+    const { a, d } = f; f.phase = 2; a.flash = 1;
+    if (f.kind === "tide_avatar") {
+      f.sequence = 0; f.state = "chase"; f.cd = .45; a.nail.visible = true;
+      a.body.scale.setScalar(1.34);
+    }
+    fx.bossRage(f.x,a.root.position.y,f.z,4.2,d.ai === "shenmo" ? "abyss" : "blood");
+    sfx.howl(); sfx.boom(); gfx.shake = .5;
+    if (d.rage) ui.toast(d.rage);
+    if (d.rageTint !== 0) a.mat.color.set(d.rageTint || 0xffc0b0);
+  }
+
   function update(f, dt) {
-    const d = f.d, a = f.a, quad = !!d.quad, anim = quad ? animateWolf : animateHumanoid;
+    const d = f.d, a = f.a, quad = !!d.quad, anim = d.marine ? animateMarine : quad ? animateWolf : animateHumanoid;
     if (f.dead) { f.deadT += dt; anim(a, dt, { dead: f.deadT / 0.5 }); if (f.deadT > 1.6) { a.root.position.y -= dt * 0.6; if (f.deadT > 2.6) G.removeFoe(f); } return; }
     f.hurtT = Math.max(0, f.hurtT - dt); f.cd = Math.max(0, f.cd - dt); f.stun = Math.max(0, f.stun - dt);
+    for (const k of ["rootT", "slowT", "wet", "shock", "airT", "soaked", "weakT"]) if (f[k] > 0) f[k] = Math.max(0, f[k] - dt);
     f.tideCd = (f.tideCd ?? 4) - dt; f.summonCd = (f.summonCd ?? 0) - dt;
-    const dx = P.x - f.x, dz = P.z - f.z, dist = Math.hypot(dx, dz), toP = Math.atan2(dx, dz), home = Math.hypot(f.x - f.hx, f.z - f.hz);
+    const dx = P.x - f.x, dz = P.z - f.z, dist = Math.hypot(dx, dz) || 1e-6, toP = Math.atan2(dx, dz), home = Math.hypot(f.x - f.hx, f.z - f.hz);
+    if (d.seaAI) sea.update(f, dt, dist);
     let mvx = 0, mvz = 0, speed = 0; const st = {};
     const leash = d.leash || (d.boss ? 11 : 12), fast = f.phase === 2 ? (d.ai === "likun" ? 1.25 : 1.15) : 1;
     if (f.kb > 0.05) { mvx += f.kbx * f.kb; mvz += f.kbz * f.kb; f.kb *= Math.pow(0.0005, dt); }
@@ -100,7 +121,7 @@ export function createFoeAI(G) {
       else {
         f.face += angDiff(toP, f.face) * Math.min(1, dt * 9);
         const want = d.ranged ? 6.5 : d.range * 0.82;
-        if (d.ranged) { if (dist < 4) { mvx -= dx / dist * d.spd; mvz -= dz / dist * d.spd; speed = 1; } else if (dist > 8.5) { mvx += dx / dist * d.spd; mvz += dz / dist * d.spd; speed = 1; } }
+        if (d.ranged) { if (dist < 4 && d.ai !== "eel") { mvx -= dx / dist * d.spd; mvz -= dz / dist * d.spd; speed = 1; } else if (dist > 8.5) { mvx += dx / dist * d.spd; mvz += dz / dist * d.spd; speed = 1; } }
         else if (dist > want) { const s = d.spd * fast; mvx += dx / dist * s; mvz += dz / dist * s; speed = 1; }
         for (const o of foes) { if (o === f || o.dead) continue; const ox = f.x - o.x, oz = f.z - o.z, od = Math.hypot(ox, oz); if (od < 1.5 && od > 1e-3) { const k = (1.5 - od) * 5; mvx += ox / od * k; mvz += oz / od * k; } }
         if (f.cd <= 0 && reach(f, dist)) beginMove(f, dist);
@@ -113,7 +134,7 @@ export function createFoeAI(G) {
       else if (f.move === "tide" || f.move === "summon") st.cast = Math.min(0.5, f.t / wt * 0.5);
       else st.attack = { i: f.move === "spin" || f.move === "wave" ? 1 : f.move === "leap" || d.boss && f.move === "hit" ? 2 : 0, t: (f.t / wt) * 0.27 };
       if (f.move === "leap") { const k = f.t / wt; const sx = f.sx == null ? (f.sx = f.x, f.sz = f.z, f.x) : f.sx; f.x = sx + (f.lx - sx) * k * k; f.z = f.sz + (f.lz - f.sz) * k * k; a.root.position.y = groundH(f.x, f.z) + Math.sin(k * Math.PI) * 2.4; f.face = Math.atan2(f.lx - f.x, f.lz - f.z) || f.face; }
-      if (f.t >= wt) doStrike(f);
+      if (f.t >= wt) { doStrike(f); if (f.removed || f.dead) return; }
     } else if (f.state === "strike") {
       f.t += dt; const dur = DUR[f.move] || (d.boss ? 0.42 : 0.34);
       if (f.move === "bite" || f.move === "thrust") { mvx += f.jx * (1 - f.t / dur); mvz += f.jz * (1 - f.t / dur); }
@@ -126,26 +147,37 @@ export function createFoeAI(G) {
         else if (f.move === "spin") { hit = dist < 3.4; mul = 1.25; fx.bossSpinSlash(f.x, a.root.position.y, f.z, 3.5, d.ai === "shenmo" ? "abyss" : "blood"); f.hitDone = true; }
         else if (f.move === "thrust") { hit = dist < 1.1; mul = 1.2; if (hit || f.t > dur * 0.85) f.hitDone = true; }
         else { hit = dist < d.range + 0.35 && Math.abs(angDiff(toP, f.face)) < 1.0; if (hit || f.t > dur * 0.6) f.hitDone = true; }
-        if (hit) G.hurtPlayer(ATK(f) * mul, f.x, f.z);
+        if (hit) G.hurtPlayer(ATK(f) * mul, f.x, f.z, f);
+        if (f.removed || f.dead) return;
       }
       if (f.t >= dur) { f.state = "chase"; f.hitDone = false; f.cd = d.cd * rnd(0.8, 1.2) * (f.phase === 2 ? 0.7 : 1); if (f.trail) f.trail.on = false; }
     }
+    if (P.dead || f.removed || f.dead) return;
     // 二阶段（首领 / 切磋对手）
     if ((d.boss || d.phase2) && f.phase === 1 && f.hp < MHP(f) * (d.phase2 || 0.5)) {
-      f.phase = 2; a.flash = 1;
-      fx.bossRage(f.x, a.root.position.y, f.z, 4.2, d.ai === "shenmo" ? "abyss" : "blood"); sfx.howl(); sfx.boom(); gfx.shake = 0.5;
-      if (d.rage) ui.toast(d.rage); if (d.rageTint !== 0) a.mat.color.set(d.rageTint || 0xffc0b0);
+      rage(f);
     }
-    const pos = { x: f.x, z: f.z }; if (!(f.state === "wind" && f.move === "leap")) { resolveMove(pos, f.x + mvx * dt, f.z + mvz * dt, d.r * 0.8); f.x = pos.x; f.z = pos.z; a.root.position.y += (groundH(f.x, f.z) - a.root.position.y) * Math.min(1, dt * 16); }
+    const control = f.rootT > 0 ? 0 : f.slowT > 0 ? .42 : 1;
+    mvx *= control; mvz *= control;
+    if (!(f.state === "wind" && f.move === "leap")) {
+      const x = f.x, z = f.z, r = d.r*.8;
+      resolveMove(f,x+mvx*dt,z+mvz*dt,r);
+      // 正对阵柱时沿切线让一步，避免追击向量被圆形碰撞逐帧抵消。
+      if (f.state === "chase" && speed && control && Math.hypot(f.x-x,f.z-z) < .1*Math.hypot(mvx,mvz)*dt) {
+        resolveMove(f,x+mvz*dt,z-mvx*dt,r);
+      }
+      a.root.position.y += (groundH(f.x, f.z) - a.root.position.y) * Math.min(1, dt * 16);
+    }
+    if (f.airT > 0) a.root.position.y = groundH(f.x, f.z) + 1.45 * Math.sin(Math.PI * f.airT / f.airMax);
     a.root.position.x = f.x; a.root.position.z = f.z; a.root.rotation.y = f.face; f.y = a.root.position.y;
     st.speed = speed; if (f.hurtT > 0) st.hurt = f.hurtT / 0.22; if (d.boss || f.duel) st.armed = true;
     anim(a, dt, st);
-    f.label.on = f.state !== "idle" || f.hp < MHP(f); if (d.boss || f.duel) { f.label.on = false; if (f.state !== "idle" && f.state !== "return") ui.boss(d.n, f.hp / MHP(f)); else if (!f.duel) ui.boss(null); }
+    f.label.on = f.state !== "idle" || f.hp < MHP(f); if ((d.boss || f.duel) && !f.dead && !f.removed) { f.label.on = false; if (f.state !== "idle" && f.state !== "return") ui.boss(d.n, f.hp / MHP(f)); else if (!f.duel) ui.boss(null); }
   }
 
   function updateHazards(dt) {
     for (let i = hazards.length - 1; i >= 0; i--) {
-      const h = hazards[i]; h.t -= dt;
+      const h = hazards[i]; if (!h) continue; h.t -= dt;
       if (h.t <= 0) {
         hazards.splice(i, 1);
         const hy = groundH(h.x, h.z);
@@ -155,5 +187,5 @@ export function createFoeAI(G) {
       }
     }
   }
-  return { update, updateHazards, hazards };
+  return { update, updateHazards, hazards, rage };
 }

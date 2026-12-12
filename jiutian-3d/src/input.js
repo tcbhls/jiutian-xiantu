@@ -7,7 +7,7 @@ export class Input {
     this.touchId = null; this.enabled = false;
     const pad = document.getElementById("pad"), stick = document.getElementById("stick"), knob = document.getElementById("knob");
     this.pad = pad; this.stick = stick; this.knob = knob;
-    const R = () => stick.offsetWidth / 2;
+    const R = () => Math.max(1, stick.offsetWidth / 2);
     const place = (x, y) => { const r = pad.getBoundingClientRect(); stick.style.left = (x - r.left) + "px"; stick.style.top = (y - r.top) + "px"; };
     const move = (x, y) => {
       const r = stick.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, rad = R();
@@ -32,7 +32,11 @@ export class Input {
     const KM = { KeyJ: "atk", KeyK: "dash", Space: "dash", KeyQ: "s1", KeyE: "s2", KeyU: "s3", KeyV: "fly", KeyR: "pot", KeyF: "use", Enter: "use", Escape: "menu", KeyM: "menu" };
     addEventListener("keydown", (e) => { if (e.repeat) return; this.keys[e.code] = true; const n = KM[e.code]; if (n) { this.pressed[n] = true; this.held[n] = true; } if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) e.preventDefault(); });
     addEventListener("keyup", (e) => { this.keys[e.code] = false; const n = KM[e.code]; if (n) this.held[n] = false; });
-    addEventListener("blur", () => { this.keys = {}; this.held = {}; end(); });
+    this.reset = () => {
+      this.keys = {}; this.held = {}; this.pressed = {}; end();
+      for (const b of document.querySelectorAll(".ab.down")) b.classList.remove("down");
+    };
+    addEventListener("blur", this.reset);
     addEventListener("contextmenu", (e) => e.preventDefault());
   }
   /** 返回屏幕空间的移动向量（x 右, y 下），长度 ≤ 1 */
@@ -44,5 +48,5 @@ export class Input {
     return [x, y];
   }
   take(name) { const v = !!this.pressed[name]; this.pressed[name] = false; return v; }
-  endFrame() { this.pressed = {}; }
+  endFrame() { for (const key in this.pressed) this.pressed[key] = false; }
 }

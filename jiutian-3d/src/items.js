@@ -1,6 +1,13 @@
 // 物品与行囊（对照文字版 data/items.js）：灵草 h / 矿 o / 妖丹 c / 丹药 d / 秘籍 b / 雅物 g / 线索与杂物 m。
 // 回春丹沿用 S.pot 计数（快捷栏），青灵草沿用 S.herb，其余放 S.bag = { 物品id: 数量 }。
 export const ITEMS = {
+  c3_rubbing: { n: "剑纹残碑拓片", cat: "m", tier: 3, svg: "scroll", d: "海底石阶拓下的青云初代剑纹。" },
+  blood_chisel: { n: "半截血纹铁钎", cat: "m", tier: 3, svg: "ore_red", d: "血煞暗探凿毁盟阵的证物。" },
+  penglai_token: { n: "蓬莱镇海盟印", cat: "m", tier: 3, svg: "jade", d: "护礁一战所授，开启灵礁下的幽冥黑潮秘境。" },
+  blood_nail: { n: "蚀脉血阵钉", cat: "m", tier: 3, svg: "ember_gold", d: "刻有血罗鬼纹与中州阵槽，带回沧海殿辨认。" },
+  wuya_box_item: { n: "无涯古剑匣", cat: "m", tier: 3, svg: "disc", d: "三十六道生死剑痕。交给蓬莱坊市的季小满。" },
+  tide_order: { n: "蓬莱听潮令", cat: "m", tier: 3, svg: "jade", d: "两仪旧盟的信物。" },
+  alliance_letter: { n: "海盟密函", cat: "m", tier: 3, svg: "scroll", d: "带回中州，追查血阵钉的铸造者。" },
   pot:       { n: "回春丹", cat: "d", tier: 1, d: "回复 45% 气血。快捷栏「丹」即可服用。", price: 20 },
   jiling:    { n: "聚灵丹", cat: "d", tier: 1, d: "灵力回满。", use: "mp", price: 30 },
   peiyuan:   { n: "培元丹", cat: "d", tier: 1, d: "服下增长修为（约当前境界所需的一成半）。", use: "xp", price: 60 },

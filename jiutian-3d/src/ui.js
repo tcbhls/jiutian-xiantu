@@ -10,7 +10,7 @@ export class UI {
     this.world = $("#world"); this.dlg = $("#dlg"); this.mask = $("#mask"); this.panel = $("#panel");
     this.dlgOpen = false; this.panelOpen = false; this._zoneT = null;
     this.rescale(); addEventListener("resize", () => this.rescale());
-    this.dlg.addEventListener("pointerdown", (e) => { if (e.target.closest(".op")) return; this.advance(); e.preventDefault(); });
+    this.dlg.addEventListener("click", (e) => { if (e.target.closest(".op")) return; this.advance(); e.preventDefault(); });
     // 对话头像：portraitFor(说话人) → 高清立绘 { sprite, img, ... } 或 3D 三帧 { idle, talk, blink }
     this.portraitFor = null; this._face = null; this._faceK = ""; this._heroFace = null;
     this.faceBox = this.dlg.querySelector(".face"); this.faceCv = this.faceBox.querySelector("canvas");
@@ -99,9 +99,33 @@ export class UI {
   setClock(text) { const c = $("#clock"); if (c._t !== text) { c._t = text; c.textContent = text; } }
   setPot(n) { $("#pot-n").textContent = "×" + n; $("#b-pot").classList.toggle("off", n <= 0); }
   setQuest(html) { const q = $("#quest"); q.innerHTML = html; q.style.visibility = html ? "" : "hidden"; }
-  setCd(id, k) { const c = $(id + " .cd"); if (c) c.style.height = Math.round(Math.max(0, Math.min(1, k)) * 100) + "%"; }
-  setUse(text) { const b = $("#b-use"); if (!text) { b.classList.add("hide"); return; } b.classList.remove("hide"); if (b._t !== text) { b._t = text; b.innerHTML = `<small class="key">F</small>${text}`; } }
-  boss(name, k) { this.show("#boss", name != null); $("#quest").style.opacity = name != null ? "0" : ""; /* 首领血条出现时让出任务栏的位置 */ if (name != null) { $("#boss-n").textContent = name; $("#boss-hp").style.width = Math.max(0, k * 100) + "%"; } }
+  setCd(id, k) {
+    const cache = this._cdNodes ||= Object.create(null);
+    const c = cache[id] ||= $(id + " .cd");
+    const pct = Number.isFinite(k) ? Math.round(Math.max(0, Math.min(1,k)) * 100) : 0;
+    if (c && c._pct !== pct) { c._pct = pct; c.style.height = pct + "%"; }
+  }
+  setUse(text) {
+    const b = $("#b-use");
+    if (b._t === text) return;
+    b._t = text; b.classList.toggle("hide", !text);
+    if (text) b.innerHTML = `<small class="key">F</small>${text}`;
+  }
+  boss(name, k) {
+    const visible = name != null;
+    if (this._boss !== name) {
+      this._boss = name;
+      this.show("#boss", visible);
+      $("#quest").style.opacity = visible ? "0" : "";
+      $("#boss-n").textContent = name || "";
+    }
+    const pct = visible && Number.isFinite(k) ? Math.max(0,Math.min(100,k*100)) : 0;
+    if (pct !== this._bossPct) { this._bossPct = pct; $("#boss-hp").style.width = pct+"%"; }
+  }
+  clearCombat() {
+    this.boss(null); this.setUse(null);
+    for (let i=this.labels.length-1; i>=0; i--) if (this.labels[i].once) this.removeLabel(this.labels[i]);
+  }
   toast(text) { const t = el("div", "toast pn dark", text); $("#toasts").appendChild(t); setTimeout(() => t.remove(), 2600); while ($("#toasts").children.length > 4) $("#toasts").firstChild.remove(); }
   zone(name, sub) { const z = $("#zone"); z.innerHTML = name + (sub ? `<small>${sub}</small>` : ""); z.classList.add("on"); clearTimeout(this._zoneT); this._zoneT = setTimeout(() => z.classList.remove("on"), 2400); }
   fade(on) { $("#fade").classList.toggle("on", on); return new Promise((r) => setTimeout(r, 520)); }
@@ -122,7 +146,7 @@ export class UI {
     this._i++;
     if (this._i >= this._lines.length) { this.closeTalk(); return; }
     if (!first) sfx.ui();
-    const full = this._full = this._lines[this._i]; let n = 0; tx.textContent = ""; more.style.visibility = "hidden"; opsEl.innerHTML = "";
+    const full = this._full = this._lines[this._i]; let n = 0; tx.textContent = ""; tx.scrollTop = 0; more.style.visibility = "hidden"; opsEl.innerHTML = "";
     const narr = /^（[^）]*）$/.test(full);            // 整句是动作描写时不动嘴
     this._typing = setInterval(() => { n += 2; tx.textContent = full.slice(0, n); if (n % 6 === 0) sfx.talk(); if (!narr) this._drawFace(Math.floor(n / 6) % 2 ? "talk" : "idle"); if (n >= full.length) { clearInterval(this._typing); this._typing = null; this._drawFace("idle"); this._afterLine(); } }, 28);
   }
@@ -130,7 +154,20 @@ export class UI {
     const more = this.dlg.querySelector(".more"), opsEl = this.dlg.querySelector(".ops"), last = this._i >= this._lines.length - 1;
     if (last && this._ops && this._ops.length) {
       more.style.visibility = "hidden";
-      for (const [label, fn] of this._ops) { const b = el("button", "op", label); b.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); sfx.ui(); this._ops = null; opsEl.innerHTML = ""; const end = this._end; this._end = null; this.closeTalk(true); if (fn) fn(); else if (end) end(); }); opsEl.appendChild(b); }
+      // 长选项列表允许触控滚动，抬手确认点击后才执行，避免拖动时误选剧情。
+      opsEl.scrollTop = 0;
+      for (const [label, fn] of this._ops) {
+        const b = el("button", "op", label);
+        b.addEventListener("click", (e) => {
+          if (!this.dlgOpen || !opsEl.contains(b)) return;
+          e.preventDefault(); e.stopPropagation(); sfx.ui();
+          const end = this._end;
+          this._ops = null;
+          this.closeTalk(true);
+          if (fn) fn(); else end?.();
+        });
+        opsEl.appendChild(b);
+      }
     } else more.style.visibility = "";
   }
   closeTalk(silent) {

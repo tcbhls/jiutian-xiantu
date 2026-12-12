@@ -1,6 +1,6 @@
 // 对话头像：优先使用 assets/portraits/*.png 的 256×256 国风像素透明立绘；
 // 未收录立绘的角色自动回退为 3D 模型离屏渲染半身像（闭口 / 张口 / 闭眼三帧），按外观缓存。
-import { THREE } from "./gfx.js";
+import { THREE, disposeTree } from "./gfx.js";
 import { makeHumanoid, animateHumanoid } from "./actors.js";
 
 /** 已制作高清透明立绘的外观表（相对 dist/ 根目录，严格对应《九天仙途》原著外貌设定） */
@@ -106,7 +106,7 @@ function render3D(renderer, kind) {
     const frame = (eye, mouth) => { if (a.eyes) a.eyes.scale.y = eye; a.mouth.scale.y = 1 + mouth * 1.8; a.root.updateMatrixWorld(true); return snap(renderer); };
     out = { idle: frame(1, 0), talk: frame(1, 0.8), blink: frame(0.12, 0) };
     scene.remove(a.root);
-    a.root.traverse((o) => { if (o.isMesh) o.geometry.dispose(); });
+    disposeTree(a.root);
   } catch (e) { console.warn("头像渲染失败", kind, e); out = null; }
   cache3d.set(kind, out);
   return out;

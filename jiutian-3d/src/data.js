@@ -39,7 +39,7 @@ export const SPAWNS = { town: [
   ["bandit", -3, 48.5], ["archer", 4.5, 49.5],
   ["bandit", CAMP.x - 3.5, CAMP.z - 3], ["bandit", CAMP.x + 3.5, CAMP.z - 2.5], ["archer", CAMP.x - 5, CAMP.z + 1.5], ["archer", CAMP.x + 5.2, CAMP.z + 1],
   ["boss", CAMP.x, CAMP.z + 2.6]
-], sect: SPAWNS2.sect, sea: SPAWNS3.sea };
+], sect: SPAWNS2.sect, ...SPAWNS3 };
 SPAWNS.town.push(...SPAWNS2.town);
 
 /* 宝箱：id 存档用，不可重复 */

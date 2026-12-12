@@ -1,5 +1,7 @@
+import { shield } from "./combat-shapes.js";
+import { disposeTree } from "./gfx.js";
 // 灵兽（对照文字版 PET_SPECIES）：六种灵兽，各有一门技能；跟随主人，入战自动出手。
-// 喂灵草 / 妖丹涨经验（+40+15×阶），Lv5、Lv10 消耗妖丹与灵石进化（体型变大、技能变强），上限 Lv15，最多养五只。
+// 喂灵草 / 妖丹涨经验（+40+15×阶），Lv5、Lv10 消耗妖丹与灵石进化（体型变大、技能变强），上限 Lv15，常规六只，另加东海鲲鹏。
 // 出战时主人攻击 ×1.08；采集时有机会多得一株；秘境宝箱 ×1.25。
 import { makePetModel } from "./pet-models.js";
 import { ITEMS, bagAdd, bagCount } from "./items.js";
@@ -12,7 +14,7 @@ export const SPECIES = {
   tiger:   { n: "白虎幼崽", skill: "破甲", d: "扑咬敌人，使其受到的伤害 +15%。", cd: 5, melee: 1 },
   leopard: { n: "雷豹", skill: "眩晕", d: "带雷扑击，眩晕敌人。", cd: 7, melee: 1 },
   beetle:  { n: "噬金虫", skill: "吸血", d: "钻咬敌人，把伤害的四成化作主人的气血。", cd: 3.5, melee: 1, fly: 1 },
-  kun:     { n: "鲲鹏幼崽", skill: "潮涌", d: "掀起潮水冲击周围敌人并击退。东海所得，不可收购。", cd: 8, melee: 0, fly: 1, hidden: 1 }
+  kun:     { n: "鲲鹏幼崽", skill: "潮汐护主", d: "为主人覆上潮盾，掀起海啸冲击并击退群敌。东海所得，不可收购。", cd: 8, melee: 0, fly: 1, hidden: 1 }
 };
 const STAGE = ["幼年", "成年", "神兽"];
 export const petNeed = (lv) => 60 + lv * 40;
@@ -30,7 +32,7 @@ export function createPets(G) {
     ent = { sp: p.sp, stage: p.stage, m, x: G.P.x - 1, z: G.P.z + 1, face: G.P.face, cd: 2, atkT: 0, tgt: null };
     m.root.position.set(ent.x, groundH(ent.x, ent.z), ent.z);
   }
-  function despawn() { if (ent) { G.gfx.scene.remove(ent.m.root); ent = null; } }
+  function despawn() { if (ent) { disposeTree(ent.m.root); ent = null; } }
   function place() { if (!ent) return; ent.x = G.P.x - Math.sin(G.P.face) * 1.2 - 0.6; ent.z = G.P.z - Math.cos(G.P.face) * 1.2; }
 
   function skill(p, f) {
@@ -39,7 +41,7 @@ export function createPets(G) {
       case "fox": {
         const dx = f.x - ent.x, dz = f.z - ent.z, d = Math.hypot(dx, dz) || 1, ax = dx / d, az = dz / d;
         G.fx.projectile({ kind: "fireball", x: ent.x, y: groundH(ent.x, ent.z) + 0.5, z: ent.z, dx: ax, dz: az, speed: 13, life: 1, h: 0.6, color: 0xff7a3a,
-          hitTest(x, z) { for (const o of G.foes) { if (o.dead || Math.hypot(o.x - x, o.z - z) > o.d.r + 0.45) continue; G.damageFoe(o, base, false, ax, az, 1); o.burn = { t: 3, dps: base * 0.25 }; G.fx.petFoxHit(o.x, o.a.root.position.y, o.z); return true; } return false; } });
+          hitTest(x, z) { for (const o of G.foes) { if (o.dead || o.duel || Math.hypot(o.x - x, o.z - z) > o.d.r + 0.45) continue; G.damageFoe(o, base, false, ax, az, 1); o.burn = { t: 3, dps: base * 0.25 }; G.fx.petFoxHit(o.x, o.a.root.position.y, o.z); return true; } return false; } });
         G.sfx.fly(); break;
       }
       case "luan": if (P.hp < P.maxHp * 0.9) { const h = P.maxHp * 0.06 * pw; P.hp = Math.min(P.maxHp, P.hp + h); G.fx.petLuanHeal(P.x, P.y, P.z); G.ui.float("+" + Math.round(h), { x: P.x, y: P.y + 1.9, z: P.z }, "heal"); G.sfx.heal(); G.refreshHud(); } break;
@@ -47,7 +49,7 @@ export function createPets(G) {
       case "tiger": G.damageFoe(f, base * 1.2, false, 0, 0, 2); f.brk = 4; G.fx.petTigerSlash(f.x, f.a.root.position.y, f.z, ent.face); G.ui.float("破甲", { x: f.x, y: f.a.root.position.y + 1.8, z: f.z }, "info"); break;
       case "leopard": G.damageFoe(f, base, false, 0, 0, 2); if (!f.dead) f.stun = Math.max(f.stun, f.d.boss ? 0.35 : 0.8); G.fx.petLeopardZap(f.x, f.a.root.position.y, f.z); break;
       case "beetle": { const dmg = base * 0.9; G.damageFoe(f, dmg, false, 0, 0, 1); P.hp = Math.min(P.maxHp, P.hp + dmg * 0.4); G.fx.petBeetleDrain(f.x, f.a.root.position.y, f.z, P.x, P.y, P.z); G.refreshHud(); break; }
-      case "kun": for (const o of G.foes) { if (o.dead || Math.hypot(o.x - ent.x, o.z - ent.z) > 3.2) continue; const dx = o.x - ent.x, dz = o.z - ent.z, d = Math.hypot(dx, dz) || 1; G.damageFoe(o, base * 1.3, false, dx / d, dz / d, 5); } G.fx.petKunTide(ent.x, groundH(ent.x, ent.z), ent.z, 3.2); G.sfx.boom(); break;
+      case "kun": shield(P, Math.min(.32,.1 * pw)); for (const o of G.foes) { if (o.dead || o.duel || Math.hypot(o.x - ent.x, o.z - ent.z) > 3.2) continue; const dx = o.x - ent.x, dz = o.z - ent.z, d = Math.hypot(dx, dz) || 1; G.damageFoe(o, base * 1.3, false, dx / d, dz / d, 5); } G.fx.petKunTide(ent.x, groundH(ent.x, ent.z), ent.z, 3.2); G.sfx.boom(); break;
     }
     ent.cd = sp.cd; ent.atkT = 0.35;
   }
@@ -57,7 +59,7 @@ export function createPets(G) {
     // 燃烧、破甲、灵甲计时（与谁出战无关）
     for (const f of G.foes) {
       if (f.brk > 0) f.brk -= dt;
-      if (f.burn && !f.dead) { f.burn.t -= dt; f.burnT = (f.burnT || 0) - dt; if (f.burnT <= 0) { f.burnT = 0.5; f.hp -= f.burn.dps * 0.5; G.fx.add({ x: f.x, y: f.a.root.position.y + 0.8, z: f.z, vx: 0, vy: 1.2, vz: 0, life: 0.4, size: 0.14, color: 0xff8a3a, glow: 1, shrink: true }); if (f.hp <= 0 && !f.duel) G.killFoe(f); } if (f.burn && f.burn.t <= 0) f.burn = null; }
+      if (f.burn && !f.dead) { f.burn.t -= dt; f.burnT = (f.burnT || 0) - dt; if (f.burnT <= 0) { f.burnT = 0.5; G.damageFoe(f, f.burn.dps * 0.5, false, 0, 0, 0); G.fx.add({ x: f.x, y: f.a.root.position.y + 0.8, z: f.z, vx: 0, vy: 1.2, vz: 0, life: 0.4, size: 0.14, color: 0xff8a3a, glow: 1, shrink: true }); } if (f.burn && f.burn.t <= 0) f.burn = null; }
     }
     if (G.P.shieldT > 0) { G.P.shieldT -= dt; if (G.P.shieldT <= 0) G.P.shield = 0; }
     const p = cur();
@@ -66,7 +68,7 @@ export function createPets(G) {
     const P = G.P, sp = SPECIES[p.sp]; ent.cd -= dt; ent.atkT = Math.max(0, ent.atkT - dt);
     // 找目标：主人身边 8 步内最近的敌人
     let tgt = null, bd = 8;
-    if (P.combat > 0) for (const f of G.foes) { if (f.dead || f.duel) continue; const d = Math.hypot(f.x - P.x, f.z - P.z); if (d < bd) { bd = d; tgt = f; } }
+    if (P.combat > 0 && !G.inDuel()) for (const f of G.foes) { if (f.dead || f.duel) continue; const d = Math.hypot(f.x - P.x, f.z - P.z); if (d < bd) { bd = d; tgt = f; } }
     let tx, tz;
     if (tgt && sp.melee) { const dx = ent.x - tgt.x, dz = ent.z - tgt.z, d = Math.hypot(dx, dz) || 1; tx = tgt.x + dx / d * (tgt.d.r + 0.5); tz = tgt.z + dz / d * (tgt.d.r + 0.5); }
     else { tx = P.x - Math.sin(P.face) * 1.2 - Math.cos(P.face) * 0.7; tz = P.z - Math.cos(P.face) * 1.2 + Math.sin(P.face) * 0.7; }
@@ -82,9 +84,9 @@ export function createPets(G) {
   /* —— 面板 —— */
   function buyPanel() {
     const s = S(); s.pets = s.pets || []; const acts = [], price = petPrice(s);
-    let body = `<p>收服一只灵兽需 <b>${price}</b> 灵石（每多养一只贵一百）。最多五只，每种一只。</p>`;
+    let body = `<p>收服一只灵兽需 <b>${price}</b> 灵石（每多养一只贵一百）。此处可收六种，每种一只。鲲鹏另占一席。</p>`;
     Object.entries(SPECIES).filter(([, v]) => !v.hidden).forEach(([k, v], i) => {
-      const own = s.pets.some((p) => p.sp === k), full = s.pets.length >= 5;
+      const own = s.pets.some((p) => p.sp === k), full = s.pets.filter(p => !SPECIES[p.sp].hidden).length >= 6;
       acts.push(() => { if (own || full) return; if (s.coin < price) return G.ui.toast("灵石不够"); s.coin -= price; s.pets.push({ sp: k, lv: 1, exp: 0, stage: 0 }); if (s.petOn == null || s.petOn < 0) s.petOn = s.pets.length - 1; G.sfx.quest(); G.ui.toast(`收服灵兽 · ${v.n}`); G.onPetChange(); G.save(); buyPanel(); });
       body += `<div class="li"><div><b>${v.n}</b> <span class="tag">${v.skill}</span><br><small>${v.d}</small></div><button class="op${own || full ? " dis" : ""}" data-i="${i}">${own ? "已收服" : "收服"}</button></div>`;
     });
@@ -113,5 +115,13 @@ export function createPets(G) {
     while (p.lv < 15 && p.exp >= petNeed(p.lv)) { p.exp -= petNeed(p.lv); p.lv++; G.ui.toast(`${SPECIES[p.sp].n} 升到 Lv${p.lv}`); G.sfx.level(); }
     G.ui.toast(`喂了${ITEMS[id].n}`); G.save(); reopen();
   }
-  return { update, place, spawn, despawn, buyPanel, menuPage, active: () => !!cur(), current: cur, chestMul: () => (cur() ? 1.25 : 1) };
+  function adoptKun() {
+    const s = S();
+    s.pets ||= [];
+    if (s.pets.some(p => p.sp === "kun")) return;
+    s.pets.push({ sp: "kun", lv: 1, stage: 0, exp: 0 });
+    if (!(s.petOn >= 0)) s.petOn = s.pets.length - 1;
+    G.onPetChange(); G.ui.toast("灵兽认主 · 鲲鹏幼崽");
+  }
+  return { adoptKun, update, place, spawn, despawn, buyPanel, menuPage, active: () => !!cur(), current: cur, chestMul: () => (cur() ? 1.25 : 1) };
 }

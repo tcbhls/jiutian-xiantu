@@ -14,6 +14,27 @@ const gradTex = (() => {
   return t;
 })();
 export const vcMat = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: gradTex });
+// 销毁独占的场景树。轮廓与实体共用几何；全局渐变、缓存几何和贴图由资源池持有。
+export function disposeTree(root, ownGeo = true) {
+  if (!root) return;
+  root.removeFromParent();
+  const geometries = new Set(), materials = new Set();
+  function collect(o, own) {
+    const local = own && !o.userData.sharedGeo;
+    if (local && o.geometry && !o.geometry.userData.sharedGeo) geometries.add(o.geometry);
+    if (o.material && !o.userData.sharedMat) {
+      if (Array.isArray(o.material)) for (const m of o.material) materials.add(m);
+      else materials.add(o.material);
+    }
+    if (o.isLight) o.shadow?.dispose();
+    if (o.isInstancedMesh) o.dispose();
+    for (const ring of o.userData.ownToruses || []) geometries.add(ring.geometry);
+    for (const child of o.children) collect(child, local);
+  }
+  collect(root, ownGeo);
+  for (const g of geometries) g.dispose();
+  for (const m of materials) if (m && m !== vcMat && !m.userData.sharedMat) m.dispose();
+}
 export function makeActorMat() { return new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: gradTex }); }
 export function glowMat(color, opacity = 1) {
   return new THREE.MeshBasicMaterial({ color, transparent: opacity < 1, opacity, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });

@@ -1,16 +1,27 @@
+import { disposeTree } from "./gfx.js";
 // 世界门面：地图注册表 + 当前地图的地形 / 碰撞 / 区域查询。
-// main.js、fx.js 只跟这里打交道；具体地图在 map-*.js。每张图首次进入时建模，之后缓存（切走时整组隐藏）。
+// main.js、fx.js 只跟这里打交道；具体地图在 map-*.js。每张图首次进入时建模，仅缓存最近两张地图。
 import { townMap } from "./map-town.js";
 import { sectMap } from "./map-sect.js";
+import { penglaiMap } from "./map-penglai.js";
 import { seaMap } from "./map-sea.js";
 import { abyssMap } from "./map-abyss.js";
 
-export const MAPS = { town: townMap, sect: sectMap, sea: seaMap, abyss: abyssMap };
+export const MAPS = { town: townMap, sect: sectMap, sea: seaMap, penglai: penglaiMap, abyss: abyssMap };
 let cur = townMap;
 export const curMap = () => cur;
 
 /** 切到某张地图：首次进入时建模并挂到 scene；返回该图的世界数据 W */
-export function enterMap(id, scene) {
+const recent = new Set();
+export function enterMap(id, scene, onEvict) {
+  recent.delete(id); recent.add(id);
+  if (recent.size > 2) {
+    const old = recent.values().next().value, map = MAPS[old];
+    recent.delete(old); onEvict?.(old);
+    disposeTree(map.W.group);
+    map.circles.length = map.boxes.length = 0;
+    map.W = null;
+  }
   const m = MAPS[id] || townMap;
   if (!m.W) { m.W = m.build(); scene.add(m.W.group); }
   for (const k in MAPS) if (MAPS[k].W) MAPS[k].W.group.visible = MAPS[k] === m;
@@ -23,7 +34,7 @@ export function groundH(x, z) { return cur.groundH(x, z); }
 export function isBlocked(x, z) { return cur.blocked(x, z, false); }
 export function zoneOf(x, z) { return cur.zoneOf(x, z); }
 
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+import { clamp } from "./runtime.js";
 /** 把半径 r 的圆推离当前地图的所有障碍，并限制坡度 / 深水 */
 export function resolveMove(pos, nx, nz, r, fly = false) {
   const B = cur.bounds;
