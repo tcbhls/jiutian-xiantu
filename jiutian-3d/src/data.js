@@ -66,7 +66,7 @@ export const NPCS = {
 NPCS.ysr = { n: "苗姑", tt: "驭兽人", look: "ysr", x: 10.4, z: 6.4, face: -0.6, like: "c" };
 for (const id in LIKES1) NPCS[id].like = LIKES1[id];
 Object.assign(NPCS, NPCS2, NPCS3, NPCS4, OPEN_NPCS);
-NPCS.ay.romance = 1;
+for (const id of ["ay","jxm","lsn","jsh","ycs","gqh"]) NPCS[id].romance = 1;
 
 /* ---------- 任务：主线四环 + 支线 ---------- */
 export const QUESTS = {

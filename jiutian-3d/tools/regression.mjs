@@ -1,3 +1,5 @@
+import { bond } from "./regression-bond.mjs";
+import { dust } from "./regression-dust.mjs";
 // 回归入口：构建后运行 node jiutian-3d/tools/regression.mjs。临时浏览器不读取日常用户数据。
 import { story4 } from "./regression-story4.mjs";
 import { cities } from "./regression-cities.mjs";
@@ -147,7 +149,7 @@ async function main() {
       if (errors.length) throw Error(errors.join("\n"));
       await new Promise(r => setTimeout(r, 200));
     }
-    const suites = [foundation, linkWindows, movement, artsCombat, gates4, cities, comboHits, combos, silhouettes, spirits, seaStory, alternate, seaArts, combatAI, stability, gear4, story4];
+    const suites = [foundation, linkWindows, movement, artsCombat, gates4, cities, comboHits, combos, silhouettes, spirits, seaStory, alternate, seaArts, combatAI, stability, gear4, story4, dust, bond];
     const selected = process.argv.find(s => s.startsWith("--suite="))?.slice(8).split(",");
     if (selected?.some(name => !suites.some(f => f.name === name))) throw Error("未找到指定回归组：" + selected);
     let total = 0;
