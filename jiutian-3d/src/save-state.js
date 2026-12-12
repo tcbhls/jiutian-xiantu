@@ -3,10 +3,11 @@ import { REALMS, QUESTS } from "./data.js";
 import { RANKS, TASKS } from "./sect.js";
 import { MAPS } from "./world.js";
 import { SPECIES } from "./pets.js";
+import { migrateChapter4 } from "./data-ch4.js";
 import { ensureEquip } from "./equip.js";
 import { owns, finite, clamp, record } from "./runtime.js";
 
-export function newSave() { return { v: 1, name: "无名子", realm: 0, xp: 0, hp: 100, mp: 40, coin: 30, pot: 2, herb: 0, map: "town", x: 0, z: 2.5, q: { m1: 0 }, flags: {}, fav: {}, count: {}, herbs: {}, chest: {}, time: 0, kills: 0, clock: DAY_LEN * 0.15, bag: {}, rel: {}, af: 0, alc: 0, frg: 0, sect: null, eq: { w: "w_old_sword", a: "a_cloth", b: null }, gear: ["w_old_sword", "a_cloth"] }; }
+export function newSave() { return { v: 1, moveArts: { ma_wind: 1 }, moveSlot: "ma_wind", name: "无名子", realm: 0, xp: 0, hp: 100, mp: 40, coin: 30, pot: 2, herb: 0, map: "town", x: 0, z: 2.5, q: { m1: 0 }, flags: {}, fav: {}, count: {}, herbs: {}, chest: {}, time: 0, kills: 0, clock: DAY_LEN * 0.15, bag: {}, rel: {}, af: 0, alc: 0, frg: 0, sect: null, eq: { w: "w_old_sword", a: "a_cloth", b: null }, gear: ["w_old_sword", "a_cloth"] }; }
 
 // 不把秘境临时房间、失效地图或水面飞行坐标作为下次出生点。
 export function landing(map, at, fallback = map.spawn) {
@@ -52,7 +53,13 @@ export function migrateSave(input) {
     const step = S.q[id];
     if (step != null && step !== "done") S.q[id] = Math.floor(clamp(Number(step), 0, QUESTS[id].steps.length - 1));
   }
+  if (S.flags.chapter4) S.flags.chapter3 = 1;
   repairStory(S);
+  migrateChapter4(S);
+  if (S.flags.chapter3) S.flags.fly = 1;
+  // 赤炎灵珠也可能来自敲诈秦家；仅在旧档缺少交易记录且排除这条来源时补记熟客资格。
+  if (S.flags.ghostBought == null && S.flags.dk2_done !== "extort" &&
+      Array.isArray(S.gear) && S.gear.includes("b_fire_orb")) S.flags.ghostBought = 1;
   if (!record(S.sect)) S.sect = null;
   else {
     const sc = S.sect;
@@ -72,7 +79,7 @@ export function migrateSave(input) {
     p.lv = Math.floor(clamp(p.lv, 1, 15)); p.stage = Math.floor(clamp(p.stage, 0, 2)); p.exp = number(p.exp ?? p.xp);
   }
   S.petOn = S.pets.indexOf(active);
-  if (S.comp !== "ycs" && S.comp !== "gqh") S.comp = null;
+  if (S.comp !== "ycs" && S.comp !== "gqh" && !(S.comp === "ay" && S.flags.ayEyeCured)) S.comp = null;
   if ((Array.isArray(S.gear) && S.gear.includes("w_ruyi")) || S.eq.w === "w_ruyi") S.ruyi = Math.max(1, S.ruyi);
   // 旧快照可能只保留完成旗标。恢复已获资格，不重复累计永久数值。
   ensureEquip(S);

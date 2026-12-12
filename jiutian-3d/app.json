@@ -1,8 +1,8 @@
 {
   "appName": "九天仙途·青云篇",
   "packageName": "com.jiutian.xiantu3d",
-  "versionName": "0.8.0",
-  "versionCode": 24,
+  "versionName": "0.9.0",
+  "versionCode": 25,
   "minSdk": 24,
   "targetSdk": 34
 }

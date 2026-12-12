@@ -1,5 +1,6 @@
+import { MOVE_ARTS } from "./movement-arts.js";
 import { SPECIAL_WEAPONS } from "./special-weapons.js";
-// 开发期内置可视化【天道调试台（GM 面板）】：一键跳章节节点、六流派与如意棒 1~4 阶秒切、全地标瞬移、无敌/零CD/昼夜切换、召唤 Boss 木桩与三槽快照。
+// 开发期内置可视化【天道调试台（GM 面板）】：一键跳章节节点、六流派与如意棒 1~5 阶秒切、全地标瞬移、无敌/零CD/昼夜切换、召唤 Boss 木桩与三槽快照。
 // 呼出方式：① 右上角「调试」按钮；② 键盘 `~`（反引号）或 `F2`；③ 连点左上角主角头像 3 次（即使隐藏了按钮也可随时唤出）。
 import { REALMS, FOES } from "./data.js";
 import { DAY_LEN } from "./daytime.js";
@@ -14,6 +15,21 @@ const HIDE_BTN_KEY = "jt3d.dev.hideBtn";
 
 /* ---------- 6 大高频剧情测试检查点预设（免重头过剧情） ---------- */
 function buildPreset(G, id) {
+  if (id === "ch4_start" || id === "ch4_tide") {
+    const siege = id === "ch4_tide", s = buildPreset(G,siege ? "sandbox_all" : "ch3_boss");
+    Object.assign(s,{ realm:siege ? 16 : 12, xp:2500, ruyi:siege ? 5 : 4,
+      map:siege ? "town" : "penglai", x:0, z:siege ? 12 : 18 });
+    Object.assign(s.q,{c3m1:"done",c3m2:"done",c3m3:"done",c3m4:"done",c4m1:0});
+    Object.assign(s.flags,{chapter3:1,gate_金丹:1,fly:1,penglaiOpen:1,gotRuyiMat3:1});
+    s.bag.blood_nail = 1;
+    if (siege) {
+      Object.assign(s.q,{c4m1:"done",c4m2:"done",c4m3:"done",c4m4:0});
+      Object.assign(s.flags,{gate_元婴:1,c4_star:"nine_palace",c4_han:"exposed",
+        c4_yuwen:1,yanmoDead:1,c4_dyq:1,kuguDead:1,zdcBody:1,zdcDone:1,ninePalaceLore:1});
+      s.moveArts = Object.fromEntries(Object.keys(MOVE_ARTS).map(id => [id,3]));
+    }
+    ensureEquip(s); return s;
+  }
   const S = G.newSave();
   S.coin = 600; S.pot = 5;
   const unlockBasicMats = () => { S.herb = 12; S.bag = { redherb: 10, iron: 10, copper: 10, iceiron: 10, core1: 6, core2: 4, jiling: 4, peiyuan: 3, cuiti: 2, pojing: 2, wine: 3 }; };
@@ -89,6 +105,8 @@ function buildPreset(G, id) {
 
 /* ---------- 全地图核心测试传送点 ---------- */
 const CH3_PRESETS = [
+  ["ch4_start","第四章开篇·三城追源","金丹圆满，携血钉自蓬莱任择三城，或先渡元婴劫"],
+  ["ch4_tide","第四章高潮·兽潮回防&全神兵身法体验","赵大川体修线 · 九宫双全 · 全神兵、五阶混元棒及六门化境身法"],
   ["ch3_sea","第三章 · 初抵望潮镇","守祠人、阿萤、季无涯与退潮石阶"],
   ["ch3_reef","第三章 · 蓬莱护礁战与温泉前","直接守阵触发温泉；巡阵或拜访钓叟可保全渔村"],
   ["ch3_boss","第三章 · 黑潮秘境决战前","直入第五层，测试双阶段与鲲鹏抉择"]
@@ -113,6 +131,9 @@ const TELEPORTS = [
   { n: "青云山 · 临崖论道亭(莫守拙)", map: "sect", x: 16.5, z: -17.8 },
   { n: "青云山 · 后山荒废洞府(林远遗札)", map: "sect", x: 12.5, z: -40.4, night: 1 },
   { n: "青云山 · 后山剑冢(沈墨/龙煞金髓)", map: "sect", x: 0, z: -48.5, night: 1 },
+  { n:"天机城 · 观星台",map:"tianji",x:0,z:11 },
+  { n:"天工城 · 地火桥",map:"tiangong",x:0,z:11 },
+  { n:"黄沙城 · 鬼灯巷",map:"huangsha",x:-13,z:9 },
   { n:"蓬莱 · 仙岛渡口",map:"penglai",x:0,z:22 },
   { n:"蓬莱 · 沧海殿",map:"penglai",x:0,z:-10.5 },
   { n:"蓬莱 · 听潮崖",map:"penglai",x:-15.5,z:-5,night:1 },
@@ -233,8 +254,8 @@ export function createDevTools(G) {
     }
 
     if (tab === 1) {
-      body += `<p><b class="tag">如意金箍棒 · 四阶形态一键秒切</b> <small>（实时刷新3D外观、普攻动作与Q/E神通）</small></p>`;
-      [1, 2, 3, 4].forEach((stg) => {
+      body += `<p><b class="tag">如意金箍棒 · 五阶形态一键秒切</b> <small>（实时刷新3D外观、普攻动作与Q/E神通）</small></p>`;
+      [1, 2, 3, 4, 5].forEach((stg) => {
         const d = RUYI_STAGES[stg], cur = S.eq.w === "w_ruyi" && S.ruyi === stg;
         addBtn(`第 ${stg} 阶 · ${d.n}`, `动作:${d.look.atkStyle}${d.look.earPin ? "(脱战藏耳)" : ""} · Q《${d.q.n}》 · E《${d.e.n}》`, () => {
           S.ruyi = stg; S.flags.art_rod = 1; S.realm = Math.max(S.realm, 2);
@@ -243,7 +264,7 @@ export function createDevTools(G) {
           G.ui.toast(`已切换至第 ${stg} 阶 · 【${d.n}】`); openDev(1);
         }, cur ? "当前" : "切换", cur);
       });
-      body += '<p><b class="tag">六大传世特殊神兵一键秒切试招</b></p>';
+      body += '<p><b class="tag">九大传世特殊神兵一键秒切试招</b></p>';
       for (const w of Object.values(SPECIAL_WEAPONS)) {
         const on = S.eq.w === w.id;
         addBtn(w.gear.n, w.n + " · Q《" + w.q.n + "》 · E《" + w.e.n + "》", () => {
@@ -297,6 +318,7 @@ export function createDevTools(G) {
           G.ui._isDev = false; G.ui.closePanel(); if (G.ui.dlgOpen) G.ui.closeTalk(true);
           if (tp.map === "sect") S.flags.chapter1 = 1;
           if (tp.map === "sea") { S.flags.chapter1 = 1; S.flags.chapter2 = 1; S.flags.seaArrived = 1; }
+          if (["tianji","tiangong","huangsha"].includes(tp.map)) Object.assign(S.flags,{chapter1:1,chapter2:1,chapter3:1,fly:1});
           if (tp.map === "penglai") { S.flags.chapter1 = 1; S.flags.chapter2 = 1; S.flags.penglaiOpen = 1; }
           if (tp.night) { const curDay = Math.floor(S.clock / DAY_LEN); S.clock = (curDay + 0.82) * DAY_LEN; }
           if (G.mapId !== tp.map) await G.travel(tp.map, { x: tp.x, z: tp.z, face: Math.PI });
@@ -409,7 +431,7 @@ export function createDevTools(G) {
   function update() {
     const P = G.P; if (!P || P.dead) return;
     if (dev.god) { P.hp = P.maxHp; }
-    if (dev.infMp) { P.mp = P.maxMp; P.cd1 = 0; P.cd2 = 0; P.cd3 = 0; P.dashCd = 0; P.potCd = 0; }
+    if (dev.infMp) { P.mp = P.maxMp; P.cd1 = 0; P.cd2 = 0; P.cd3 = 0; G.MA.refill(); P.potCd = 0; }
   }
 
   return { dev, applyPreset, buildPreset: id => buildPreset(G,id), openDev, openTitlePresets, update, isGod: () => dev.god, speedMul: () => (dev.fast ? 2.4 : 1) };

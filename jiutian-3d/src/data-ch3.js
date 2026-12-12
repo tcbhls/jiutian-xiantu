@@ -6,7 +6,7 @@ export const REALMS3 = [
   { n: "金丹圆满", hp: 850, mp: 340, atk: 104, need: 2500, gate: "元婴" }
 ];
 /** 大境界关口：哪一章开放（未开放时修为停在瓶颈）。key 是 REALMS 里 gate 的名字 */
-export const GATES = { 金丹: (S) => !!S.flags.chapter2, 元婴: () => false };
+export const GATES = { 金丹: (S) => !!S.flags.chapter2, 元婴: S => !!S.flags.chapter3 };
 
 
 // 基础数值在此登记，秘境缩放与护礁削弱只写实例。

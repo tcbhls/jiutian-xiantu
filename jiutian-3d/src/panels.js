@@ -46,6 +46,15 @@ export function createPanels(G) {
       });
       body += `<div class="li">${svgSlotIcon("book")}<div><b>《${gd.n}》</b> <small>[${SCHOOL_NAMES[gd.school]} · ${reqTag}]</small><br><small>${gd.d}</small></div><button class="op${owned || lock ? " dis" : ""}" data-i="${k}">${owned ? "已领悟" : cost + " 贡献"}</button></div>`;
     }
+    if (!S.moveArts.ma_cloud) {
+      const k = acts.push(() => {
+        if (S.moveArts.ma_cloud) return;
+        if (sc.sc < 65) return G.ui.toast("可用贡献不足");
+        sc.sc -= 65; S.moveArts.ma_cloud = 1;
+        G.sfx.level(); G.ui.toast("习得身法 · 踏雪流云步"); G.save(); openTreasury();
+      }) - 1;
+      body += `<div class="li"><div><b>身法 · 踏雪流云步</b><br><small>65 贡献 · 穿敌留霜</small></div><button class="op" data-i="${k}">兑换</button></div>`;
+    }
     G.ui.openPanel("青云宝库", body, [["离开", () => G.ui.closePanel()]], null, acts);
   }
 

@@ -5,6 +5,7 @@ import { THREE, VB, makeActorMat, glowMat, LAYER_FX } from "./gfx.js";
 import { ITEMS, bagCount, bagAdd, itemIcon, svgSlotIcon, coinIcon } from "./items.js";
 import { buildGiantRuyiCoreGeo } from "./ruyi-meshes.js";
 
+import { apeStrike, flameLane, apeArray } from "./ruyi-hunyuan.js";
 import { repeat, strip, within } from "./combat-shapes.js";
 import { rnd, angDiff } from "./runtime.js";
 const mkSvg = (b) => "data:image/svg+xml;utf8," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">${b}</svg>`);
@@ -22,7 +23,7 @@ const ROD_ICONS = {
   e3:   mkSvg(`<rect x="52" y="10" width="24" height="84" rx="8" fill="#c82418" stroke="#1c1816" stroke-width="5"/><rect x="48" y="10" width="32" height="18" rx="4" fill="#ffd858"/><rect x="48" y="76" width="32" height="18" rx="4" fill="#ffd858"/><path d="M14,108 Q64,82 114,108" fill="none" stroke="#fff6c4" stroke-width="10" stroke-linecap="round"/>`)
 };
 
-/* ---------- 四阶实装成长表 + 后续地图升级蓝图 ---------- */
+/* ---------- 五阶实装成长表 + 后续地图升级蓝图 ---------- */
 export const RUYI_STAGES = {
   1: {
     stage: 1, tier: 1, mapName: "第一章 · 青云镇",
@@ -33,7 +34,7 @@ export const RUYI_STAGES = {
     look: { weapon: "ruyi", rodStage: 1, earPin: 0, blade: 0xd8c29d, sheath: null, pose: "rod_guard", atkStyle: "rod1" },
     atkIc: ROD_ICONS.atk1,
     atkFrames: [
-      { motion: "iron_heavy_sweep", dur: .48, hit: .23, range: 2.55, arc: 2.12, mul: 1.63, lunge: 3.8, kb: 4.2 },
+      { motion: "iron_heavy_sweep", comboWin: 1.35, dur: .48, hit: .23, range: 2.55, arc: 2.12, mul: 1.63, lunge: 3.8, kb: 4.2 },
       { motion: "iron_overhead_crush", dur: .64, hit: .32, range: 2.9, arc: 1.55, mul: 2.27, lunge: 5.5, kb: 7.5 }
     ],
     q: { n: "当头棒喝", lb: "棒喝", mp: 12, cd: 2.6, ic: ROD_ICONS.q1, d: "踏步直捣闷头重劈，打断蓄力并眩晕前方敌人" },
@@ -94,17 +95,35 @@ export const RUYI_STAGES = {
     ],
     q: { n: "齐天·如意破天", lb: "破天", mp: 15, cd: 2.8, ic: ROD_ICONS.q3, d: "紫金巨棒暴涨九米二贯通天地，巨额破甲眩晕并附带金雷灼震" },
     e: { n: "齐天·乾坤一棒", lb: "齐天", mp: 30, cd: 8.8, ic: ROD_ICONS.e3, d: "法天象地一棒轰碎八方，并引三道黄金天雷柱追剿残敌" },
+    nextCost: { coin: 680, mats: [["ruyi_mat4",1],["star_iron",2]], clue: "携三千年地心火髓与星陨铁，在天工城地火总炉找石小锤。火髓可自赤焰裂谷斩炎魔·焚心或采集地火眼取得。" }
+  },
+  5: {
+    stage: 5, tier: 4, mapName: "第四章 · 天工城地火总炉",
+    n: "混元·如意金箍棒", short: "混元",
+    atk: 54, hp: 185, mp: 75, def: .16, crit: .2, spd: .09, proc: "ruyi_hunyuan",
+    d: "【五阶混元神兵】赤金龙鳞流火，盘龙金焰绕箍。第三、五式有毫毛分身侧翼协击，额外造成35%棍罡伤害。",
+    styleName: "棍修·混元大圣", styleDesc: "五式混元大圣连段，三、五式唤出金猿协击。巨棒贯空留焰，三猿齐落引爆地火。",
+    look: { weapon: "ruyi", rodStage: 5, earPin: 1, blade: 0xffb438, sheath: null, pose: "relaxed", atkStyle: "rod5" },
+    atkIc: ROD_ICONS.atk3,
+    atkFrames: [
+      { motion: "ruyi_sweep", dur: .28, hit: .10, range: 3.2, arc: 2.22, mul: 1.52, lunge: 4.2, kb: 3.6 },
+      { motion: "ruyi_flurry", dur: .32, hit: .10, range: 3.4, arc: 2, mul: .64, hits: 3, lunge: 4, kb: 3.8 },
+      { motion: "ruyi_vault", dur: .33, hit: .16, range: 3.6, arc: 1.5, mul: 1.88, lunge: 6.2, kb: 5.4 },
+      { motion: "ruyi_spin360", dur: .38, hit: .15, range: 4, arc: Math.PI, mul: 2.24, lunge: 3, kb: 6.2 },
+      { motion: "ruyi_pillar_smash", dur: .56, hit: .27, range: 4.4, arc: 2.25, mul: 3.65, lunge: 6, kb: 10.5 }
+    ],
+    q: { n: "混元·如意破天", lb: "破天", mp: 18, cd: 3.2, ic: ROD_ICONS.q3, d: "十米赤金巨棒贯空，破甲震晕，三秒流火灼烧沿途敌人" },
+    e: { n: "身外化身·千钧棒阵", lb: "千钧", mp: 34, cd: 10, ic: ROD_ICONS.e3, d: "三尊金猿齐擎巨棒轰落，引爆混元地火" },
     nextCost: null
   }
 };
 
-/* 后续章节地图预留升级路线（随第 4～6 章地图开放同步解锁） */
+/* 后续章节地图预留升级路线 */
 export const RUYI_FUTURE = [
-  { stage: 5, map: "第四章 · 中州天工城", mat: "三千年地心火髓", desc: "石小锤执掌天工总炉亲铸，解锁五阶外观与分身棍影神通" },
   { stage: 6, map: "第五/六章 · 万妖谷 / 归元天墟", mat: "太古混元金精", desc: "神棒终极形态，解锁法天象地真身与破界一棍" }
 ];
 
-export const ruyiStage = (S) => Math.max(1, Math.min(4, (S && S.ruyi) || 1));
+export const ruyiStage = (S) => Math.max(1, Math.min(5, Math.trunc(S?.ruyi) || 1));
 
 /** 根据存档当前阶数 S.ruyi 实时刷新 EQUIP.w_ruyi 与 STYLES.rod */
 export function syncRuyiEquip(S, EQUIP, STYLES) {
@@ -122,7 +141,7 @@ export function syncRuyiEquip(S, EQUIP, STYLES) {
   if (S && S.ruyi >= 1 && Array.isArray(S.gear) && !S.gear.includes("w_ruyi")) S.gear.unshift("w_ruyi");
 }
 
-/* ---------- 3D 实体巨棒暴涨特效（供三/四阶 Q 如意破天 & E 乾坤一棒 调用） ---------- */
+/* ---------- 3D 实体巨棒暴涨特效（供三至五阶器灵神通调用） ---------- */
 export function spawnGiantRod(G, opts) {
   const stg = opts.stage || ruyiStage(G.S);
   const { x, y, z, face, len = 8.4, radius = 0.22, mode = "thrust", life = 0.42 } = opts;
@@ -257,6 +276,8 @@ export function handleRodAttack(G, i, helpers) {
   if (!a) return;
   const face = P.face, dx0 = Math.sin(face), dz0 = Math.cos(face);
   const fin = i === frames.length - 1, hits = a.hits || 1;
+  const twin = stg === 5 && (i === 2 || fin);
+  if (twin) apeStrike(G,face,fin);
   let restored = false;
   // 舞花与旋风每击重新判定，最后一下才击退。一次出招只回灵一次。
   repeat(G, hits, .065, n => {
@@ -266,6 +287,7 @@ export function handleRodAttack(G, i, helpers) {
       const dx = f.x - P.x, dz = f.z - P.z, d = Math.hypot(dx, dz) || 1;
       if (!a.width && d > 1 && Math.abs(angDiff(Math.atan2(dx, dz), face)) > a.arc) continue;
       dealHit(f, a.mul, dx / d, dz / d, n === hits - 1 ? a.kb : .5);
+      if (twin && !f.dead) dealHit(f, a.mul*.35, dx/d, dz/d, a.kb);
       if (fin && !f.dead) {
         f.brk = Math.max(f.brk || 0, stg >= 3 ? 5 : 3.5);
         if (stg >= 3) f.stun = Math.max(f.stun, f.d.boss ? .3 : .75);
@@ -299,7 +321,7 @@ export function handleRodAttack(G, i, helpers) {
         kind: "fireball", x: P.x + dx0 * 1.6, y: P.y + 0.75, z: P.z + dz0 * 1.6, dx: dx0, dz: dz0, speed: 17, life: 0.45, h: 0.7, hitSet: new Set(),
         hitTest(x, z, p) {
           for (const f of [...G.foes]) {
-            if (!f.dead && !p.hitSet.has(f) && Math.hypot(f.x - x, f.z - z) < f.d.r + 1.0) { p.hitSet.add(f); dealHit(f, 0.85, dx0, dz0, 4, false); }
+            if (!f.dead && !p.hitSet.has(f) && Math.hypot(f.x - x, f.z - z) < f.d.r + 1.0) { p.hitSet.add(f); dealHit(f, 0.85, dx0, dz0, 4, false, 0, {element:"fire"}); }
           }
           return false;
         }
@@ -340,12 +362,13 @@ export function castRodQ(G, helpers) {
     hitOnce(1.25);
     G.fx.schedule(0.16, () => { G.sfx.swing(2); G.fx.bossSpinSlash(P.x, P.y, P.z, 2.8, "gold"); hitOnce(1.35); });
   } else {
-    // 三/四阶 · 如意破天：8.4m / 9.2m 实体金色巨棒瞬间向前暴涨横贯整条直线！
-    const beamLen = stg >= 4 ? 9.2 : 8.4;
+    // 如意破天随阶位增长，五阶追加固定在施法原点的地火径。
+    const beamLen = stg === 5 ? 10 : stg === 4 ? 9.2 : 8.4;
+    if (stg === 5) flameLane(G,beamLen,dealHit);
     G.sfx.cast(); G.sfx.boom(); G.gfx.shake = Math.max(G.gfx.shake, 0.42);
     if (G.hero) G.hero.drawn = 1;
     spawnGiantRod(G, { x: P.x + dx * 0.45, y: P.y + 0.95, z: P.z + dz * 0.45, face: P.face, len: beamLen, radius: stg >= 4 ? 0.25 : 0.21, stage: stg, mode: "thrust", life: 0.42 });
-    G.ui.float(stg >= 4 ? "齐天·如意破天" : "如意破天", { x: P.x, y: P.y + 2.2, z: P.z }, "crit");
+    G.ui.float(RUYI_STAGES[stg].q.n, { x: P.x, y: P.y + 2.2, z: P.z }, "crit");
     for (let s = 2; s <= beamLen; s += 2.2) G.fx.ring(P.x + dx * s, G.groundH(P.x + dx * s, P.z + dz * s) + 0.1, P.z + dz * s, 1.5, 0xffd858, 0.3, true);
     for (const f of [...G.foes]) {
       if (f.dead) continue;
@@ -353,7 +376,7 @@ export function castRodQ(G, helpers) {
       const along = rx * dx + rz * dz, perp = Math.abs(rx * dz - rz * dx);
       if (along > -0.6 && along <= beamLen + f.d.r && perp <= 1.25 + f.d.r) {
         f.brk = 6;
-        dealHit(f, stg >= 4 ? 2.85 : 2.55, dx, dz, 8.5, true);
+        dealHit(f, stg === 5 ? 3.45 : stg === 4 ? 2.85 : 2.55, dx, dz, 8.5, true, 0, stg === 5 ? {element:"fire"} : undefined);
         if (!f.dead) { f.stun = Math.max(f.stun, f.d.boss ? 0.55 : 1.15); breakWind(f, "破天", 1.15); }
       }
     }
@@ -361,6 +384,7 @@ export function castRodQ(G, helpers) {
 }
 
 export function castRodE(G, helpers) {
+  if (ruyiStage(G.S) === 5) return apeArray(G, helpers, spawnGiantRod);
   const { dealHit, breakWind, startSpin } = helpers;
   const S = G.S, P = G.P, stg = ruyiStage(S), dx = Math.sin(P.face), dz = Math.cos(P.face);
   if (stg === 1) {
@@ -434,9 +458,12 @@ export function openRuyiPanel(G) {
   if (nx && cur.nextCost) {
     const c = cur.nextCost;
     const matHtml = c.mats.map(([m, n]) => `${ITEMS[m].n} <b>${bagCount(S, m)}/${n}</b>`).join(" · ");
-    const ok = S.coin >= c.coin && c.mats.every(([m, n]) => bagCount(S, m) >= n);
+    const atForge = () => nx.stage !== 5 || (G.mapId === "tiangong" && Math.hypot(G.P.x - 13,G.P.z - 3) <= 3);
+    const ok = atForge() && S.coin >= c.coin && c.mats.every(([m, n]) => bagCount(S, m) >= n);
     const k = acts.length;
     acts.push(() => {
+      if (G.S !== S || S.ruyi !== cur.stage) return;
+      if (!atForge()) return G.ui.toast("请到天工城地火总炉找石小锤重铸");
       if (S.coin < c.coin) return G.ui.toast("灵石不足");
       for (const [m, n] of c.mats) if (bagCount(S, m) < n) return G.ui.toast(`缺少升级奇物：${ITEMS[m].n}`);
       S.coin -= c.coin; for (const [m, n] of c.mats) bagAdd(S, m, -n);
@@ -451,7 +478,7 @@ export function openRuyiPanel(G) {
       + `<small>✦ 外观与动作：${nx.styleDesc}<br>✦ 技能进化：Q《${nx.q.n}》 / E《${nx.e.n}》<br>✦ 所需材料：${matHtml} · ${coinIcon()} ${c.coin}<br>✦ 寻材线索：${c.clue}</small></div>`
       + `<button class="op${ok ? "" : " dis"}" data-i="${k}">重铸升阶</button></div>`;
   } else {
-    body += `<p style="margin-top:.8em"><b class="tag">当前篇章已铸至圆满（第四阶 · 齐天真境）</b></p>`;
+    body += `<p style="margin-top:.8em"><b class="tag">当前篇章已铸至圆满（第五阶 · 混元大圣）</b></p>`;
   }
 
   body += `<p style="margin-top:.8em"><b class="tag">后续地图进化蓝图（随新章节同步开放）</b></p>`;

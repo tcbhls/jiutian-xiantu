@@ -1,3 +1,4 @@
+import { CITY_ARTS, createCityArts } from "./gongfa-ch4.js";
 import { SEA_ARTS, createSeaArts } from "./gongfa-sea.js";
 import { specialOf, spiritSlots } from "./special-weapons.js";
 // 功法修炼与 Q / E / U 三槽自由配招系统
@@ -31,6 +32,7 @@ export function checkGongfaEquip(S, id, curSid) {
   const d = typeof id === "string" && owns(GONGFA, id) && GONGFA[id];
   if (!d) return { ok: false, tag: "未知", reason: "未知功法" };
   if (!S || !S.gf || !S.gf[id]) return { ok: false, tag: "未习得", reason: `尚未修习《${d.n}》` };
+  if (d.realm && !(S.realm >= d.realm)) return { ok: false, tag: "需元婴", reason: `《${d.n}》须凝成元婴方能施展` };
   if (d.reqWeapon && spiritSlots(S)) return { ok: false, tag: "器灵占槽", reason: "神兵器灵接管 Q/E，U 槽仅可使用通用功法" };
   if (d.reqWeapon) {
     const tag = WEAPON_REQ_NAMES[d.reqWeapon] || "专器专用";
@@ -44,8 +46,8 @@ export function checkGongfaEquip(S, id, curSid) {
     if (curSid !== d.reqArtOrWeapon && !artOk) {
       return {
         ok: false,
-        tag: "需拳套或修体道",
-        reason: `《${d.n}》需装备【拳套/缠手带】，或向武沧/赵大川修习【体修真解】后方可跨兵刃施展`
+        tag: "需拳套、长枪或修体道",
+        reason: `《${d.n}》需装备【拳套/缠手带/守门破阵枪】，或向武沧/赵大川修习【体修真解】后方可跨兵刃施展`
       };
     }
     return { ok: true, tag: d.genericTag || "通用拳法" };
@@ -215,12 +217,12 @@ export function gongfaStats(S, id, curSid) {
 /* ---------- 功法的实战释放与持续场域更新 ---------- */
 export function createGongfaRuntime(G, helpers) {
   const { dealHit, breakWind, nearestFoe, startSpin, startOrbit, grantBodyBuff } = helpers;
-  const sea = createSeaArts(G, helpers);
+  const sea = createSeaArts(G, helpers), ch4 = createCityArts(G, helpers);
   const zones = []; // 地面持续阵法（寒霜剑阵 / 青木回春阵 / 萤火幻身灯）
 
   function clearZones() {
     for (const z of zones) if (z.mesh) disposeFxGroup(G.gfx.scene, z.mesh);
-    zones.length = 0; sea.reset();
+    zones.length = 0; sea.reset(); ch4.reset();
   }
 
   function execute(id) {
@@ -230,6 +232,7 @@ export function createGongfaRuntime(G, helpers) {
     const t = nearestFoe(12.5); if (t) P.face = Math.atan2(t.x - P.x, t.z - P.z);
     const dx = Math.sin(P.face), dz = Math.cos(P.face);
 
+    if (CITY_ARTS[id]) return ch4.execute(id, st, t);
     if (SEA_ARTS[id]) return sea.execute(id, st, t);
     switch (id) {
       case "gf_sword_bolt": {
@@ -453,7 +456,7 @@ export function createGongfaRuntime(G, helpers) {
         for (const f of [...G.foes]) {
           if (f.dead) continue;
           const fx = f.x - P.x, fz = f.z - P.z, dist = Math.hypot(fx, fz);
-          if (dist < 3.1 + f.d.r) dealHit(f, 1.3 * mul, fx / (dist || 1), fz / (dist || 1), 5.5, true);
+          if (dist < 3.1 + f.d.r) dealHit(f, 1.3 * mul, fx / (dist || 1), fz / (dist || 1), 5.5, true, 0, { element: "fire" });
         }
         const cnt = 4 + lv;
         const targets = G.foes.filter((f) => !f.dead && Math.hypot(f.x - P.x, f.z - P.z) < 11);
@@ -466,7 +469,7 @@ export function createGongfaRuntime(G, helpers) {
               for (const f of [...G.foes]) {
                 if (!f.dead && Math.hypot(f.x - x, f.z - z) < f.d.r + 0.58) {
                   G.fx.petFoxHit(x, G.groundH(x, z), z);
-                  for (const o of [...G.foes]) if (!o.dead && Math.hypot(o.x - x, o.z - z) < 1.9 + o.d.r) dealHit(o, 0.78 * mul, p.dx, p.dz, 3.2, true);
+                  for (const o of [...G.foes]) if (!o.dead && Math.hypot(o.x - x, o.z - z) < 1.9 + o.d.r) dealHit(o, 0.78 * mul, p.dx, p.dz, 3.2, true, 0, { element: "fire" });
                   return true;
                 }
               }
@@ -585,7 +588,7 @@ export function createGongfaRuntime(G, helpers) {
   }
 
   function update(dt) {
-    sea.update(dt);
+    sea.update(dt); ch4.update(dt);
     const P = G.P, tNow = performance.now() * 0.001;
     for (let i = zones.length - 1; i >= 0; i--) {
       const z = zones[i]; if (!z) continue; z.t -= dt;
@@ -762,5 +765,5 @@ export function createGongfaRuntime(G, helpers) {
     return { body, acts };
   }
 
-  return { execute, update, clearZones, menuPage, sea };
+  return { execute, update, clearZones, menuPage, sea, ch4 };
 }

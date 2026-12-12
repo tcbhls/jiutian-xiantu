@@ -77,6 +77,8 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;margin:0;cu
 .ab.spirit{box-shadow:inset 0 0 0 var(--u) #e6b84c,0 0 calc(var(--u)*2.5) rgba(230,184,76,.35)}
 .ab.spirit::after{content:"器灵";position:absolute;left:calc(var(--u)*1.2);top:calc(var(--u)*.9);color:#ffe79f;font-size:calc(var(--u)*2.4);line-height:1;pointer-events:none}
 #b-atk .sk-lb{font-size:calc(var(--u)*3.8)}
+#b-atk .combo{position:absolute;bottom:9%;left:24%;width:52%;height:calc(var(--u)*.65);border-radius:99px;background:#ffda71;box-shadow:0 0 5px #ffb239;transform:scaleX(0);transform-origin:left}
+#b-dash .charges{position:absolute;bottom:15%;right:6%;color:#ffdf89;font-weight:bold;text-shadow:1px 1px 2px black;z-index:2}
 #b-dash{right:calc(var(--u)*28);bottom:0}
 #b-s1{right:calc(var(--u)*27);bottom:calc(var(--u)*20);box-shadow:inset 0 0 0 var(--u) #3a7fd0}
 #b-s2{right:calc(var(--u)*8);bottom:calc(var(--u)*28);box-shadow:inset 0 0 0 var(--u) var(--gold)}
@@ -172,8 +174,8 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;margin:0;cu
     <button class="ab hide" id="b-s3"><small class="key">U</small><small class="mp">35</small><img class="sk-ic" src="icons/skills/s3.svg" alt=""><span class="sk-lb">五雷</span><i class="cd"></i></button>
     <button class="ab" id="b-s1"><small class="key">Q</small><small class="mp">12</small><img class="sk-ic" src="icons/skills/s1.svg" alt=""><span class="sk-lb">御剑</span><i class="cd"></i></button>
     <button class="ab" id="b-pot"><small class="key">R</small><img class="sk-ic" src="icons/skills/pot.svg" alt=""><small id="pot-n">×0</small><i class="cd"></i></button>
-    <button class="ab" id="b-dash"><small class="key">空格</small><img class="sk-ic" src="icons/skills/dash.svg" alt=""><span class="sk-lb">闪</span><i class="cd"></i></button>
-    <button class="ab" id="b-atk"><small class="key">J</small><img class="sk-ic" src="icons/skills/atk.svg" alt=""><span class="sk-lb">剑</span></button>
+    <button class="ab" id="b-dash"><small class="key">空格</small><small class="mp"></small><small class="charges"></small><img class="sk-ic" src="icons/skills/dash.svg" alt=""><span class="sk-lb">闪</span><i class="cd"></i></button>
+    <button class="ab" id="b-atk"><small class="key">J</small><img class="sk-ic" src="icons/skills/atk.svg" alt=""><span class="sk-lb">剑</span><i class="combo"></i></button>
   </div>
   <div id="dlg" class="pn hide"><div class="face"><canvas width="56" height="56"></canvas></div><div class="who"></div><div class="tx"></div><div class="more">▼</div><div class="ops"></div></div>
   <div id="mask" class="hide"><div id="panel" class="pn"></div></div>

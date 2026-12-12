@@ -1,6 +1,12 @@
 // 物品与行囊（对照文字版 data/items.js）：灵草 h / 矿 o / 妖丹 c / 丹药 d / 秘籍 b / 雅物 g / 线索与杂物 m。
 // 回春丹沿用 S.pot 计数（快捷栏），青灵草沿用 S.herb，其余放 S.bag = { 物品id: 数量 }。
 export const ITEMS = {
+  star_iron: { n: "星陨铁", cat: "o", tier: 5, svg: "ore_ice", d: "天外奇铁，可锻破军仙剑、突破高阶身法。备两枚可在天工总炉重铸混元金箍棒。" },
+  ruyi_mat4: { n: "三千年地心火髓", cat: "o", tier: 4, svg: "ember_gold", quest: true, d: "赤焰裂谷深处，炎魔以此髓为心。炼成混元金箍棒不可或缺的地火真种。" },
+  millennium_zhi: { n: "千年灵芝", cat: "h", tier: 4, svg: "jade", d: "层云似的芝纹里凝着千年生机，可温养阿萤耗损的眼脉。" },
+  shouyuan_dan: { n: "延寿灵丹", cat: "d", tier: 4, svg: "pill_gold", d: "调和寿元的珍丹，亲手交给守火的炉婆婆，能补她三百年来被炉火灼去的生机。" },
+  han_ledger: { n: "血煞阵基交割密账", cat: "g", tier: 4, svg: "scroll", quest: true, d: "账尾一枚朱红私印，指向青云长老韩崇。三万枚护山阵基的去向，尽在此处。" },
+  licang_tally: { n: "厉沧调兵血符", cat: "g", tier: 4, svg: "seal", quest: true, d: "自赤焰裂山妖王体内取出。兽潮背后，是屠阵魔将厉沧与一场未至的血祭。" },
   c3_rubbing: { n: "剑纹残碑拓片", cat: "m", tier: 3, svg: "scroll", d: "海底石阶拓下的青云初代剑纹。" },
   blood_chisel: { n: "半截血纹铁钎", cat: "m", tier: 3, svg: "ore_red", d: "血煞暗探凿毁盟阵的证物。" },
   penglai_token: { n: "蓬莱镇海盟印", cat: "m", tier: 3, svg: "jade", d: "护礁一战所授，开启灵礁下的幽冥黑潮秘境。" },
@@ -12,7 +18,7 @@ export const ITEMS = {
   jiling:    { n: "聚灵丹", cat: "d", tier: 1, d: "灵力回满。", use: "mp", price: 30 },
   peiyuan:   { n: "培元丹", cat: "d", tier: 1, d: "服下增长修为（约当前境界所需的一成半）。", use: "xp", price: 60 },
   cuiti:     { n: "淬体丹", cat: "d", tier: 2, d: "锤炼筋骨气血，永久增加 12 点气血上限（最多服五枚）。", use: "hpmax", price: 90, svg: "pill_gold" },
-  pojing:    { n: "破境丹", cat: "d", tier: 2, d: "大境界突破时成功率 +22%。留着结丹用。", price: 0 },
+  pojing:    { n: "破境丹", cat: "d", tier: 2, d: "突破大境界成功率 +22%。元婴天劫改为 +25%，与九宫护劫不叠加。", price: 0 },
   herb:      { n: "青灵草", cat: "h", tier: 1, d: "一阶灵草，镇外草甸常见。三株可炼一炉丹。" },
   redherb:   { n: "赤阳草", cat: "h", tier: 2, d: "二阶灵草，性烈，青云药圃所产。" },
   core1:     { n: "一阶妖丹", cat: "c", tier: 1, d: "野兽体内凝成的妖丹，可入药、锻器、赠人。" },

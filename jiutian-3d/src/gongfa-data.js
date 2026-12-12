@@ -1,4 +1,5 @@
 import { resolveIconUrl } from "./items.js";
+import { CITY_ARTS } from "./gongfa-ch4.js";
 import { SEA_ARTS } from "./gongfa-sea.js";
 
 const mkSvg = (b) => "data:image/svg+xml;utf8," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">${b}</svg>`);
@@ -47,10 +48,10 @@ export const SCHOOL_NAMES = {
 /* ---------- 功法总表（严格区分「专器绑定功法」与「跨流派通用体术/道法/身法」） ---------- */
 export const WEAPON_REQ_NAMES = {
   sword: "需持剑",
-  saber: "需持战刀/巨刀",
+  saber: "需持战刀/巨刀/双刃",
   gourd: "需佩养剑葫",
   mage:  "需持灵杖/拂尘",
-  body:  "需佩拳套"
+  body:  "需佩拳套/长枪"
 };
 
 export const GONGFA = {
@@ -157,7 +158,7 @@ export const GONGFA = {
   }
 };
 
-Object.assign(GONGFA, SEA_ARTS);
+Object.assign(GONGFA, SEA_ARTS, CITY_ARTS);
 // 仅用于历史角色保底，购买白板武器不传功。
 export const DEFAULT_STYLE_GF = {
   sword: "gf_sword_bolt",

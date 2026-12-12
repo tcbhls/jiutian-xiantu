@@ -10,9 +10,13 @@ import { portraitUrl } from "./portrait.js";
 import { timeOf, SEASONS } from "./daytime.js";
 import { ALTAR } from "./world.js";
 import { SECT } from "./map-sect.js";
+import { artsPage } from "./movement-page.js";
 import { missionLog } from "./objectives.js";
 
 const DEST = [
+  { n: "中州 · 天机城观星台", map: "tianji", x: 0, z: 11, face: Math.PI, need: "chapter3" },
+  { n: "中州 · 天工城地火桥", map: "tiangong", x: 0, z: 11, face: Math.PI, need: "chapter3" },
+  { n: "西陲 · 黄沙城鬼灯巷", map: "huangsha", x: -13, z: 9, face: Math.PI, need: "chapter3" },
   { n: "青云镇 · 城门", map: "town", x: 0, z: 15.4, face: Math.PI },
   { n: "青云镇 · 观云灵台", map: "town", x: ALTAR.x - 3.4, z: ALTAR.z + 1.4, face: 0.6 },
   { n: "青云山 · 山门", map: "sect", x: 0, z: 6.2, face: Math.PI, need: "chapter1" },
@@ -32,7 +36,7 @@ async function flyTo(G,d) {
 /* ---------- 菜单（宗门任务榜 / 宝库 / 丹房已拆至 panels.js） ---------- */
 function dateText(S) { const t = timeOf(S.clock), m = (t.day - 1) % 12; return { year: Math.floor((t.day - 1) / 12) + 1, season: SEASONS[m], phase: t.phase }; }
 function menuNames(S) { return ["状态", "装备", "功法", "任务", "行囊", "人物", ...((S.pets || []).length ? ["灵兽"] : []), ...(S.sect && S.sect.joined ? ["宗门"] : []), ...(S.flags.fly ? ["远行"] : []), "成就", "设置"]; }
-export function showMenu(G, tab = 0) {
+export function showMenu(G, tab = 0, movement = false) {
   const { S, P, ui, sfx, ACH, EQ, PETS, COMP, openMenu, save, toTitle } = G;
   sfx.open();
   const r = REALMS[S.realm], au = audioState(), dt = dateText(S), acts = [];
@@ -54,7 +58,7 @@ export function showMenu(G, tab = 0) {
       + row("斩敌", S.kills) + row("时日", `第 ${dt.year} 年 · ${dt.season} · ${dt.phase}`);
   }
   if (name === "装备") { const pg = EQ.menuPage(reopen); body = pg.body; acts.push(...pg.acts); }
-  if (name === "功法") { const pg = EQ.gongfaPage(reopen); body = pg.body; acts.push(...pg.acts); }
+  if (name === "功法") { const pg = artsPage(G,movement,m => showMenu(G,tab,m)); body = pg.body; acts.push(...pg.acts); }
   if (name === "任务") { body = missionLog(G).replace(/<small>/g, '<small style="color:#5a4f3e">') || "<p>眼下没有要紧的事。</p>"; const done = Object.keys(QUESTS).filter((k) => S.q[k] === "done").map((k) => QUESTS[k].n); if (done.length) body += `<p style="margin-top:1em"><small>已完成：${done.join("、")}</small></p>`; }
   if (name === "行囊") {
     body = row(`${coinIcon()} 灵石`, S.coin);
@@ -69,7 +73,13 @@ export function showMenu(G, tab = 0) {
   if (name === "人物") {
     if (S.fav.sxc_s) S.fav.sxc = Math.max(S.fav.sxc || 0, S.fav.sxc_s);
     const ids = Object.keys(S.fav).filter((id) => NPCS[id] && id !== "sxc_s");
-    body = (COMP.active() ? `<div class="row"><span>同游</span><span>${COMP.statusLine()}</span></div>` : `<p><small>好感够了的人可以邀来同游（顾青禾：成为知己；云裳：第二章后）。</small></p>`) + (ids.length ? "" : "<p>还没结识什么人。</p>");
+    body = (COMP.active() ? `<div class="row"><span>同游</span><span>${COMP.statusLine()}</span></div>` : `<p><small>好感够了的人可以邀来同游（顾青禾：成为知己；云裳：第二章后；阿萤：灵芝治眼后）。</small></p>`) + (ids.length ? "" : "<p>还没结识什么人。</p>");
+    if (S.comp && !G.C3.defending() && !G.C4.defending()) {
+      const k = acts.push(() => {
+        S.comp = null; COMP.despawn(); G.refreshNpcs(); G.save(); reopen();
+      })-1;
+      body += `<p><button class="op" data-i="${k}">请她先回去</button></p>`;
+    }
     for (const id of ids) { const d = NPCS[id], f = S.fav[d.relId || id] || 0, rel = S.rel && S.rel[d.relId || id], pu = portraitUrl(d.look); body += `<div class="li">${pu ? `<span class="npc-slot"><img src="${pu}" alt="" onerror="this.parentElement.style.display='none'"></span>` : ""}<div><b>${d.n}</b> <small>${d.tt}</small><br><small>好感 ${f} · ${tierOf(f)}${d.romance && rel ? ` · <span class="heart">情缘 ${STAGES[rel.stage]}</span>` : ""}${d.like ? " · 喜好 " + d.like.split("").map((c) => ({ h: "灵草", o: "矿料", c: "妖丹", d: "丹药", g: "雅物", w: "酒食" }[c])).join("/") : ""}</small></div></div>`; }
   }
   if (name === "宗门") {
@@ -83,7 +93,7 @@ export function showMenu(G, tab = 0) {
   }
   if (name === "灵兽") { const pg = PETS.menuPage(reopen); body = pg.body; acts.push(...pg.acts); }
   if (name === "成就") { const pg = ACH.menuPage(reopen); body = pg.body; acts.push(...pg.acts); }
-  if (name === "设置") body = `<p>进度会自动保存在本机。在菜单「装备」页切换不同兵器可体验<b>剑修(4段)、刀修(4段破军)、棍修(如意棒随阶位从2段进化至4段、5段)、养剑葫芦(4段剑指)、纯法修(灵杖2段、拂尘4段)、体修(5段武道)</b>六种截然不同的普攻路线；在菜单<b>「功法」</b>页可装配已学功法并修炼升重。如意棒与传世神兵由器灵接管 Q / E，仍可给 U 装配通用功法。</p><p><b>触屏</b>：左半屏摇杆移动；右下普攻与 Q / E / U 三槽功法，「闪」闪身无敌，「丹」服回春丹。</p><p><b>键盘</b>：WASD 移动 · J 普攻 · 空格/K 闪身 · Q / E / U 三槽功法神通 · V 御剑飞行 · R 服丹 · F 交互 · Esc 菜单。</p>`;
+  if (name === "设置") body = `<p>进度会自动保存在本机。在菜单「装备」页切换不同兵器可体验<b>剑修(4段)、刀修(4段破军)、棍修(如意棒随阶位从2段进化至4段、5段)、养剑葫芦(4段剑指)、纯法修(灵杖2段、拂尘4段)、体修(5段武道)</b>六种截然不同的普攻路线；在菜单<b>「功法」</b>页可装配已学功法并修炼升重。如意棒与传世神兵由器灵接管 Q / E，仍可给 U 装配通用功法。</p><p><b>触屏</b>：左半屏摇杆移动；右下普攻与 Q / E / U 三槽功法，身法按钮位移避险，「丹」服回春丹。</p><p><b>键盘</b>：WASD 移动 · J 普攻 · 空格/K 闪身 · Q / E / U 三槽功法神通 · V 御剑飞行 · R 服丹 · F 交互 · Esc 菜单。</p>`;
   const btn = [["继续", () => ui.closePanel()]];
   if (name === "设置") { btn.unshift([`音效：${au.sfx ? "开" : "关"}`, () => { setAudio({ sfx: !au.sfx }); saveOpt(); openMenu(tab); }], [`配乐：${au.bgm ? "开" : "关"}`, () => { setAudio({ bgm: !au.bgm }); saveOpt(); openMenu(tab); }]); btn.push(["回标题", async () => { save(); ui.closePanel(); await ui.fade(true); toTitle(); ui.fade(false); }]); }
   ui.openPanel("九天仙途 · 青云篇", body, btn, tabs, acts);

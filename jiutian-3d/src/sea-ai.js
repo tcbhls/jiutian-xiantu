@@ -18,12 +18,12 @@ export function createSeaAI(G, atk) {
       case "tide_avatar": return f.phase === 1 ? (n % 2 ? "tentacle" : "vortex") : (n % 2 ? "devour" : "dive");
     }
   }
-  function wind(f) {
+  function wind(f,target=P) {
     if (!f.d.seaAI) return;
     f.sequence = (f.sequence || 0) + 1;
     const t = SEA_WIND[f.move] * (f.phase === 2 ? .82 : 1);
     if (!t) return;
-    f.aim = point(P);
+    f.aim = point(target);
     const b = f.aim;
     if (f.move === "bloodstep" || f.move === "sickle") {
       fx.abyssEruption(f.x,groundH(f.x,f.z),f.z,1.35);
@@ -43,9 +43,9 @@ export function createSeaAI(G, atk) {
   function update(f,dt,d) {
     if (f.hiddenT > 0 && (f.hiddenT -= dt) <= 0) f.a.root.visible = true;
     if (f.stun > 0) return;
-    if (f.kind === "crab" && f.state === "chase" && d > 2) moveTo(f, point(f,dt*1.25,f.face + Math.PI/2));
+    if (f.kind === "crab" && f.state === "chase" && d > 2 && !(f.rootT>0)) moveTo(f, point(f,dt*1.25,f.face + Math.PI/2));
     if (f.state !== "wind") return;
-    if ((f.move === "vortex" || f.move === "devour") && d < 8 && !P.fly) moveTo(P, f, Math.min(.18,dt*1.22));
+    if ((f.move === "vortex" || f.move === "devour") && dist(P,f) < 8 && !P.fly) moveTo(P, f, Math.min(.18,dt*1.22));
     if (f.move === "dive") f.a.root.position.y += dt*2.6;
   }
   function strike(f) {
