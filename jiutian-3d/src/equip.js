@@ -1,3 +1,4 @@
+import { BOSS_SCALE } from "./balance-table.js";
 import { ensureMovement } from "./movement-arts.js";
 import { syncSkills } from "./combat-hud.js";
 import { live, within, strip } from "./combat-shapes.js";
@@ -310,6 +311,7 @@ export function createEquipRuntime(G) {
     const critRate = (isSkill ? 0.22 : 0.15) + eq.crit + special.crit() + extraCrit + (f.weakT > 0 ? .15 : 0);
     const crit = (!isSkill && G.MA.takeCrit()) || Math.random() < critRate;
     let dmg = P.atk * rawMul * (isSkill ? eq.skillMul : eq.styleMul) * (crit ? (eq.procs.firefly ? 1.92 : 1.72) : 1) * rnd(0.92, 1.08);
+    if (f.d.boss && !f.duel) dmg *= BOSS_SCALE[S.eq.w==="w_ruyi" ? "w_ruyi:"+S.ruyi : S.eq.w] ?? 1;
     G.damageFoe(f, dmg, crit, kx, kz, kb, options);
     if (!f.dead && !f.removed && eq.procs.fireorb) {
       G.damageFoe(f, Math.max(2, P.atk * 0.16), false, 0, 0, 0.5, { element: "fire" });
@@ -779,6 +781,7 @@ export function createEquipRuntime(G) {
     },
     clearOrbit: () => { clearOrbit(); GF.clearZones(); },
     openRuyi: () => openRuyiPanel(G),
+    bossScale:BOSS_SCALE,
     curWeaponName: () => (G.S && EQUIP[G.S.eq.w] && EQUIP[G.S.eq.w].n) || "旧铁剑",
     curStyleId: () => curStyleId(G.S),
     curStyle: () => curStyle(G.S),
