@@ -21,11 +21,13 @@ export async function abode({j,G,P,ui,start,ok,tick,use,go,close}) {
   await use(gate.x,gate.z);
   tick(.1);
   ok(j.mapId==="abode" && j.W.beds.length===6 && H.stats().cult>.3,"南门传送与灵脉加成");
+  go(-10,-2); ok(G.findUse()?.text==="播种" && H.spots().every(p=>p.r>0),"灵田场景可直接交互");
+  use(-10,-2); ok(ui.panelOpen,"田畔播种页"); ui.closePanel();
   go(0,0);
   ok(G.findUse()?.t==="altar","阵心可打坐，升阶交互不遮挡");
   use(0,0); const before=s.clock; tick(2); use(0,0);
   ok(s.clock>before+30 && P.medT===0 && s.xp+P.medXp>0,"原有闭关推进昼夜及修为");
-  j.openMenu("洞府");
+  j.openMenu("洞府"); click("阵心");
   for(let i=0;i<4;i++) click("升阶");
   ok(a.level===5 && button("圆满")?.classList.contains("dis"),"灵脉升至五阶封顶");
   click("灵田");click("开垦");click("开垦");click("升田");click("升田");

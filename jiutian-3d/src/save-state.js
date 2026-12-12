@@ -5,6 +5,7 @@ import { MAPS } from "./world.js";
 import { SPECIES } from "./pets.js";
 import { migrateAbode } from "./abode.js";
 import { migrateBounties } from "./bounty-rumors.js";
+import { migrateEncounters } from "./world-encounters.js";
 import { migrateDust } from "./red-dust.js";
 import { migrateChapter4 } from "./data-ch4.js";
 import { ensureEquip } from "./equip.js";
@@ -82,7 +83,7 @@ export function migrateSave(input) {
     p.lv = Math.floor(clamp(p.lv, 1, 15)); p.stage = Math.floor(clamp(p.stage, 0, 2)); p.exp = number(p.exp ?? p.xp);
   }
   S.petOn = S.pets.indexOf(active);
-  migrateDust(S); migrateAbode(S); migrateBounties(S);
+  migrateDust(S); migrateAbode(S); migrateBounties(S); migrateEncounters(S);
   if ((Array.isArray(S.gear) && S.gear.includes("w_ruyi")) || S.eq.w === "w_ruyi") S.ruyi = Math.max(1, S.ruyi);
   // 旧快照可能只保留完成旗标。恢复已获资格，不重复累计永久数值。
   ensureEquip(S);

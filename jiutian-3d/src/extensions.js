@@ -1,4 +1,5 @@
 // 玩法模块只接收当前会话上下文；切档时不留存旧档引用。
+import { createWorldEncounters } from "./world-encounters.js";
 import { createAbode } from "./abode.js";
 import { createBounties } from "./bounty-rumors.js";
 import { createRedDust } from "./red-dust.js";
@@ -7,7 +8,8 @@ export function mountExtensions(G) {
   G.RD = createRedDust(G);
   G.HOME = createAbode(G);
   G.BOARD = createBounties(G);
-  const plugins = [G.RD,G.HOME,G.BOARD];
+  G.WE = createWorldEncounters(G);
+  const plugins = [G.RD,G.HOME,G.BOARD,G.WE];
   G.ext = {
     update(dt) { for (const p of plugins) p.update?.(dt); },
     sync() { for (const p of plugins) p.sync?.(); },

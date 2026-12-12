@@ -220,7 +220,7 @@ export function createRedDust(G) {
     meet(id);
     return [["红尘 · "+(id==="lsn" && !nearHan() ? "账房私会" : "红颜详情"),()=>{G.endTalk();detail(id);}]];
   }
-  return { info,meet,met,cold,pledged,isPartner,canTravel,roster:known,remember,album,detail,lines,menu,talkOps,
+  return { nearHan,info,meet,met,cold,pledged,isPartner,canTravel,roster:known,remember,album,detail,lines,menu,talkOps,
     level:()=>level,setLevel,date,soothe,jealous,token,marry,update };
 }
 function row(title,desc,action) {

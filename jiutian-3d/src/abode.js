@@ -336,7 +336,7 @@ export function createAbode(G) {
     if(G.mapId==="town") return [{...TOWN_GATE,r:1.55,text:"归云阵 · 云顶洞府",fn:enter}];
     if(!here()) return [];
     const h=home();
-    const point=(x,z,text,fn,r=1.7)=>({x,z,text,fn});
+    const point=(x,z,text,fn,r=1.7)=>({x,z,text,fn,r});
     const list=BEDS.map(([x,z],i)=>{
       const f=h.fields[i], ready=plot(f).ready;
       const text=ready ? "采收 · "+ITEMS[f.crop].n : f.crop ? ITEMS[f.crop].n+" · "+pct(plot(f).progress) : f.level ? "播种" : "开垦";

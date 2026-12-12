@@ -1,3 +1,5 @@
+import { encounterDates } from "./regression-encounter-dates.mjs";
+import { events } from "./regression-events.mjs";
 import { bounty } from "./regression-bounty.mjs";
 import { abode } from "./regression-abode.mjs";
 import { bond } from "./regression-bond.mjs";
@@ -151,7 +153,7 @@ async function main() {
       if (errors.length) throw Error(errors.join("\n"));
       await new Promise(r => setTimeout(r, 200));
     }
-    const suites = [foundation, linkWindows, movement, artsCombat, gates4, cities, comboHits, combos, silhouettes, spirits, seaStory, alternate, seaArts, combatAI, stability, gear4, story4, dust, bond, abode, bounty];
+    const suites = [foundation, linkWindows, movement, artsCombat, gates4, cities, comboHits, combos, silhouettes, spirits, seaStory, alternate, seaArts, combatAI, stability, gear4, story4, dust, bond, abode, bounty, events, encounterDates];
     const selected = process.argv.find(s => s.startsWith("--suite="))?.slice(8).split(",");
     if (selected?.some(name => !suites.some(f => f.name === name))) throw Error("未找到指定回归组：" + selected);
     let total = 0;
