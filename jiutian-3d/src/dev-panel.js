@@ -279,13 +279,14 @@ export function createDevTools(G) {
         G.ui.toast("全部功法已臻圆满！");
         G.ui._isDev = false; G.openMenu("功法");
       }, "全满配招", true);
-      addBtn("🎁 一键收入全游戏 28 件武器/护具/法器 + 御剑飞行", "解锁全部衣甲外观、悬浮法器与御剑飞行", () => {
+      const eqTotal = Object.keys(EQUIP).length;
+      addBtn(`🎁 一键收入全游戏 ${eqTotal} 件武器/神兵/护具/法器 + 御剑飞行`, "解锁全部传世神兵、衣甲外观、悬浮法器与御剑飞行", () => {
         if (!S.ruyi) S.ruyi = 3;
         ensureEquip(S);
         for (const gid of Object.keys(EQUIP)) grantGear(S, gid, false);
         S.flags.gotS2 = 1; S.flags.gotS3 = 1; S.flags.fly = 1; S.realm = Math.max(S.realm, 5);
         G.onEquipChange(); P.hp = P.maxHp; P.mp = P.maxMp; G.refreshHud();
-        G.ui.toast("全部 28 件装备与御剑神通已收入囊中！"); openDev(1);
+        G.ui.toast(`全部 ${eqTotal} 件装备与御剑神通已收入囊中！`); openDev(1);
       }, "全解锁");
     }
 
@@ -295,6 +296,8 @@ export function createDevTools(G) {
         addBtn(tp.n, tp.night ? "传送并自动切至子夜时分" : `坐标 (${tp.x}, ${tp.z})`, async () => {
           G.ui._isDev = false; G.ui.closePanel(); if (G.ui.dlgOpen) G.ui.closeTalk(true);
           if (tp.map === "sect") S.flags.chapter1 = 1;
+          if (tp.map === "sea") { S.flags.chapter1 = 1; S.flags.chapter2 = 1; S.flags.seaArrived = 1; }
+          if (tp.map === "penglai") { S.flags.chapter1 = 1; S.flags.chapter2 = 1; S.flags.penglaiOpen = 1; }
           if (tp.night) { const curDay = Math.floor(S.clock / DAY_LEN); S.clock = (curDay + 0.82) * DAY_LEN; }
           if (G.mapId !== tp.map) await G.travel(tp.map, { x: tp.x, z: tp.z, face: Math.PI });
           else { P.x = tp.x; P.z = tp.z; P.y = G.groundH(tp.x, tp.z); P.vx = P.vz = 0; G.gfx.target.set(P.x, P.y + 0.9, P.z); }
@@ -303,7 +306,12 @@ export function createDevTools(G) {
       }
       body += `<p style="margin-top:.7em"><b class="tag">秘境直入测试</b></p>`;
       for (const [dgId, dgName] of [["puppet", "试炼秘境 · 机关傀儡窟"], ["tide", "东海秘境 · 幽冥黑潮渊"]]) {
-        addBtn(dgName, "直接进入秘境第 1 层测试战斗", () => { G.ui._isDev = false; G.ui.closePanel(); G.enterDungeon(dgId); }, "进入");
+        addBtn(dgName, "直接进入秘境第 1 层测试战斗", () => {
+          G.ui._isDev = false; G.ui.closePanel();
+          if (dgId === "puppet") sectInit(S).joined = 1;
+          if (dgId === "tide") { bagAdd(S, "penglai_token", 1); if (S.q.c3m4 == null) S.q.c3m4 = 0; }
+          P.combat = 0; G.enterDungeon(dgId);
+        }, "进入");
       }
     }
 

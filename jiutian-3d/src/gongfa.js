@@ -661,7 +661,8 @@ export function createGongfaRuntime(G, helpers) {
     for (const [sk, sn] of slotLabels) {
       if (lockedQE && (sk === "q" || sk === "e")) {
         const rst = G.EQ.curStyle();
-        slotLine += `<div class="row"><span>${sn} · <b class="tag">[神兵器灵]</b></span><span><img class="it-ic" src="${rst[sk].ic}" alt=""><b>《${rst[sk].n}》</b> · ${rst[sk].mp} 灵 / ${rst[sk].cd}s<br><small>${rst[sk].d}</small></span></div>`;
+        slotLine += `<div class="li"><span class="it-slot"><img class="it-ic" src="${rst[sk].ic}" alt=""></span>`
+          + `<div><b>${sn} · <span class="tag">[神兵器灵]</span> 《${rst[sk].n}》</b> <small>(${rst[sk].mp} 灵 / ${rst[sk].cd}s)</small><br><small>${rst[sk].d}</small></div></div>`;
       } else {
         const gid = S.slots[sk], gd = gid && GONGFA[gid];
         const k = acts.length;
