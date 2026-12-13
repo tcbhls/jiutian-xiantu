@@ -1,5 +1,6 @@
 import { resolveIconUrl } from "./items.js";
 import { CITY_ARTS } from "./gongfa-ch4.js";
+import { ARTS5 } from "./gear-ch5.js";
 import { SEA_ARTS } from "./gongfa-sea.js";
 
 const mkSvg = (b) => "data:image/svg+xml;utf8," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">${b}</svg>`);
@@ -158,7 +159,7 @@ export const GONGFA = {
   }
 };
 
-Object.assign(GONGFA, SEA_ARTS, CITY_ARTS);
+Object.assign(GONGFA, SEA_ARTS, CITY_ARTS, ARTS5);
 // 仅用于历史角色保底，购买白板武器不传功。
 export const DEFAULT_STYLE_GF = {
   sword: "gf_sword_bolt",

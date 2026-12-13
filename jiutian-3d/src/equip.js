@@ -1,7 +1,9 @@
+import { BOSS_SCALE } from "./balance-table.js";
 import { ensureMovement } from "./movement-arts.js";
 import { syncSkills } from "./combat-hud.js";
 import { live, within, strip } from "./combat-shapes.js";
 import { RELICS4, SPECIAL_WEAPONS, specialOf, spiritSlots, createSpecialRuntime } from "./special-weapons.js";
+import { RELICS5 } from "./gear-ch5.js";
 // 装备与六大修行路线普攻系统：剑修(4段) / 刀修(4段破军) / 棍修(如意金箍棒进化) / 养剑葫芦(4段剑意齐射) / 纯法修(灵杖2段/拂尘4段) / 体修(5段拳肘腿肉搏)。
 // 主动神通解耦准则：普通武器仅决定「修行路线与普攻形态」，Q/E/U 三槽技能由【功法系统】(gongfa.js) 自由修炼与装配；唯【如意金箍棒】等特殊奇兵自带器灵专属 Q/E 神通。
 import { ITEMS, bagCount, bagAdd, svgSlotIcon, coinIcon, resolveIconUrl } from "./items.js";
@@ -141,7 +143,7 @@ export const EQUIP = {
   b_taiji_mirror:{ slot: "b", tier: 2, ic: "mirror", n: "名宝·护心古镜", hp: 70, atk: 10, def: 0.08, proc: "revive", d: "脑后悬浮镇魔古铜镜，受致命伤时古镜护主免死并回血（冷却90秒）。", look: { relic: "mirror" } }
 };
 
-Object.assign(EQUIP,RELICS4);
+Object.assign(EQUIP,RELICS4,RELICS5);
 for (const w of Object.values(SPECIAL_WEAPONS)) EQUIP[w.id] = w.gear;
 
 export const FORGE_RECIPES = [
@@ -168,7 +170,7 @@ export const FORGE_RECIPES = [
 export function ensureEquip(S) {
   if (!S) return;
   if (!record(S.flags)) S.flags = {};
-  S.ruyi = Math.floor(clamp(S.ruyi, 0, 5));
+  S.ruyi = Math.floor(clamp(S.ruyi, 0, 6));
   syncRuyiEquip(S, EQUIP, STYLES);
   if (!Array.isArray(S.gear)) S.gear = ["w_old_sword", "a_cloth"];
   for (let i = S.gear.length - 1; i >= 0; --i) {
@@ -267,7 +269,7 @@ export function calcEquipStats(S) {
   }
   st.def = Math.min(0.55, st.def);
   st.styleMul = trained ? 1.12 : 1;
-  st.skillMul = (st.procs.seal ? 1.14 : 1.0) * st.styleMul;
+  st.skillMul = (st.procs.qingyun ? 1.15 : st.procs.seal ? 1.14 : 1.0) * st.styleMul;
   lastStats = { w, a, b, trained, cuiti: S.cuiti, hp: S.bonusHp, atk: S.bonusAtk, crit: S.bonusCrit, st };
   return st;
 }
@@ -309,6 +311,7 @@ export function createEquipRuntime(G) {
     const critRate = (isSkill ? 0.22 : 0.15) + eq.crit + special.crit() + extraCrit + (f.weakT > 0 ? .15 : 0);
     const crit = (!isSkill && G.MA.takeCrit()) || Math.random() < critRate;
     let dmg = P.atk * rawMul * (isSkill ? eq.skillMul : eq.styleMul) * (crit ? (eq.procs.firefly ? 1.92 : 1.72) : 1) * rnd(0.92, 1.08);
+    if (f.d.boss && !f.duel) dmg *= BOSS_SCALE[S.eq.w==="w_ruyi" ? "w_ruyi:"+S.ruyi : S.eq.w] ?? 1;
     G.damageFoe(f, dmg, crit, kx, kz, kb, options);
     if (!f.dead && !f.removed && eq.procs.fireorb) {
       G.damageFoe(f, Math.max(2, P.atk * 0.16), false, 0, 0, 0.5, { element: "fire" });
@@ -667,6 +670,7 @@ export function createEquipRuntime(G) {
     if (spinT > 0) mul *= 0.45;
     if (bodyBuffT > 0) mul *= 0.72;
     if (eq.procs.furnace && (element === "fire" || element === "demon")) mul *= .75;
+    if (eq.procs.qingyun && P.hp < P.maxHp*.5) mul *= .8;
     const out = GF.sea.absorb(dmg * mul * special.hurtMul() * GF.ch4.hurtMul() * G.MA.hurtMul());
     if (eq.procs.thorns || bodyBuffT > 0) {
       for (const f of [...G.foes]) {
@@ -777,6 +781,7 @@ export function createEquipRuntime(G) {
     },
     clearOrbit: () => { clearOrbit(); GF.clearZones(); },
     openRuyi: () => openRuyiPanel(G),
+    bossScale:BOSS_SCALE,
     curWeaponName: () => (G.S && EQUIP[G.S.eq.w] && EQUIP[G.S.eq.w].n) || "旧铁剑",
     curStyleId: () => curStyleId(G.S),
     curStyle: () => curStyle(G.S),

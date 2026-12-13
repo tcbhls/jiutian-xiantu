@@ -16,6 +16,7 @@ import { missionLog } from "./objectives.js";
 const DEST = [
   { n: "中州 · 天机城观星台", map: "tianji", x: 0, z: 11, face: Math.PI, need: "chapter3" },
   { n: "中州 · 天工城地火桥", map: "tiangong", x: 0, z: 11, face: Math.PI, need: "chapter3" },
+  { n: "魔渊 · 血煞裂谷", map:"moyuan", x:0, z:20, face:Math.PI, need:"chapter4" },
   { n: "西陲 · 黄沙城鬼灯巷", map: "huangsha", x: -13, z: 9, face: Math.PI, need: "chapter3" },
   { n: "青云镇 · 城门", map: "town", x: 0, z: 15.4, face: Math.PI },
   { n: "青云镇 · 观云灵台", map: "town", x: ALTAR.x - 3.4, z: ALTAR.z + 1.4, face: 0.6 },
@@ -40,7 +41,7 @@ export function showMenu(G, tab = 0, movement = false) {
   const { S, P, ui, sfx, ACH, EQ, PETS, COMP, openMenu, save, toTitle } = G;
   sfx.open();
   const r = REALMS[S.realm], au = audioState(), dt = dateText(S), acts = [];
-  const ach = ACH.pending(), names = menuNames(S);
+  const ach = ACH.pending(), names = menuNames(S); names.splice(names.length-2,0,...G.ext.tabs());
   if (typeof tab === "string") tab = Math.max(0, names.indexOf(tab));
   const tabs = names.map((n, i) => [n === "成就" && ach ? `成就·${ach}` : n, () => openMenu(i), tab === i]), name = names[tab];
   const reopen = () => openMenu(tab);
@@ -96,6 +97,7 @@ export function showMenu(G, tab = 0, movement = false) {
   if (name === "设置") body = `<p>进度会自动保存在本机。在菜单「装备」页切换不同兵器可体验<b>剑修(4段)、刀修(4段破军)、棍修(如意棒随阶位从2段进化至4段、5段)、养剑葫芦(4段剑指)、纯法修(灵杖2段、拂尘4段)、体修(5段武道)</b>六种截然不同的普攻路线；在菜单<b>「功法」</b>页可装配已学功法并修炼升重。如意棒与传世神兵由器灵接管 Q / E，仍可给 U 装配通用功法。</p><p><b>触屏</b>：左半屏摇杆移动；右下普攻与 Q / E / U 三槽功法，身法按钮位移避险，「丹」服回春丹。</p><p><b>键盘</b>：WASD 移动 · J 普攻 · 空格/K 闪身 · Q / E / U 三槽功法神通 · V 御剑飞行 · R 服丹 · F 交互 · Esc 菜单。</p>`;
   const btn = [["继续", () => ui.closePanel()]];
   if (name === "设置") { btn.unshift([`音效：${au.sfx ? "开" : "关"}`, () => { setAudio({ sfx: !au.sfx }); saveOpt(); openMenu(tab); }], [`配乐：${au.bgm ? "开" : "关"}`, () => { setAudio({ bgm: !au.bgm }); saveOpt(); openMenu(tab); }]); btn.push(["回标题", async () => { save(); ui.closePanel(); await ui.fade(true); toTitle(); ui.fade(false); }]); }
+  body = G.ext.menu(name,acts,reopen) + body;
   ui.openPanel("九天仙途 · 青云篇", body, btn, tabs, acts);
 }
 function useItem(G, id) {

@@ -9,7 +9,7 @@ export function createTribulation(G, setBreaking, breakthrough) {
   const { P, fx, ui, sfx, gfx, gainXp, checkQuests, save, refreshHud, EQ } = G;
   function canBreak() { const S = G.S; const R = REALMS[S.realm]; return !!(R.gate && S.xp >= R.need && !S.flags["gate_" + R.gate] && GATES[R.gate] && GATES[R.gate](S) && REALMS[S.realm + 1]); }
   function breakChance(pill) { const S = G.S;
-    const p = 0.62 - Math.min(8, majorOf(S.realm)) * 0.032 + (REALMS[S.realm].gate === "元婴" ? ((pill || S.flags.ninePalaceLore) ? .25 : 0) : pill ? .22 : 0) + (S.flags.master ? 0.05 : 0) + (G.mapId === "sect" ? 0.06 : 0) + (S.sect ? RANKS[S.sect.rank].bonus * 0.2 : 0);
+    const p = 0.62 + (S.dust?.mind || 0)*.0006 - Math.min(8, majorOf(S.realm)) * 0.032 + (REALMS[S.realm].gate === "元婴" ? ((pill || S.flags.ninePalaceLore) ? .25 : 0) : pill ? .22 : 0) + (S.flags.master ? 0.05 : 0) + (G.mapId === "sect" ? 0.06 : 0) + (S.sect ? RANKS[S.sect.rank].bonus * 0.2 : 0);
     return clamp(p, 0.08, 0.92);
   }
   function openBreak() { const S = G.S;
@@ -58,7 +58,7 @@ export function createTribulation(G, setBreaking, breakthrough) {
       }
       else if (S.realm > 0 && P.medT > 1) {
         const R = REALMS[S.realm], need = R.need || 1000, lm = curMap().id === "sect" ? 1.6 : 1, rk = S.sect ? 1 + RANKS[S.sect.rank].bonus : 1, dl = S.flags.daolv ? 1.1 : 1;
-        P.medXp += need / (30 + 14 * S.realm) / 16 * 3 * lm * rk * dl * (1 + eq.cult) * dt;
+        P.medXp += need / (30 + 14 * S.realm) / 16 * 3 * lm * rk * dl * (1 + eq.cult + (S.dust?.cult||0)) * (1+G.HOME.stats().cult) * G.BOARD.trainMul() * dt;
         if (P.medXp >= 5) { const n = Math.floor(P.medXp); P.medXp -= n; gainXp(n, true); ui.float("+" + n + " 修为", { x: P.x, y: P.y + 2.0, z: P.z }, "info"); }
       }
       refreshHud();

@@ -1,153 +1,28 @@
+import { fuzz } from "./regression-fuzz.mjs";
+import { war } from "./regression-war.mjs";
+import { story5 } from "./regression-story5.mjs";
+import { foes5 } from "./regression-foes5.mjs";
+import { gear5 } from "./regression-gear5.mjs";
+import { slots } from "./regression-slots.mjs";
+import { music } from "./regression-music.mjs";
+import { minimap } from "./regression-minimap.mjs";
+import { encounterDates } from "./regression-encounter-dates.mjs";
+import { events } from "./regression-events.mjs";
+import { bounty } from "./regression-bounty.mjs";
+import { abode } from "./regression-abode.mjs";
+import { bond } from "./regression-bond.mjs";
+import { dust } from "./regression-dust.mjs";
 // 回归入口：构建后运行 node jiutian-3d/tools/regression.mjs。临时浏览器不读取日常用户数据。
 import { story4 } from "./regression-story4.mjs";
 import { cities } from "./regression-cities.mjs";
 import { linkWindows, movement, artsCombat, gates4 } from "./regression-movement.mjs";
 import { gear4 } from "./regression-gear4.mjs";
 import { silhouettes, combos, comboHits } from "./regression-combos.mjs";
-import http from "node:http";
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
-import { spawn } from "node:child_process";
-import { fileURLToPath } from "node:url";
-
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const distDir = path.join(root, "dist");
-const errors = [];
-const MIME = {
-  ".html": "text/html; charset=utf-8",
-  ".js": "text/javascript; charset=utf-8",
-  ".css": "text/css; charset=utf-8",
-  ".json": "application/json",
-  ".png": "image/png",
-  ".svg": "image/svg+xml",
-  ".woff2": "font/woff2"
-};
-
-function findChrome() {
-  const list = [
-    process.env.CHROME_PATH,
-    "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
-    "/usr/bin/chromium", "/usr/bin/google-chrome",
-    "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
-    "C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe",
-    path.join(process.env.LOCALAPPDATA || "", "Google\\Chrome\\Application\\chrome.exe")
-  ].filter(Boolean);
-  const hit = list.find((p) => fs.existsSync(p));
-  if (!hit) throw new Error("未找到本机 chrome.exe");
-  return hit;
-}
-
-function startStaticServer() {
-  return new Promise((resolve) => {
-    const srv = http.createServer((req, res) => {
-      let p = decodeURIComponent((req.url || "/").split("?")[0]);
-      if (p === "/favicon.ico") { res.writeHead(204); return res.end(); }
-      if (p === "/") p = "/index.html";
-      const fp = path.join(distDir, p.replace(/^\/+/, ""));
-      if (!fp.startsWith(distDir + path.sep) || !fs.existsSync(fp) || fs.statSync(fp).isDirectory()) {
-        res.writeHead(404); return res.end("not found");
-      }
-      res.writeHead(200, { "content-type": MIME[path.extname(fp).toLowerCase()] || "application/octet-stream", "cache-control": "no-store" });
-      fs.createReadStream(fp).pipe(res);
-    });
-    srv.listen(0, "127.0.0.1", () => resolve({ srv, port: srv.address().port }));
-  });
-}
-
-async function waitDevToolsPort(userDataDir, timeoutMs = 15000) {
-  const portFile = path.join(userDataDir, "DevToolsActivePort");
-  const t0 = Date.now();
-  while (Date.now() - t0 < timeoutMs) {
-    if (fs.existsSync(portFile)) {
-      const lines = fs.readFileSync(portFile, "utf8").trim().split(/\r?\n/);
-      const port = Number(lines[0]);
-      if (port > 0) return port;
-    }
-    await new Promise((r) => setTimeout(r, 120));
-  }
-  throw new Error("等待无头 Chrome DevToolsActivePort 超时");
-}
-
-function createCDP(wsUrl) {
-  return new Promise((resolve, reject) => {
-    const ws = new WebSocket(wsUrl);
-    let seq = 0;
-    const pending = new Map();
-    ws.addEventListener("open", () => {
-      resolve({
-        send(method, params = {}) {
-          const id = ++seq;
-          return new Promise((res, rej) => {
-            pending.set(id, { res, rej });
-            ws.send(JSON.stringify({ id, method, params }));
-          });
-        },
-        close() { ws.close(); }
-      });
-    });
-    ws.addEventListener("message", (ev) => {
-      const msg = JSON.parse(String(ev.data));
-      if (msg.method === "Runtime.exceptionThrown") errors.push(msg.params.exceptionDetails.exception?.description || msg.params.exceptionDetails.text);
-      if (msg.method === "Runtime.consoleAPICalled" && msg.params.type === "error") errors.push(msg.params.args.map(a => a.value || a.description).join(" "));
-      if (msg.method === "Log.entryAdded" && msg.params.entry.level === "error") errors.push(msg.params.entry.text + " " + msg.params.entry.url);
-      if (msg.id && pending.has(msg.id)) {
-        const { res, rej } = pending.get(msg.id);
-        pending.delete(msg.id);
-        if (msg.error) rej(new Error(msg.error.message));
-        else res(msg.result);
-      }
-    });
-    ws.addEventListener("error", (e) => reject(e));
-  });
-}
+import { withGame } from "./browser-harness.mjs";
 
 async function main() {
-  const chrome = findChrome();
-  const mobile = process.argv.includes("--mobile");
-  const { srv, port } = await startStaticServer();
-  const tmpProfile = fs.mkdtempSync(path.join(os.tmpdir(), "jt-vfx-chrome-"));
-  const proc = spawn(chrome, [
-    "--headless=new",
-    `--user-data-dir=${tmpProfile}`,
-    "--remote-debugging-port=0",
-    "--window-size=960,540",
-    "--use-gl=angle", "--enable-unsafe-swiftshader",
-    "--enable-webgl",
-    "--ignore-gpu-blocklist",
-    "--no-first-run",
-    "--no-default-browser-check",
-    "--mute-audio",
-    "about:blank"
-  ], { stdio: "ignore", windowsHide: true });
-
-  let cdp = null;
-  try {
-    const dbgPort = await waitDevToolsPort(tmpProfile);
-    const targets = await (await fetch(`http://127.0.0.1:${dbgPort}/json/list`)).json();
-    const pageTarget = targets.find((t) => t.type === "page") || targets[0];
-    cdp = await createCDP(pageTarget.webSocketDebuggerUrl);
-
-    await cdp.send("Log.enable");
-    await cdp.send("Page.enable");
-    await cdp.send("Runtime.enable");
-    await cdp.send("Emulation.setDeviceMetricsOverride", mobile
-      ? { width: 844, height: 390, deviceScaleFactor: 1, mobile: true }
-      : { width: 960, height: 540, deviceScaleFactor: 1, mobile: false });
-    if (mobile) await cdp.send("Emulation.setTouchEmulationEnabled",{ enabled:true, maxTouchPoints:5 });
-
-    const evalJS = async (expr) => {
-      const r = await cdp.send("Runtime.evaluate", { expression: expr, awaitPromise: true, returnByValue: true });
-      if (r.exceptionDetails) throw new Error(r.exceptionDetails.text + " " + JSON.stringify(r.exceptionDetails.exception));
-      return r.result?.value;
-    };
-
-    await cdp.send("Page.navigate", { url: "http://127.0.0.1:" + port + "/index.html" });
-    for (let i = 0; i < 120 && !await evalJS("!!window.__jt"); ++i) {
-      if (errors.length) throw Error(errors.join("\n"));
-      await new Promise(r => setTimeout(r, 200));
-    }
-    const suites = [foundation, linkWindows, movement, artsCombat, gates4, cities, comboHits, combos, silhouettes, spirits, seaStory, alternate, seaArts, combatAI, stability, gear4, story4];
+  return withGame(async ({evalJS,errors,mobile})=>{
+    const suites = [foundation, linkWindows, movement, artsCombat, gates4, cities, comboHits, combos, silhouettes, spirits, seaStory, alternate, seaArts, combatAI, stability, gear4, story4, dust, bond, abode, bounty, events, encounterDates, minimap, music, slots, gear5, foes5, story5, war, fuzz];
     const selected = process.argv.find(s => s.startsWith("--suite="))?.slice(8).split(",");
     if (selected?.some(name => !suites.some(f => f.name === name))) throw Error("未找到指定回归组：" + selected);
     let total = 0;
@@ -162,13 +37,7 @@ async function main() {
     await evalJS("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(true))))");
     if (errors.length) throw Error(errors.join("\n"));
     console.log(mobile?"移动视口":"桌面视口", "合计",total,"项通过，控制台错误：", errors.length);
-  } finally {
-    cdp?.close(); srv.close();
-    if (proc.exitCode === null) proc.kill();
-    if (path.dirname(tmpProfile) === os.tmpdir() && path.basename(tmpProfile).startsWith("jt-vfx-chrome-")) {
-      await fs.promises.rm(tmpProfile, { force: true, recursive: true, maxRetries: 6, retryDelay: 250 });
-    }
-  }
+  });
 }
 
 async function runner(suite) {

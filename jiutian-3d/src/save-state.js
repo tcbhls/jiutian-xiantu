@@ -1,8 +1,14 @@
+import { readSlot, writeSlot } from "./slot-storage.js";
 import { DAY_LEN } from "./daytime.js";
 import { REALMS, QUESTS } from "./data.js";
 import { RANKS, TASKS } from "./sect.js";
 import { MAPS } from "./world.js";
 import { SPECIES } from "./pets.js";
+import { migrateAbode } from "./abode.js";
+import { migrateBounties } from "./bounty-rumors.js";
+import { migrateEncounters } from "./world-encounters.js";
+import { migrateDust } from "./red-dust.js";
+import { migrateChapter5 } from "./data-ch5.js";
 import { migrateChapter4 } from "./data-ch4.js";
 import { ensureEquip } from "./equip.js";
 import { owns, finite, clamp, record } from "./runtime.js";
@@ -53,9 +59,11 @@ export function migrateSave(input) {
     const step = S.q[id];
     if (step != null && step !== "done") S.q[id] = Math.floor(clamp(Number(step), 0, QUESTS[id].steps.length - 1));
   }
+  if (S.q.c5m4 === "done") S.flags.chapter5=1;
+  if (S.flags.chapter5) S.flags.chapter4=1;
   if (S.flags.chapter4) S.flags.chapter3 = 1;
   repairStory(S);
-  migrateChapter4(S);
+  migrateChapter4(S); migrateChapter5(S);
   if (S.flags.chapter3) S.flags.fly = 1;
   // 赤炎灵珠也可能来自敲诈秦家；仅在旧档缺少交易记录且排除这条来源时补记熟客资格。
   if (S.flags.ghostBought == null && S.flags.dk2_done !== "extort" &&
@@ -79,7 +87,7 @@ export function migrateSave(input) {
     p.lv = Math.floor(clamp(p.lv, 1, 15)); p.stage = Math.floor(clamp(p.stage, 0, 2)); p.exp = number(p.exp ?? p.xp);
   }
   S.petOn = S.pets.indexOf(active);
-  if (S.comp !== "ycs" && S.comp !== "gqh" && !(S.comp === "ay" && S.flags.ayEyeCured)) S.comp = null;
+  migrateDust(S); migrateAbode(S); migrateBounties(S); migrateEncounters(S);
   if ((Array.isArray(S.gear) && S.gear.includes("w_ruyi")) || S.eq.w === "w_ruyi") S.ruyi = Math.max(1, S.ruyi);
   // 旧快照可能只保留完成旗标。恢复已获资格，不重复累计永久数值。
   ensureEquip(S);
@@ -125,12 +133,11 @@ function repairStory({ flags: f, q, bag }) {
   if (f.dsouAsked && q.sq_dsou == null) q.sq_dsou = f.dsouDone ? "done" : 0;
 }
 
-const SAVE_KEY = "jt3d.save.v1";
-export function load() {
+export function load(slot) {
   try {
-    const s = JSON.parse(localStorage.getItem(SAVE_KEY));
-    if (s && (s.v === 1 || s.v === 0 || s.v == null) && typeof s === "object" && !Array.isArray(s)) return migrateSave(s);
-  } catch { return null; }
+    const s=JSON.parse(readSlot(slot));
+    if (record(s) && (s.v===1 || s.v===0 || s.v==null)) return migrateSave(s);
+  } catch {}
   return null;
 }
 
@@ -142,6 +149,5 @@ export function persist(S,P,mapId,ret) {
   S.z = +finite(pos.z, MAPS[S.map].spawn.z).toFixed(2);
   S.hp = Math.round(clamp(finite(P.hp, P.maxHp), 1, P.maxHp));
   S.mp = Math.round(clamp(P.mp, 0, P.maxMp));
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); return true; }
-  catch { return false; }
+  return writeSlot(undefined,S);
 }

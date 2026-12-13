@@ -58,7 +58,7 @@ export async function story4({j,G,ui,P,start,npc,use,choose,close,go,tick,foe,ki
   ok(s.bag.millennium_zhi && s.bag.shouyuan_dan && s.bag.star_iron>=2,"竞拍交割三件奇珍");
   act("ay_tj","迷踪智遁"); close(); ok(s.flags.ayCitySaved && !visible("ay_tj"),"智遁回乡");
   await visit("tiangong");
-  ok(npc("sxc_tg").includes("图纸"),"铸剑旧友差分"); choose("击退"); kill("yuwen_guard");
+  ok(/器阵相合】草图/.test(npc("sxc_tg")),"铸剑旧友差分"); choose("击退"); kill("yuwen_guard");
   act("lpp","守火之托"); close();
   const before=s.bonusHp || 0;
   act("lpp","赠延寿"); close();

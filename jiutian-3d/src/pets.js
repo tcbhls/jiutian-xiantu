@@ -63,7 +63,7 @@ export function createPets(G) {
     }
     if (G.P.shieldT > 0) { G.P.shieldT -= dt; if (G.P.shieldT <= 0) G.P.shield = 0; }
     const p = cur();
-    if (!p) { despawn(); return; }
+    if (!p || (p.sp==='kun' && G.WAR?.deployed('kun'))) { despawn(); return; }
     if (!ent || ent.sp !== p.sp || ent.stage !== p.stage) spawn();
     const P = G.P, sp = SPECIES[p.sp]; ent.cd -= dt; ent.atkT = Math.max(0, ent.atkT - dt);
     // 找目标：主人身边 8 步内最近的敌人

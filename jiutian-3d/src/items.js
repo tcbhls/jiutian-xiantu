@@ -1,7 +1,9 @@
 // 物品与行囊（对照文字版 data/items.js）：灵草 h / 矿 o / 妖丹 c / 丹药 d / 秘籍 b / 雅物 g / 线索与杂物 m。
 // 回春丹沿用 S.pot 计数（快捷栏），青灵草沿用 S.herb，其余放 S.bag = { 物品id: 数量 }。
 export const ITEMS = {
+  coldflower: { n: "寒灵花", cat: "h", tier: 3, svg: "jade", d: "云顶洞府所产，凝霜入药。可用于洞府炼丹。" },
   star_iron: { n: "星陨铁", cat: "o", tier: 5, svg: "star_iron", d: "天外奇铁，可锻破军仙剑、突破高阶身法。备两枚可在天工总炉重铸混元金箍棒。" },
+  ruyi_mat5: { n:"太古混元金精", cat:"o", tier:5, svg:"ember_gold", quest:true, d:"斩断三座血祭副阵眼，混元金精方得重聚。交石小锤可铸就鸿蒙·定海神珍。" },
   ruyi_mat4: { n: "三千年地心火髓", cat: "o", tier: 4, svg: "heart_fire", quest: true, d: "赤焰裂谷深处，炎魔以此髓为心。炼成混元金箍棒不可或缺的地火真种。" },
   millennium_zhi: { n: "千年灵芝", cat: "h", tier: 4, svg: "lingzhi", d: "层云似的芝纹里凝着千年生机，可温养阿萤耗损的眼脉。" },
   shouyuan_dan: { n: "延寿灵丹", cat: "d", tier: 4, svg: "shouyuan_pill", d: "调和寿元的珍丹，亲手交给守火的炉婆婆，能补她三百年来被炉火灼去的生机。" },

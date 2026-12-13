@@ -20,6 +20,7 @@ import {
 
 import { owns, rnd, angDiff, record, clamp } from "./runtime.js";
 import { SCHOOL_NAMES, WEAPON_REQ_NAMES, GONGFA, DEFAULT_STYLE_GF, LV_NAMES, UPGRADE_COSTS } from "./gongfa-data.js";
+import { meridian } from "./gear-ch5.js";
 export * from "./gongfa-data.js";
 
 /**
@@ -232,6 +233,7 @@ export function createGongfaRuntime(G, helpers) {
     const t = nearestFoe(12.5); if (t) P.face = Math.atan2(t.x - P.x, t.z - P.z);
     const dx = Math.sin(P.face), dz = Math.cos(P.face);
 
+    if (id === "gf_misc_meridian") return meridian(G,helpers,st);
     if (CITY_ARTS[id]) return ch4.execute(id, st, t);
     if (SEA_ARTS[id]) return sea.execute(id, st, t);
     switch (id) {

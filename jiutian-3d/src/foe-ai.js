@@ -1,3 +1,4 @@
+import { BLOOD_SPELLS, BLOOD_WIND, createMoyuanAI } from "./ch5-ai.js";
 import { CITY_WIND, createCityAI } from "./ch4-ai.js";
 import { animateMarine } from "./sea-actors.js";
 import { SEA_WIND, createSeaAI } from "./sea-ai.js";
@@ -8,9 +9,9 @@ import { animateHumanoid, animateWolf } from "./actors.js";
 import { groundH, resolveMove } from "./world.js";
 
 import { rnd, angDiff } from "./runtime.js";
-const WIND = { ...SEA_WIND, ...CITY_WIND, spin: 0.7, leap: 0.75, thrust: 0.5, wave: 0.6, tide: 0.55, summon: 0.9 };
+const WIND = { ...BLOOD_WIND, ...SEA_WIND, ...CITY_WIND, spin: 0.7, leap: 0.75, thrust: 0.5, wave: 0.6, tide: 0.55, summon: 0.9 };
 const TIMERS = ["rootT", "slowT", "wet", "shock", "airT", "soaked", "weakT", "trapT", "blindT"];
-const LOCKED = new Set(["shoot","wave","tide","shockball","bind","tentacle","feather","pillars","fourSigns","starfall","fissure","goldLock","thunderSword"]);
+const LOCKED = new Set([...BLOOD_SPELLS,"shoot","wave","tide","shockball","bind","tentacle","feather","pillars","fourSigns","starfall","fissure","goldLock","thunderSword"]);
 const DUR = { ramGate:.6, swoop:.4, soulClaw:.38, crosscut:.32, spin: 0.42, leap: 0.42, thrust: 0.36, wave: 0.3, tide: 0.32, summon: 0.45, bite: 0.32, shoot: 0.3 };
 
 /** G：{ P, foes, fx, sfx, ui, gfx, hurtPlayer(dmg, fx, fz), spawnFoe(i, at), busy(), safe(m), dlgOpen(), onAggro(f), hazards[] }
@@ -19,12 +20,15 @@ const ATK = (f) => f.d.atk * (f.pow || 1), MHP = (f) => f.mhp || f.d.hp;
 export function createFoeAI(G) {
   const { P, foes, fx, sfx, ui, gfx } = G;
   const sea = createSeaAI(G, ATK), city = createCityAI(G, ATK);
+  const war = createMoyuanAI(G, ATK);
+  const spells = new Set([...city.magic,...BLOOD_SPELLS]);
   const blind = f => f.blindT > 0 || G.EQ?.special?.blind?.();
   const hazards = [];                        // 黑潮等延时地面伤害：{ x, z, r, t, dmg, color }
 
   function telegraphAt(x, z, r, t) { fx.telegraph(x, groundH(x, z), z, r, t); }
   function pickMove(f, dist) {
     const d = f.d, ph2 = f.phase === 2, r = Math.random();
+    if (d.moyuanAI) return war.select(f, dist);
     if (d.cityAI) return city.select(f, dist);
     const move = sea.select(f, dist); if (move) return move;
     switch (d.ai) {
@@ -46,7 +50,7 @@ export function createFoeAI(G) {
   /** 能不能在当前距离出这一招（决定 chase 阶段何时转入 wind） */
   function reach(f, dist) {
     const d = f.d;
-    if (d.cityAI) return dist < (d.reach || d.range + .25);
+    if (d.cityAI || d.moyuanAI) return dist < (d.reach || d.range + .25);
     if (d.seaAI && f.kind !== "crab") return dist < 9.5;
     if (d.ai === "ranged") return dist < 10;
     if (d.ai === "duelist" || d.ai === "shenmo") return dist < 8.5;
@@ -60,6 +64,7 @@ export function createFoeAI(G) {
       f.state = "chase"; f.cd = .24; return;
     }
     f.hitDone = false;
+    if (d.moyuanAI) return war.wind(f,target);
     if (d.cityAI) { city.wind(f,target); return; }
     if (d.seaAI) sea.wind(f,target);
     if (f.move === "leap") { f.lx = target.x; f.lz = target.z; telegraphAt(f.lx, f.lz, 2.7, 0.75); sfx.warn(); }
@@ -70,6 +75,7 @@ export function createFoeAI(G) {
   function doStrike(f) {
     const d = f.d, a = f.a, y = a.root.position.y;
     f.state = "strike"; f.t = 0; f.sx = null; if (f.trail) f.trail.on = true;
+    if (d.moyuanAI) return war.strike(f);
     if (d.cityAI ? city.strike(f) : sea.strike(f)) return;
     switch (f.move) {
       case "shoot": { sfx.arrow(); const ax = Math.sin(f.face), az = Math.cos(f.face); fx.projectile({ hostile: true, kind: "arrow", x: f.x + ax * 0.5, y: y + 1.05, z: f.z + az * 0.5, dx: ax, dz: az, speed: 15, life: 1.3, h: 1.0, hitTest(x, z) { if (!P.dead && Math.hypot(P.x - x, P.z - z) < 0.5) { G.hurtPlayer(ATK(f), x - ax, z - az); return true; } return false; } }); break; }
@@ -94,6 +100,7 @@ export function createFoeAI(G) {
   function rage(f) {
     if (f.phase !== 1) return;
     const { a, d } = f; f.phase = 2; a.flash = 1;
+    if (d.moyuanAI) war.rage(f);
     if (d.cityAI) city.rage(f);
     if (f.kind === "tide_avatar") {
       f.sequence = 0; f.state = "chase"; f.cd = .45; a.nail.visible = true;
@@ -112,7 +119,9 @@ export function createFoeAI(G) {
     for (const k of TIMERS) if (f[k] > 0) f[k] = Math.max(0, f[k] - dt);
     f.tideCd = (f.tideCd ?? 4) - dt; f.summonCd = (f.summonCd ?? 0) - dt;
     // 幻身仅接管追击和瞄准；命中始终检查主角实体，避免隔空打到本体。
-    const target = G.MA?.decoy?.(f) || P, control = f.rootT>0 ? 0 : f.trapT>0 ? .4 : f.slowT>0 ? .42 : 1;
+    const seal = war.objective(f);
+    if (seal && (f.state === "idle" || f.state === "return")) f.state = "chase";
+    const target = seal || G.MA?.decoy?.(f) || P, control = f.rootT>0 ? 0 : f.trapT>0 ? .4 : f.slowT>0 ? .42 : 1;
     const dx = target.x - f.x, dz = target.z - f.z, dist = Math.hypot(dx, dz) || 1e-6, toP = Math.atan2(dx, dz), home = Math.hypot(f.x - f.hx, f.z - f.hz);
     if (d.seaAI) sea.update(f, dt, dist);
     if (d.cityAI) city.update(f,dt);
@@ -135,7 +144,7 @@ export function createFoeAI(G) {
       const wx = f.hx - f.x, wz = f.hz - f.z, wd = Math.hypot(wx, wz); f.hp = Math.min(MHP(f), f.hp + MHP(f) * 0.25 * dt); f.label.e.querySelector(".eb i").style.width = (f.hp / MHP(f) * 100) + "%";
       if (wd < 0.5) f.state = "idle"; else { mvx += wx / wd * d.spd; mvz += wz / wd * d.spd; f.face += angDiff(Math.atan2(wx, wz), f.face) * Math.min(1, dt * 8); speed = 1; }
     } else if (f.state === "chase") {
-      if (P.dead || G.busy() || (!f.duel && !f.summoned && (home > leash || dist > 15)) || G.safe(2.5)) { f.state = "return"; f.cd = 1; }
+      if (P.dead || G.busy() || (!seal && ((!f.duel && !f.summoned && (home > leash || dist > 15)) || G.safe(2.5)))) { f.state = "return"; f.cd = 1; }
       else {
         f.face += angDiff(toP, f.face) * Math.min(1, dt * 9);
         const want = d.ranged ? 6.5 : d.range * 0.82;
@@ -150,10 +159,10 @@ export function createFoeAI(G) {
       }
     } else if (f.state === "wind") {
       f.t += dt; const wt = (WIND[f.move] || d.wind) * (f.phase === 2 ? 0.82 : 1);
-      if (!d.cityAI && f.move !== "leap" && f.move !== "spin") f.face += angDiff(toP, f.face) * Math.min(1, dt * (f.t < wt * 0.6 ? 7 : 1.5));
+      if (!d.cityAI && !d.moyuanAI && f.move !== "leap" && f.move !== "spin") f.face += angDiff(toP, f.face) * Math.min(1, dt * (f.t < wt * 0.6 ? 7 : 1.5));
       if (quad) st.wind = f.t / wt;
       else if (f.move === "shoot") st.aim = f.t / wt;
-      else if (f.move === "tide" || f.move === "summon" || city.magic.has(f.move)) st.cast = Math.min(0.5, f.t / wt * 0.5);
+      else if (f.move === "tide" || f.move === "summon" || spells.has(f.move)) st.cast = Math.min(0.5, f.t / wt * 0.5);
       else st.attack = { i: f.move === "spin" || f.move === "wave" ? 1 : f.move === "leap" || d.boss && f.move === "hit" ? 2 : 0, t: (f.t / wt) * 0.27 };
       if (f.move === "leap") { const k = f.t / wt; const sx = f.sx == null ? (f.sx = f.x, f.sz = f.z, f.x) : f.sx; f.x = sx + (f.lx - sx) * k * k; f.z = f.sz + (f.lz - f.sz) * k * k; a.root.position.y = groundH(f.x, f.z) + Math.sin(k * Math.PI) * 2.4; f.face = Math.atan2(f.lx - f.x, f.lz - f.z) || f.face; }
       if (f.t >= wt) { doStrike(f); if (f.removed || f.dead) return; }
@@ -165,7 +174,7 @@ export function createFoeAI(G) {
       }
       if (f.move === "bite" || f.move === "thrust") { mvx += f.jx * (1 - f.t / dur); mvz += f.jz * (1 - f.t / dur); }
       if (quad) st.attack = { t: f.t / dur };
-      else if (f.move === "tide" || f.move === "summon" || city.magic.has(f.move)) st.cast = 0.5 + f.t / dur * 0.5;
+      else if (f.move === "tide" || f.move === "summon" || spells.has(f.move)) st.cast = 0.5 + f.t / dur * 0.5;
       else if (f.move !== "shoot") st.attack = { i: f.move === "spin" || f.move === "wave" ? 1 : f.move === "leap" || d.boss && f.move === "hit" ? 2 : 0, t: 0.28 + (f.t / dur) * 0.72 };
       if (!f.hitDone && f.t > (quad ? 0.08 : 0.07) && ["hit", "spin", "leap", "bite", "thrust"].includes(f.move)) {
         const dist = Math.hypot(P.x-f.x,P.z-f.z), toP = Math.atan2(P.x-f.x,P.z-f.z);

@@ -1,3 +1,4 @@
+import { mountExtensions } from "./extensions.js";
 import { wakeDialogue } from "./wake-dialogue.js";
 import { mountCityGear } from "./gear-visuals.js";
 import { createChapter3 } from "./chapter3.js";
@@ -62,7 +63,7 @@ function save() {
   if (!S || P.dead || traveling || mode !== "play") return;
   const ok = persist(S,P,mapId,mapId === "abyss" ? DG.ret() : null);
   if (!ok && !saveFailed) ui.toast("本机存档未写入，请检查可用空间");
-  saveFailed = !ok;
+  saveFailed = !ok; return ok;
 }
 const today = () => timeOf(S ? S.clock : DAY_LEN * 0.3).day;
 
@@ -92,9 +93,9 @@ function setHeroLook(kind, force) {
 }
 setHeroLook("hero");
 function applyRealm(full) {
-  const r = REALMS[S.realm], eq = calcEquipStats(S);
-  P.maxHp = r.hp + eq.hp; P.maxMp = r.mp + eq.mp;
-  P.atk = Math.round((r.atk + eq.atk) * (typeof PETS !== "undefined" && PETS.active() ? 1.08 : 1));
+  const r = REALMS[S.realm], eq = calcEquipStats(S), home = G.HOME.stats();
+  P.maxHp = r.hp + eq.hp + home.hp; P.maxMp = r.mp + eq.mp;
+  P.atk = Math.round((r.atk + eq.atk + home.atk) * (typeof PETS !== "undefined" && PETS.active() ? 1.08 : 1));
   if (full) { P.hp = P.maxHp; P.mp = P.maxMp; }
   P.hp = clamp(finite(P.hp, P.maxHp), 0, P.maxHp); P.mp = clamp(P.mp, 0, P.maxMp); P.shield = clamp(P.shield, 0, P.maxHp);
 }
@@ -146,7 +147,7 @@ function switchMap(id) {
   if (ui.dlgOpen) ui.closeTalk(true);
   talkNpc = null;
   if (duel) endDuel(false, "away");
-  C3.reset(); C4.reset(); resetCombat();
+  C3.reset(); C4.reset(); G.ext.reset(); resetCombat();
   if (P.dead) { P.dead = false; P.hp = Math.max(1, P.hp); }
 
   if (perMap[mapId]) { for (const n of perMap[mapId].npcs) n.label.on = false; for (const l of perMap[mapId].signs) l.on = false; }
@@ -225,7 +226,7 @@ const markNpcs = () => updateMarkers(G);
 const questHtml = () => missionLog(G);
 const openMenu = tab => { if (!breaking && !P.dead && !traveling && !ui.dlgOpen) showMenu(G,tab); };
 function checkQuests() {
-  C4.sync(); ensureMovement(S);
+  C4.sync(); G.ext.sync(); ensureMovement(S);
   for (const id in QUESTS) { const st = S.q[id]; if (st == null || st === "done") continue; const s = QUESTS[id].steps[st]; if (s.done && s.done(S) && st < QUESTS[id].steps.length - 1) { S.q[id] = st + 1; sfx.quest(); ui.toast("任务更新 · " + QUESTS[id].n); } }
   ui.setQuest(questHtml()); markNpcs();
 }
@@ -267,7 +268,7 @@ const API = {
   openPets() { defer(() => PETS.buyPanel(), 0); },
   rel(id) { return relOf(S, id); },
   setStage(id, k) { relOf(S, id).stage = k; ui.zone(`情缘 · ${STAGES[k]}`, NPCS[id].n); sfx.quest(); },
-  daolv(id) { S.flags.daolv = id; ui.toast("结为道侣 · 修炼 +10% · 同游时可施展合修技"); },
+  daolv(id) { if (!S.dust.partners.includes(id)) S.dust.partners.push(id); S.flags.daolv = id; ui.toast("结为道侣 · 修炼 +10% · 同游时可施展合修技"); },
   setLook(k) { if (k === "hero_sect") grantGear(S, "a_sect_robe", true); setHeroLook(k, true); applyRealm(false); refreshHud(); ui.toast("换上了青云道袍"); },
   duel(re) { startDuel(re); },
   openBoard() { defer(() => PANELS.openBoard(), 0); }, openTreasury() { defer(() => PANELS.openTreasury(), 0); }, openAlchemy() { defer(() => PANELS.openAlchemy(), 0); },
@@ -284,8 +285,9 @@ function endTalk() { talkNpc = null; save(); }
 /** 交谈：人物自己的对话之外，统一在最前面加「叙话闲聊」（每天一次涨好感）、有可送之物时加「赠礼」 */
 function openTalk(n) {
   if (P.fly) setFly(false);
+  G.RD.meet(n.d.relId || n.id);
   const fn = OPEN_TALK[n.id] || TALK[n.id];
-  const r = C4.talk(n.id) || fn(S, API); talkNpc = n; sfx.open();
+  const r = G.C5.talk(n.id) || C4.talk(n.id) || fn(S, API); talkNpc = n; sfx.open();
   n.face = Math.atan2(P.x - n.x, P.z - n.z); P.face = Math.atan2(n.x - P.x, n.z - P.z);
   let ops = r.ops;
   if (!r.end && !r.story && !OPEN_TALK[n.id]) ops = injectNpcOps(n.id, S, API, G, ops);
@@ -294,9 +296,9 @@ function openTalk(n) {
     const rest = ops.filter((o) => o !== own);
     const extra = [["叙话闲聊", () => doChat(n, own && own[1])]];
     if (giftables().length) extra.push(["赠礼", () => defer(() => openGift(n), 0)]);
-    ops = [...extra, ...COMP.talkOps(n), ...rest];
+    ops = [...extra, ...COMP.talkOps(n), ...G.RD.talkOps(n), ...rest];
   }
-  if (ops && (r.chapter4 || mapId === "penglai" || mapId === "sea")) {
+  if (ops && (r.chapter5 || r.chapter4 || mapId === "penglai" || mapId === "sea")) {
     ops = ops.map(([label,fn]) => [label,fn && (() => { talkNpc = null; fn(); save(); })]);
   }
   ui.talk(r.who, r.lines, ops, () => { if (r.end) r.end(); endTalk(); });
@@ -388,7 +390,7 @@ function damageFoe(f, dmg, crit, kx, kz, kb = 3, options = {}) {
     }
   }
   f.hp = Math.max(0, f.hp - dmg);
-  if ((f.kind === "tide_avatar" || f.kind === "hanchong_boss") && f.phase === 1 && f.hp <= f.mhp / 2) { f.hp = f.mhp / 2; AI.rage(f); }
+  if ((f.kind === "tide_avatar" || f.kind === "hanchong_boss" || f.kind === "blood_lord") && f.phase === 1 && f.hp <= f.mhp / 2) { f.hp = f.mhp / 2; AI.rage(f); }
   f.hurtT = 0.22; f.a.flash = 1; f.kb = kb * (f.d.boss ? 0.25 : f.d.elite ? 0.5 : 1); f.kbx = kx; f.kbz = kz;
   if (!armor) f.stun = Math.max(f.stun, heavy ? 0.32 : 0.07);
   if (f.state === "idle" || (f.state === "return" && Math.hypot(f.x - f.hx, f.z - f.hz) < 10)) f.state = "chase";
@@ -396,7 +398,7 @@ function damageFoe(f, dmg, crit, kx, kz, kb = 3, options = {}) {
   const y = f.a.root.position.y + (f.d.quad ? 0.5 * f.a.scale : 0.95);
   fx.hit(f.x, y, f.z, crit); fx.blood(f.x, y, f.z, f.d.quad ? 0x8a2a22 : f.d.model === "puppet" || f.d.model === "ironpuppet" ? 0x9a6a3e : f.d.model === "shadow" ? 0x6a3a9a : 0xa82a22);
   ui.float(String(Math.round(dmg)), { x: f.x, y: y + 0.7, z: f.z }, crit ? "crit" : "");
-  sfx.hit(crit); hitStop = Math.max(hitStop, crit ? 0.085 : 0.045, finite(options.hitStop)); gfx.shake = Math.max(gfx.shake, crit ? 0.22 : 0.1);
+  sfx.hit(crit,P.weaponId); hitStop = Math.max(hitStop, crit ? 0.085 : 0.045, finite(options.hitStop)); gfx.shake = Math.max(gfx.shake, crit ? 0.22 : 0.1);
   f.label.e.querySelector(".eb i").style.width = Math.max(0, f.hp / f.mhp * 100) + "%";
   if (f.duel) { if (f.hp <= f.mhp * 0.12) endDuel(true); else if (duel) ui.boss(f.d.n, f.hp / f.mhp); return; }
   if (f.hp <= 0) killFoe(f);
@@ -408,7 +410,7 @@ function killFoe(f) {
   const coin = Math.round(rnd(f.d.coin[0], f.d.coin[1])); if (coin) { S.coin += coin; ui.float("+" + coin + " 灵石", { x: f.x, y: f.a.root.position.y + 1.4, z: f.z }, "info"); sfx.coin(); }
   gainXp(f.d.xp);
   if (Math.random() < (f.d.elite || f.d.boss ? 1 : 0.14)) { S.pot++; ui.toast("拾得回春丹"); }
-  for (const [id, p] of f.d.drop || []) if (Math.random() < p) { bagAdd(S, id, 1); ui.toast("拾得 " + ITEMS[id].n); }
+  for (const [id, p] of f.d.drop || []) if (Math.random() < p * G.BOARD.dropMul()) { bagAdd(S, id, 1); ui.toast("拾得 " + ITEMS[id].n); }
   if (f.kind === "boss") {
     if (grantGear(S, "w_likun_saber", false)) ui.toast("夺得神兵 · 【凶兵·黑鳞断岳刀】（菜单「装备」可换刀修）");
     EQ.learnGongfa("gf_saber_blood");
@@ -423,7 +425,7 @@ function killFoe(f) {
     if (!S.flags.gotRuyiMat2 && !bagCount(S, "ruyi_mat2")) { S.flags.gotRuyiMat2 = 1; bagAdd(S, "ruyi_mat2", 1); ui.toast("获奇物 · 【剑冢龙煞金髓】"); }
   }
   if (f.d.once) S.flags[f.d.once] = 1;
-  C3.onKill(f); C4.onKill(f);
+  C3.onKill(f); C4.onKill(f); G.ext.onKill(f);
   if (f.d.boss) { hitStop = 0.35; gfx.shake = 0.6; fx.levelUp(f.x, f.a.root.position.y, f.z); sfx.boom(); if (f.d.slain) ui.zone(...f.d.slain); ui.boss(null); for (const o of foes) if (o.summoned && !o.dead) killFoe(o); }
   if (f.d.respawn && f.i >= 0) respawns.push({ i: f.i, t: f.d.respawn });
   else if (f.i >= 0 && spawnList()[f.i] && spawnList()[f.i][3]) killedCond.add(f.i);
@@ -450,7 +452,7 @@ function hurtPlayer(dmg, fromX, fromZ, melee = null, element = null) {
     P.vx = (P.x - fromX) / d * 5; P.vz = (P.z - fromZ) / d * 5;
   }
   ui.float("-" + Math.round(dmg), { x: P.x, y: P.y + 1.9, z: P.z }, "hurt"); fx.blood(P.x, P.y + 0.9, P.z); sfx.hurt(); gfx.shake = Math.max(gfx.shake, 0.28); hitStop = Math.max(hitStop, 0.05);
-  if (P.hp <= 0) { ui.closePanel(); P.hp = 0; P.dead = true; P.deadT = 0; resetCombat(true); sfx.lose(); deathTimer = setTimeout(onDeath, 1700); }
+  if (P.hp <= 0) { ui.closePanel(); P.hp = 0; P.dead = true; P.deadT = 0; G.WAR.reset(); resetCombat(true); sfx.lose(); deathTimer = setTimeout(onDeath, 1700); }
   refreshHud();
 }
 async function onDeath() {
@@ -464,7 +466,7 @@ async function onDeath() {
     gfx.target.set(P.x, groundH(P.x, P.z) + 0.8, P.z); await ui.fade(false); if (ticket !== transition) return;
     ui.talk("旁白", ["（秘境的乱流把你抛了出来。身上的伤不重，收获却丢了一半）"], null, endTalk); return;
   }
-  C3.reset(); C4.reset();
+  C3.reset(); C4.reset(); G.ext.reset();
   const lost = Math.floor(S.coin * 0.1); S.coin -= lost;
   const sp = curMap().spawn;
   P.dead = false; P.combat = 0; P.x = sp.x; P.z = sp.z; P.face = sp.face; P.y = groundH(P.x, P.z); applyRealm(true); resetCombat(true); resetFoes(); checkQuests(); refreshHud(); save();
@@ -477,7 +479,7 @@ async function onDeath() {
 /* ---------- 问剑台切磋：点到为止（气血见底判负、对手打到一成认输），出台算输 ---------- */
 let duel = null;
 function startDuel(rematch, npcId = "ql") {
-  if (duel || G.busy() || C3.defending() || C4.defending()) return;
+  if (duel || G.busy() || C3.defending() || C4.defending() || G.WAR.active()) return;
   const n = npcs.find((m) => m.id === npcId); if (!n) return;
   const cliff = npcId === "ycs_pl";
   resetCombat(); S.duelOn = true; markNpcs();
@@ -513,7 +515,7 @@ function startAttack(i) {
   clearCombo(P); P.atkI = i; P.medT = 0;
   const t = EQ.nearestFoe(st.ranged ? a.range : 3.8); if (t) P.face = Math.atan2(t.x - P.x, t.z - P.z);
   P.vx = Math.sin(P.face) * a.lunge; P.vz = Math.cos(P.face) * a.lunge;
-  sfx.swing(i); heroTrail.on = !st.ranged;
+  sfx.swing(i,st.atkStyle || P.weaponId); heroTrail.on = !st.ranged;
 }
 const castS1 = () => EQ.castQ();
 const castS2 = () => EQ.castE();
@@ -540,7 +542,7 @@ function extraSpots() {
   const out = [], p = S.sect && taskProgress(S);
   if (p && p.T.spot && !S.sect.task.done && mapId === "sect") out.push({ x: p.T.spot[0], z: p.T.spot[1], r: 1.8, text: p.T.spot[2], fn: () => { S.sect.task.done = 1; ui.toast("洒扫完毕 · 回任务榜交付"); sfx.pickup(); checkQuests(); } });
   if (mapId === "sect" && S.q.s3 === 0 && !bagCount(S, "tassel")) out.push({ x: 0.9, z: 16.2, r: 1.5, text: "拾取剑穗", fn: () => { API.bag("tassel", 1); sfx.pickup(); } });
-  out.push(...C4.spots(),...openWorldSpots(G));
+  out.push(...G.ext.spots(),...C4.spots(),...openWorldSpots(G));
   return out;
 }
 const ORE_KINDS = { iron: 1, copper: 1, iceiron: 1 };
@@ -562,11 +564,12 @@ function doUse() {
   if (u.t === "herb") {
     const k = u.h.kind, itemId = k === "red" ? "redherb" : ORE_KINDS[k] ? k : "herb", isOre = !!ORE_KINDS[k];
     u.h.g.visible = false; u.h.respawn = k === "iceiron" ? 110 : k === "red" ? 90 : 70;
-    bagAdd(S, itemId, 1);
-    if (PETS.active() && Math.random() < 0.5) { bagAdd(S, itemId, 1); ui.toast("灵兽多寻得一份"); }
+    const extra = PETS.active() && Math.random()<.5 ? 1 : 0;
+    const amount = 1 + extra + (isOre ? 0 : G.BOARD.harvest());
+    bagAdd(S,itemId,amount); if (extra) ui.toast("灵兽多寻得一份");
     isOre ? sfx.hit(false) : sfx.pickup();
     isOre ? fx.sparkle(u.h.x, u.h.g.position.y + 0.35, u.h.z, 0xffe29a, 10) : fx.leaves(u.h.x, u.h.g.position.y + 0.3, u.h.z);
-    ui.float(`${ITEMS[itemId].n} +1`, { x: u.h.x, y: u.h.g.position.y + 1, z: u.h.z }, "info");
+    ui.float(`${ITEMS[itemId].n} +${amount}`, { x: u.h.x, y: u.h.g.position.y + 1, z: u.h.z }, "info");
     checkQuests(); return;
   }
   if (u.t === "chest") { const c = u.c; c.open = true; S.chest[c.id] = 1; sfx.open(); sfx.quest(); fx.sparkle(c.x, c.g.position.y + 0.6, c.z, 0xffe9a0, 18); API.give(c.loot); save(); return; }
@@ -662,7 +665,7 @@ function updatePlayer(dt) {
 const AI = createFoeAI({
   P, foes, fx, sfx, ui, gfx, hurtPlayer, spawnFoe, removeFoe,
   get MA() { return MA; }, get EQ() { return EQ; }, get S() { return S; },
-  busy: () => traveling, safe: (m) => nearAltar(m), dlgOpen: () => ui.dlgOpen,
+  busy: () => traveling, safe: (m) => !G.WAR?.active() && nearAltar(m), dlgOpen: () => ui.dlgOpen,
   onAggro(f) { if (f.d.quad && f.d.quad !== "rat" && Math.random() < 0.4) sfx.howl(); if (f.d.intro) { sfx.warn(); ui.zone(...f.d.intro); } }
 });
 
@@ -677,7 +680,7 @@ function toTitle() {
   if (S) switchMap("town");
   mode = "title"; ui.hud(false); ui.closePanel(); ui.boss(null); setMood("town"); hero.root.visible = false; guide.visible = false; PETS.despawn(); COMP.despawn();
   const has = !!load();
-  ui.title([...(has ? [["继续仙途", () => begin(load())]] : []), [has ? "重新开始" : "踏入仙途", () => { if (has && !confirm("重新开始会覆盖现有进度，确定？")) return; begin(newSave()); }], ["⚡ 调试选关直入", () => DEV.openTitlePresets()]]);
+  ui.title([...(has ? [["继续仙途", () => begin(load())]] : []), [has ? "重新开始" : "踏入仙途", () => { if (has && !confirm("重新开始会覆盖现有进度，确定？")) return; begin(newSave()); }], ["存档管理", () => G.SLOTS.open()], ["⚡ 调试选关直入", () => DEV.openTitlePresets()]]);
 }
 async function begin(s) {
   const ticket = ++transition;
@@ -735,7 +738,7 @@ function tick(dt, draw) {
       for (let i = foes.length - 1; i >= 0 && !P.dead && !ui.dlgOpen; i--) if (foes[i]) AI.update(foes[i], dt);
       if (!P.dead && !ui.dlgOpen) AI.updateHazards(dt);
       if (!P.dead && !ui.dlgOpen) {
-        EQ.update(dt); DEV.update(); PETS.update(dt); COMP.update(dt); C3.update(dt); C4.update(dt); DG.update(dt); ACH.update(dt);
+        EQ.update(dt); DEV.update(); PETS.update(dt); COMP.update(dt); C3.update(dt); C4.update(dt); G.ext.update(dt); DG.update(dt); ACH.update(dt);
       }
       for (let i = respawns.length - 1; i >= 0; i--) { const r = respawns[i], sp = spawnList()[r.i]; r.t -= dt; if (r.t <= 0 && sp && Math.hypot(sp[1] - P.x, sp[2] - P.z) > 16) { respawns.splice(i, 1); if (!foes.some((f) => f.i === r.i)) spawnFoe(r.i); } }
       syncT -= dt; if (syncT <= 0) { syncT = 1; syncSpawns(); }
@@ -755,7 +758,7 @@ function tick(dt, draw) {
     if (z === "后山剑冢" && S.q.c2m4 === 1 && !S.flags.tombSeen && tm.night > 0.5) { S.flags.tombSeen = 1; ui.talk("旁白", ["（剑冢里插满了残剑，紫黑色的雾贴着地面流淌。断剑碑前站着一个人，背对着你）", "（他身上的外门服已经被血浸透，脖颈上爬满了黑色的鳞片）"], null, () => { checkQuests(); endTalk(); }); }
     const fighting = !P.dead && foes.some((f) => !f.dead && (f.state === "chase" || f.state === "wind" || f.state === "strike")), bossOn = !P.dead && foes.some((f) => !f.dead && (f.d.boss || f.duel) && f.state !== "idle" && f.state !== "return");
     if (fighting) P.combat = Math.max(P.combat, 1.5);
-    setMood(bossOn ? "boss" : fighting ? "battle" : curMap().calm.includes(z) ? "town" : "wild");
+    setMood(bossOn ? "boss" : fighting ? "battle" : curMap().calm.includes(z) ? "town" : "wild",mapId,breaking);
     // 镜头（御剑时稍微拉远）
     const lead = P.fly ? 1.8 : 1.1, vs = Math.min(1, Math.hypot(P.vx, P.vz) / 5); followPos.set(P.x + Math.sin(P.face) * lead * vs, P.y + 0.9, P.z + Math.cos(P.face) * lead * vs);
     gfx.target.lerp(followPos, 1 - Math.pow(0.002, dt)); gfx.setZoom(gfx.zoom + ((ui.dlgOpen ? 1.25 : P.medT > 0 ? 1.15 : bossOn ? 0.86 : P.fly ? 0.82 : 1) - gfx.zoom) * Math.min(1, dt * 3));
@@ -774,16 +777,17 @@ window.__jt = { get S() { return S; }, P, foes, npcs, gfx, ui, fx, input, begin,
 /* ---------- 子系统装配：装备与六流派 / 开放剧情 / 面板 / 灵兽 / 同游 / 成就 / 秘境 ---------- */
 const G = { get S() { return S; }, P, foes, fx, sfx, ui, gfx, API, get hero() { return hero; }, get mapId() { return mapId; }, get W() { return W; }, AI,
   begin, newSave, openMenu, startDuel, setFly, findUse, doUse, isPlay: () => mode === "play", enterDungeon: (id) => { if (P.fly) setFly(false); DG.enter(id); },
-  interruptAttack, defer, resetCombat, get combatEpoch() { return combatEpoch; }, busy: () => traveling || DG.transitioning() || breaking || P.dead,
+  endTalk, grantGear, interruptAttack, defer, resetCombat, get combatEpoch() { return combatEpoch; }, busy: () => traveling || DG.transitioning() || breaking || P.dead,
   groundH, damageFoe, killFoe, spawnFoe, removeFoe, hurtPlayer, gainXp, refreshHud, save, travel, today, checkQuests, onEquipChange,
   inDuel: () => !!duel, refreshNpcs: () => markNpcs(), refreshQuest: () => ui.setQuest(questHtml()), onPetChange: () => { applyRealm(false); refreshHud(); }, petChestMul: () => PETS.chestMul() };
 const EQ = createEquipRuntime(G), PANELS = createPanels(G), PETS = createPets(G), COMP = createCompanion(G), ACH = createAchieve(G), DG = createDungeon(G), DEV = createDevTools(G);
 const C3 = createChapter3(G), C4 = createChapter4(G), MA = createMovement(G);
-Object.assign(G, { C4, MA, EQ, PANELS, DEV, PETS, COMP, DG, C3, ACH, npcs, applyRealm, toTitle });
+Object.assign(G, { C4, MA, EQ, PANELS, DEV, PETS, COMP, DG, C3, ACH, npcs, herbs, chests, applyRealm, toTitle });
+mountExtensions(G);
 const trib = createTribulation(G, value => { breaking = value; }, breakthrough);
 const { canBreak, openBreak, meditate } = trib;
 const OPEN_TALK = buildOpenTalk(G);
-Object.assign(window.__jt, { MA, C4, trib, REALMS, GATES, C3, EQ, PANELS, OPEN_TALK, DEV, openDev: DEV.openDev, openBoard: PANELS.openBoard, openTreasury: PANELS.openTreasury, openAlchemy: PANELS.openAlchemy, PETS, COMP, ACH, DG, G });
+Object.assign(window.__jt, { updatePlayer, MA, C4, trib, REALMS, GATES, C3, EQ, PANELS, OPEN_TALK, DEV, openDev: DEV.openDev, openBoard: PANELS.openBoard, openTreasury: PANELS.openTreasury, openAlchemy: PANELS.openAlchemy, PETS, COMP, ACH, DG, G });
 switchMap("town");
 toTitle();
 requestAnimationFrame(frame);

@@ -15,6 +15,15 @@ const HIDE_BTN_KEY = "jt3d.dev.hideBtn";
 
 /* ---------- 6 大高频剧情测试检查点预设（免重头过剧情） ---------- */
 function buildPreset(G, id) {
+  if (id==="ch5_start" || id==="ch5_war") {
+    const war=id==="ch5_war",s=buildPreset(G,"ch4_tide");
+    Object.assign(s,{realm:war?20:17,map:war?"sect":"town",x:1.55,z:war?13.1:-4.5,ruyi:war?6:5});
+    Object.assign(s.q,{c4m4:"done",sq_lsn:"done"});
+    Object.assign(s.flags,{chapter4:1,gate_化神:1,c4_tide:"hero_zdc",dk2_done:"cover",c3_bond:"friend",c3_kun:"saved"});
+    s.bag.licang_tally=1;
+    if (war) Object.assign(s.flags,{c5Core:1,c5Li:"law",c5Seals:7,c5Pact:1,zfyMet:1});
+    ensureEquip(s); return s;
+  }
   if (id === "ch4_start" || id === "ch4_tide") {
     const siege = id === "ch4_tide", s = buildPreset(G,siege ? "sandbox_all" : "ch3_boss");
     Object.assign(s,{ realm:siege ? 16 : 12, xp:2500, ruyi:siege ? 5 : 4,
@@ -105,6 +114,8 @@ function buildPreset(G, id) {
 
 /* ---------- 全地图核心测试传送点 ---------- */
 const CH3_PRESETS = [
+  ["ch5_start","第五章开篇·魔渊问债","醉仙楼前，携厉沧血符问三十年旧案"],
+  ["ch5_war","第五章决战·血祭青云","山门擂鼓 · 三眼尽断、盟友齐聚、六阶鸿蒙棒"],
   ["ch4_start","第四章开篇·三城追源","金丹圆满，携血钉自蓬莱任择三城，或先渡元婴劫"],
   ["ch4_tide","第四章高潮·兽潮回防&全神兵身法体验","赵大川体修线 · 九宫双全 · 全神兵、五阶混元棒及六门化境身法"],
   ["ch3_sea","第三章 · 初抵望潮镇","守祠人、阿萤、季无涯与退潮石阶"],
@@ -133,6 +144,7 @@ const TELEPORTS = [
   { n: "青云山 · 后山剑冢(沈墨/龙煞金髓)", map: "sect", x: 0, z: -48.5, night: 1 },
   { n:"天机城 · 观星台",map:"tianji",x:0,z:11 },
   { n:"天工城 · 地火桥",map:"tiangong",x:0,z:11 },
+  { n:"魔渊 · 断魂关",map:"moyuan",x:0,z:20 },
   { n:"黄沙城 · 鬼灯巷",map:"huangsha",x:-13,z:9 },
   { n:"蓬莱 · 仙岛渡口",map:"penglai",x:0,z:22 },
   { n:"蓬莱 · 沧海殿",map:"penglai",x:0,z:-10.5 },
@@ -254,8 +266,8 @@ export function createDevTools(G) {
     }
 
     if (tab === 1) {
-      body += `<p><b class="tag">如意金箍棒 · 五阶形态一键秒切</b> <small>（实时刷新3D外观、普攻动作与Q/E神通）</small></p>`;
-      [1, 2, 3, 4, 5].forEach((stg) => {
+      body += `<p><b class="tag">如意金箍棒 · 六阶形态一键秒切</b> <small>（实时刷新3D外观、普攻动作与Q/E神通）</small></p>`;
+      [1, 2, 3, 4, 5, 6].forEach((stg) => {
         const d = RUYI_STAGES[stg], cur = S.eq.w === "w_ruyi" && S.ruyi === stg;
         addBtn(`第 ${stg} 阶 · ${d.n}`, `动作:${d.look.atkStyle}${d.look.earPin ? "(脱战藏耳)" : ""} · Q《${d.q.n}》 · E《${d.e.n}》`, () => {
           S.ruyi = stg; S.flags.art_rod = 1; S.realm = Math.max(S.realm, 2);
@@ -264,7 +276,7 @@ export function createDevTools(G) {
           G.ui.toast(`已切换至第 ${stg} 阶 · 【${d.n}】`); openDev(1);
         }, cur ? "当前" : "切换", cur);
       });
-      body += '<p><b class="tag">九大传世特殊神兵一键秒切试招</b></p>';
+      body += '<p><b class="tag">十大传世特殊神兵一键秒切试招</b></p>';
       for (const w of Object.values(SPECIAL_WEAPONS)) {
         const on = S.eq.w === w.id;
         addBtn(w.gear.n, w.n + " · Q《" + w.q.n + "》 · E《" + w.e.n + "》", () => {
@@ -318,6 +330,7 @@ export function createDevTools(G) {
           G.ui._isDev = false; G.ui.closePanel(); if (G.ui.dlgOpen) G.ui.closeTalk(true);
           if (tp.map === "sect") S.flags.chapter1 = 1;
           if (tp.map === "sea") { S.flags.chapter1 = 1; S.flags.chapter2 = 1; S.flags.seaArrived = 1; }
+          if (tp.map==="moyuan") Object.assign(S.flags,{chapter1:1,chapter2:1,chapter3:1,chapter4:1,fly:1});
           if (["tianji","tiangong","huangsha"].includes(tp.map)) Object.assign(S.flags,{chapter1:1,chapter2:1,chapter3:1,fly:1});
           if (tp.map === "penglai") { S.flags.chapter1 = 1; S.flags.chapter2 = 1; S.flags.penglaiOpen = 1; }
           if (tp.night) { const curDay = Math.floor(S.clock / DAY_LEN); S.clock = (curDay + 0.82) * DAY_LEN; }
