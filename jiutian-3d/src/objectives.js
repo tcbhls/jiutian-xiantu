@@ -42,8 +42,15 @@ export function updateMarkers({ S, npcs, mapId, C3, C4, C5, WAR }) {
     if (S.flags.cellarMet && !S.flags.lzwSeaDone) want.lzw_pl = "？";
     if (!S.flags.c3_bond) want.ycs_pl = "？";
   }
-  for (const n of npcs) { const hid = WAR?.active() || C5?.hidden(n.id) || C4.hidden(n.id) || (n.d.hidden && n.d.hidden(S)) || S.comp === n.id ||
-    (n.id === "ycs_pl" && C3.defending()) || (n.id === "jxm" && C3.engaged("revenge")); n.a.root.visible = !hid; n.label.on = !hid; n.label.e.querySelector("i").textContent = want[n.id] || ""; }
+  for (const n of npcs) {
+    const id=n.d.relId || n.id;
+    const absent=WAR?.active() || WAR?.deployed(id) || C5?.hidden(n.id) || C4.hidden(n.id) || n.d.hidden?.(S) ||
+      (id==="ycs" && C3.defending()) || (id==="jxm" && C3.engaged("revenge"));
+    // 停用原地模型和头标。若同游者仍有原址剧情，可由跟随者在该处接话。
+    n.withParty=!absent && S.comp===id;
+    n.a.root.visible=n.label.on=!absent && !n.withParty;
+    n.label.e.querySelector("i").textContent=want[n.id] || "";
+  }
 }
 
 export function mainTarget(S,mapId) {

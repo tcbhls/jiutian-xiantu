@@ -6,7 +6,8 @@ import { RELICS4, SPECIAL_WEAPONS, specialOf, spiritSlots, createSpecialRuntime 
 import { RELICS5 } from "./gear-ch5.js";
 // 装备与六大修行路线普攻系统：剑修(4段) / 刀修(4段破军) / 棍修(如意金箍棒进化) / 养剑葫芦(4段剑意齐射) / 纯法修(灵杖2段/拂尘4段) / 体修(5段拳肘腿肉搏)。
 // 主动神通解耦准则：普通武器仅决定「修行路线与普攻形态」，Q/E/U 三槽技能由【功法系统】(gongfa.js) 自由修炼与装配；唯【如意金箍棒】等特殊奇兵自带器灵专属 Q/E 神通。
-import { ITEMS, bagCount, bagAdd, svgSlotIcon, coinIcon, resolveIconUrl } from "./items.js";
+import { openSmithy } from "./forge.js";
+import { svgSlotIcon, resolveIconUrl } from "./items.js";
 import { VFX_ASSETS } from "./fx.js";
 import { syncRuyiEquip, handleRodAttack, castRodQ, castRodE, openRuyiPanel, RUYI_STAGES, ruyiStage } from "./ruyi.js";
 import { GONGFA, ensureGongfa, learnGongfa, gongfaStats, checkGongfaEquip, switchWeaponSlots, createGongfaRuntime } from "./gongfa.js";
@@ -146,25 +147,7 @@ export const EQUIP = {
 Object.assign(EQUIP,RELICS4,RELICS5);
 for (const w of Object.values(SPECIAL_WEAPONS)) EQUIP[w.id] = w.gear;
 
-export const FORGE_RECIPES = [
-  { id: "w_qingfeng",     coin: 45,  mats: [["iron", 2]] },
-  { id: "w_wood_saber",   coin: 45,  mats: [["iron", 2]] },
-  { id: "w_zhu_gourd",    coin: 55,  mats: [["copper", 1], ["wine", 1]] },
-  { id: "w_peach_staff",  coin: 50,  mats: [["copper", 1], ["herb", 2]] },
-  { id: "w_wraps",        coin: 40,  mats: [["herb", 2], ["iron", 1]] },
-  { id: "a_hunt_armor",   coin: 55,  mats: [["core1", 1], ["iron", 1]] },
-  { id: "a_iron_armor",   coin: 120, mats: [["iron", 4], ["copper", 2]] },
-  { id: "w_chitong_saber",coin: 140, mats: [["copper", 3], ["iron", 2], ["core1", 1]] },
-  { id: "w_iron_fist",    coin: 135, mats: [["iron", 4], ["core1", 1]] },
-  { id: "w_hanyu",        coin: 180, mats: [["iceiron", 2], ["iron", 2], ["core1", 1]] },
-  { id: "w_zijin_gourd",  coin: 210, mats: [["iceiron", 2], ["copper", 2], ["core2", 1]] },
-  { id: "w_fuchen",       coin: 190, mats: [["iceiron", 2], ["redherb", 2]] },
-  { id: "w_leizhu",       coin: 230, mats: [["iceiron", 2], ["copper", 2], ["core2", 1]] },
-  { id: "w_jingang",      coin: 220, mats: [["iceiron", 2], ["iron", 3], ["core2", 1]] },
-  { id: "a_zixiao_robe",  coin: 200, mats: [["redherb", 3], ["core2", 1]] },
-  { id: "w_qingming",     coin: 320, mats: [["iceiron", 4], ["core2", 2]] },
-  { id: "a_zhenyue",      coin: 340, mats: [["iceiron", 4], ["iron", 4], ["core2", 2]] }
-];
+export { FORGE_RECIPES } from "./forge.js";
 
 /* ---------- 存档装备与功法联合初始化 ---------- */
 export function ensureEquip(S) {
@@ -552,11 +535,11 @@ export function createEquipRuntime(G) {
     const S = G.S, P = G.P, sid = curStyleId(S), lockedQE = spiritSlots(S);
     ensureGongfa(S, sid);
     if (P.dead || G.busy()) return;
-    if (S.realm < 1) return G.ui.toast("尚未引气入体，无法催动功法神通");
+    if (S.realm < 1 && !G.DEV?.isFree()) return G.ui.toast("尚未引气入体，无法催动功法神通");
 
     if (lockedQE && (slotKey === "q" || slotKey === "e")) {
       const sk = curStyle(S)[slotKey], cdKey = slotKey === "q" ? "cd1" : "cd2";
-      if (sid === "rod" && slotKey === "e" && S.realm < 2) return G.ui.toast("需炼气中期方能催动此神兵绝技");
+      if (sid === "rod" && slotKey === "e" && S.realm < 2 && !G.DEV?.isFree()) return G.ui.toast("需炼气中期方能催动此神兵绝技");
       if (P[cdKey] > 0) return;
       if (P.mp < sk.mp) return G.ui.toast("灵力不足");
       G.interruptAttack(); P.mp -= sk.mp; P[cdKey] = sk.cd; P.medT = 0;
@@ -697,7 +680,7 @@ export function createEquipRuntime(G) {
     let body = `<div class="row"><span>当前修行路线</span><span><b>${st.n}</b>（普攻 ${st.atk.length} 段 · 主动技能见「功法」页）</span></div>`
       + `<p><small>${st.desc}${S.flags["art_" + sid] ? " · 已悟本流派真解（伤害+12%）" : ""}</small></p>`
       + `<div class="row"><span>装备总加成</span><span>攻+${eq.atk} · 血+${eq.hp} · 灵+${eq.mp} · 减伤${Math.round(eq.def * 100)}%</span></div>`;
-    if (S.ruyi >= 1) {
+    if (S.ruyi >= 1 || G.DEV?.isFree()) {
       const curR = RUYI_STAGES[ruyiStage(S)], rk = acts.length;
       acts.push(() => openRuyiPanel(G));
       body += `<div class="li">${svgSlotIcon("rod")}<div><b>成长奇兵 · ${curR.n}（第 ${curR.stage} 阶）</b><br><small>自带器灵专属 Q/E 神通 · 每次升阶蜕变建模、动作与招式</small></div><button class="op" data-i="${rk}">神兵谱</button></div>`;
@@ -705,12 +688,17 @@ export function createEquipRuntime(G) {
     const groups = [["w", "兵器 · 决定修行路线与普攻形态"], ["a", "护具 · 改变衣甲造型"], ["b", "法器 · 周身悬浮护主"]];
     for (const [slot, title] of groups) {
       body += `<p style="margin-top:.7em"><b class="tag">${title}</b></p>`;
-      const list = S.gear.filter((id) => EQUIP[id] && EQUIP[id].slot === slot);
+      const list = (G.DEV?.isFree()?Object.keys(EQUIP):S.gear).filter((id) => EQUIP[id] && EQUIP[id].slot === slot);
       if (!list.length) { body += `<p><small>尚无法器（可通过支线奇遇、铁匠铺或宗门获得）。</small></p>`; continue; }
       for (const id of list) {
         const it = EQUIP[id], on = S.eq[slot] === id, k = acts.length;
         acts.push(() => {
-          if (on && slot !== "b") return;
+          if (G.S!==S || (on && slot !== "b")) return;
+          if (!S.gear.includes(id)) {
+            if (!G.DEV?.isFree()) return;
+            if (id==="w_ruyi") S.ruyi ||= 1;
+            grantGear(S,id,false);
+          }
           const prevSid = curStyleId(S);
           S.eq[slot] = on && slot === "b" ? null : id;
           if (slot === "w" && it.style) {
@@ -729,44 +717,13 @@ export function createEquipRuntime(G) {
           reopen();
         });
         const tag = it.style ? ` <span class="tag">[${styleForWeapon(id).n}]</span>` : "";
-        body += `<div class="li">${svgSlotIcon(it.ic)}<div><b>${it.n}</b>${tag}<br><small>${it.d}</small></div><button class="op${on ? " on" : ""}" data-i="${k}">${on ? (slot === "b" ? "卸下" : "已佩") : "装备"}</button></div>`;
+        body += `<div class="li">${svgSlotIcon(it.ic)}<div><b>${it.n}</b>${tag}<br><small>${it.d}</small></div><button class="op${on ? " on" : ""}" data-i="${k}">${on ? (slot === "b" ? "卸下" : "已佩") : S.gear.includes(id)?"装备":"调试领取"}</button></div>`;
       }
     }
     return { body, acts };
   }
 
-  function openForge() {
-    const S = G.S, acts = []; ensureEquip(S);
-    const disc = S.sect && S.sect.joined ? (S.sect.rank >= 2 ? 0.92 : 0.96) : 1;
-    let body = `<div class="row"><span>${coinIcon()} 灵石 ${S.coin}</span><span>凡铁 ${bagCount(S, "iron")} · 赤铜 ${bagCount(S, "copper")} · 寒冰铁 ${bagCount(S, "iceiron")}</span></div>`
-      + `<p><small>打造不同兵器可切换六种截然不同的普攻路线，主动技能可在菜单「功法」页跨流派自由搭配。</small></p>`;
-    if (S.ruyi >= 1) {
-      const curR = RUYI_STAGES[ruyiStage(S)], rk = acts.length;
-      acts.push(() => openRuyiPanel(G));
-      body += `<div class="li">${svgSlotIcon("rod")}<div><b>本命神兵淬炼 · ${curR.n}（第 ${curR.stage} 阶）</b><br><small>以各章专属奇物重铸进化，蜕变外观、普攻与器灵神通</small></div><button class="op" data-i="${rk}">神兵淬炼</button></div>`;
-    }
-    FORGE_RECIPES.forEach((r, k) => {
-      const it = EQUIP[r.id], owned = S.gear.includes(r.id), cost = Math.round(r.coin * disc);
-      const matStr = r.mats.map(([m, n]) => `${ITEMS[m].n} ${bagCount(S, m)}/${n}`).join(" · ");
-      const ok = !owned && S.coin >= cost && r.mats.every(([m, n]) => bagCount(S, m) >= n);
-      acts.push(() => {
-        if (owned) return;
-        if (S.coin < cost) return G.ui.toast("灵石不足");
-        for (const [m, n] of r.mats) if (bagCount(S, m) < n) return G.ui.toast(`缺少 ${ITEMS[m].n}`);
-        S.coin -= cost; for (const [m, n] of r.mats) bagAdd(S, m, -n);
-        S.frg = (S.frg || 0) + 1;
-        grantGear(S, r.id, true);
-        if (it.unlockGf) learnGongfa(G, it.unlockGf, false);
-        G.sfx.quest(); G.sfx.level(); G.fx.alchemySuccess(G.P.x, G.P.y, G.P.z);
-        G.onEquipChange();
-        G.ui.toast(`锻成并装备 · ${it.n}`);
-        openForge();
-      });
-      const tag = it.style ? ` <span class="tag">[${styleForWeapon(r.id).n}]</span>` : ` <span class="tag">[护具]</span>`;
-      body += `<div class="li">${svgSlotIcon(it.ic)}<div><b>${it.n}</b>${tag}<br><small>${it.d}<br>所需：${matStr} · ${cost} 灵石</small></div><button class="op${ok ? "" : " dis"}" data-i="${k}">${owned ? "已拥有" : "锻造"}</button></div>`;
-    });
-    G.ui.openPanel("王记铁铺 · 百兵锻造", body, [["离开炉台", () => G.ui.closePanel()]], null, acts);
-  }
+  const openForge=()=>openSmithy(G,EQUIP,styleForWeapon);
 
   return {
     syncSkillBar, onAttackHit, castQ, castE, castU, update, modifyHurt, menuPage, openForge,

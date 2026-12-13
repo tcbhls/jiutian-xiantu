@@ -1,4 +1,5 @@
 // 人物、行囊、功法和地图菜单只读取当前档，不持有跨切档的角色引用。
+import { homeAccess, routeOpen } from "./dev-rules.js";
 import { REALMS, NPCS, QUESTS } from "./data.js";
 import { EQUIP, ensureEquip, curStyle, calcEquipStats } from "./equip.js";
 import { spiritSlots } from "./special-weapons.js";
@@ -18,6 +19,7 @@ const DEST = [
   { n: "中州 · 天工城地火桥", map: "tiangong", x: 0, z: 11, face: Math.PI, need: "chapter3" },
   { n: "魔渊 · 血煞裂谷", map:"moyuan", x:0, z:20, face:Math.PI, need:"chapter4" },
   { n: "西陲 · 黄沙城鬼灯巷", map: "huangsha", x: -13, z: 9, face: Math.PI, need: "chapter3" },
+  { n: "云顶洞府 · 归云阵", map:"abode", x:0, z:7.8, face:Math.PI },
   { n: "青云镇 · 城门", map: "town", x: 0, z: 15.4, face: Math.PI },
   { n: "青云镇 · 观云灵台", map: "town", x: ALTAR.x - 3.4, z: ALTAR.z + 1.4, face: 0.6 },
   { n: "青云山 · 山门", map: "sect", x: 0, z: 6.2, face: Math.PI, need: "chapter1" },
@@ -90,7 +92,7 @@ export function showMenu(G, tab = 0, movement = false) {
   }
   if (name === "远行") {
     body = "<p>御剑凌空，往返各地。须脱战。</p>";
-    DEST.filter((d) => !d.need || S.flags[d.need]).forEach((d) => { const k = acts.length; acts.push(() => flyTo(G,d)); body += `<div class="li"><div><b>${d.n}</b></div><button class="op" data-i="${k}">启程</button></div>`; });
+    DEST.filter(d => d.map==="abode" ? homeAccess(S) : routeOpen(S,d.need)).forEach((d) => { const k = acts.length; acts.push(() => flyTo(G,d)); body += `<div class="li"><div><b>${d.n}</b></div><button class="op" data-i="${k}">启程</button></div>`; });
   }
   if (name === "灵兽") { const pg = PETS.menuPage(reopen); body = pg.body; acts.push(...pg.acts); }
   if (name === "成就") { const pg = ACH.menuPage(reopen); body = pg.body; acts.push(...pg.acts); }

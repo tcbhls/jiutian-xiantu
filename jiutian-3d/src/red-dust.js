@@ -1,3 +1,4 @@
+import { unlocked } from "./dev-rules.js";
 // 红尘进度按存档隔离；偏好按设备保存。回忆只记事件键，重读时重新按当前档位取文。
 import { PEOPLE, ACTIVITIES, scene } from "./red-dust-text.js";
 import { REALMS } from "./data.js";
@@ -31,7 +32,7 @@ const title = key => owns(ACTIVITIES,key) ? ACTIVITIES[key].n : letterKeys.inclu
 
 export function migrateDust(s) {
   const d = s.dust = record(s.dust) ? s.dust : {};
-  const eligible = id => valid(id) && !(id === "jxm" && (s.flags.jxmFallen || s.flags.jwyRobbed));
+  const eligible = id => valid(id) && (unlocked(s) || !(id === "jxm" && (s.flags.jxmFallen || s.flags.jwyRobbed)));
   if (!eligible(s.flags.daolv)) delete s.flags.daolv;
   d.partners = [...new Set([...list(d.partners),s.flags.daolv].filter(eligible))];
   if (d.partners.length) s.flags.daolv ||= d.partners[0];
@@ -43,7 +44,7 @@ export function migrateDust(s) {
     d.cold[id] = Math.floor(clamp(d.cold[id],0,timeOf(s.clock).day+6));
     d.letters[id] = Math.floor(clamp(d.letters[id],0,3));
   }
-  if (s.comp && (!eligible(s.comp) || (s.comp==="ay" && !s.flags.ayEyeCured))) s.comp=null;
+  if (s.comp && (!eligible(s.comp) || (s.comp==="ay" && !unlocked(s) && !s.flags.ayEyeCured))) s.comp=null;
   d.mind = Math.floor(clamp(d.mind,0,100)); d.cult = clamp(d.cult,0,.12);
   const seen = new Set();
   s.memo = list(s.memo).filter(m => {
@@ -56,15 +57,15 @@ export function createRedDust(G) {
   const {P,ui,today} = G;
   const S = () => G.S, state = () => S().dust;
   const info = id => valid(id) ? PEOPLE[id] : null;
-  const eligible = id => !!info(id) && !(id==="jxm" && (S().flags.jxmFallen || S().flags.jwyRobbed));
+  const eligible = id => !!info(id) && (unlocked(S()) || !(id==="jxm" && (S().flags.jxmFallen || S().flags.jwyRobbed)));
   const met = id => eligible(id) && (!!state().met[id] || S().fav[id]!=null || !!S().rel[id]);
   const known = () => roster.filter(met);
   const cold = id => valid(id) && state().cold[id]>today();
   const isPartner = id => eligible(id) && (S().flags.daolv===id || state().partners.includes(id));
   const stage = id => isPartner(id) ? 4 : S().rel[id]?.stage || 0;
   const pledged = id => met(id) && stage(id)>=3;
-  const canTravel = id => met(id) && !cold(id) && (id==="ay" ? !!S().flags.ayEyeCured :
-    id==="gqh" ? stage(id)>=1 : id==="ycs" ? !!S().flags.chapter2 : pledged(id));
+  const canTravel = id => met(id) && !cold(id) && (unlocked(S()) || (id==="ay" ? !!S().flags.ayEyeCured :
+    id==="gqh" ? stage(id)>=1 : id==="ycs" ? !!S().flags.chapter2 : pledged(id)));
   const fail = message => { ui.toast(message); return false; };
   const save = () => { G.refreshHud(); G.save(); };
   const note = (who,lines,back) => { ui.closePanel(); ui.talk(who,lines,null,back || (()=>G.save())); };
@@ -194,7 +195,7 @@ export function createRedDust(G) {
       if (id==="lsn" && nearHan()) body+="<p>韩山在场 · 等打烊后到醉仙楼账房再续。</p>";
       if (!d.tokens[id]) body+=add("互赠信物 · 倾心 / 好感60",()=>token(id),stage(id)<2 || !(S().fav[id]>=60));
       if (!isPartner(id)) body+=add("结为道侣 · 定情 / 好感90",()=>marry(id),!pledged(id) || !(S().fav[id]>=90));
-      if (canTravel(id) && S().comp!==id) body+=add("邀她同游",()=>{ G.COMP.invite(id); detail(id); });
+      if (G.COMP.canInvite(id) && S().comp!==id) body+=add("邀她同游",()=>{ G.COMP.invite(id); detail(id); });
       if (isPartner(id)) body+="<p><small>好感满 150 同游时合击 · "+person.joint+"</small></p>";
       for (const kind of ["闲情","佳期"]) {
         body+="<p><b>"+(kind==="闲情" ? "闲情雅趣" : "良辰佳期")+"</b></p>";
@@ -220,7 +221,7 @@ export function createRedDust(G) {
     meet(id);
     return [["红尘 · "+(id==="lsn" && !nearHan() ? "账房私会" : "红颜详情"),()=>{G.endTalk();detail(id);}]];
   }
-  return { nearHan,info,meet,met,cold,pledged,isPartner,canTravel,roster:known,remember,album,detail,lines,menu,talkOps,
+  return { nearHan,info,meet,met,cold,pledged,isPartner,canTravel,roster:known,catalog:()=>roster.filter(valid),remember,album,detail,lines,menu,talkOps,
     level:()=>level,setLevel,date,soothe,jealous,token,marry,update };
 }
 function row(title,desc,action) {

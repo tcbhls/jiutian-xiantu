@@ -1,4 +1,5 @@
 // 云顶洞府：只把种植、住客和每日结算写进存档，实体与面板一律跟随当前地图和当前角色。
+import { homeAccess as open } from "./dev-rules.js";
 import { DAY_LEN, timeOf } from "./daytime.js";
 import { BEDS, SEATS, TOWN_GATE, homeSeal } from "./map-abode.js";
 import { ITEMS, bagAdd, bagCount, itemIcon, alcLevel } from "./items.js";
@@ -29,7 +30,6 @@ const TEA = {
   zfy:"摘了银面，你还认得我么？过来，替我尝尝正道的茶，到底比魔渊甜多少。"
 };
 const integer = (v,max) => Math.floor(clamp(v,0,max));
-const open = S => S?.realm >= 5;
 const length = (id,level) => Math.round(CROPS[id].hours*PERIOD*(1-(level-1)*.1));
 const empty = level => ({ level });
 const speed = h => .35 + .25*(h.level-1);
@@ -61,6 +61,7 @@ export function createAbode(G) {
   const home = () => G.S.abode || migrateAbode(G.S);
   const named = id => G.RD.info(id).n;
   const bonded = id => owns(TEA,id) && G.RD.pledged(id);
+  const seated = id => G.S.comp!==id && !G.WAR?.deployed(id);
   const warm = id => bonded(id) && !G.RD.cold(id);
   const today = () => timeOf(G.S.clock).day;
   let current, section=0, chosen=0, lastMap, label, next=0;
@@ -130,11 +131,11 @@ export function createAbode(G) {
     }
     // 同游者在院内跟随主角，不重复生成第二个化身。
     w.guests ||= new Map();
-    for(const [id,a] of w.guests) if(!h.residents.includes(id) || G.S.comp===id) {
+    for(const [id,a] of w.guests) if(!h.residents.includes(id) || !seated(id)) {
       disposeTree(a.root); w.guests.delete(id);
     }
     h.residents.forEach((id,i)=>{
-      if(G.S.comp===id) return;
+      if(!seated(id)) return;
       if(!w.guests.has(id)) {
         const info=G.RD.info(id), a=makeHumanoid(info.look,info.over);
         w.group.add(a.root); w.guests.set(id,a);
@@ -175,6 +176,7 @@ export function createAbode(G) {
     }
   }
   function spend(n) {
+    if(G.DEV?.isFree()) return true;
     if(G.S.coin<n) { ui.toast("灵石不足"); return false; }
     G.S.coin-=n; return true;
   }
@@ -197,19 +199,21 @@ export function createAbode(G) {
   }
   function till(i) {
     const h=home(), f=h.fields[i];
-    if(f.crop || f.level>=Math.min(3,h.level) || !spend(f.level ? 65*f.level : 50)) return;
-    f.level++; G.sfx.pickup(); return finish("翻土培田 · 产量提高");
+    if(f.crop || f.level>=(G.DEV?.isFree()?3:Math.min(3,h.level)) || !spend(f.level ? 65*f.level : 50)) return;
+    f.level++; h.level=Math.max(h.level,f.level); G.sfx.pickup(); return finish("翻土培田 · 产量提高");
   }
   function plant(i,id) {
     const h=home(), f=h.fields[i], c=CROPS[id];
-    if(!f.level || f.crop || h.level<c.vein || !spend(c.cost)) return;
+    if(!f.level || f.crop || (!G.DEV?.isFree() && h.level<c.vein) || !spend(c.cost)) return;
+    h.level=Math.max(h.level,c.vein);
     Object.assign(f,{crop:id,start:G.S.clock,pest:Math.random()<.3,wet:false,watched:0});
     G.sfx.pickup(); return finish(ITEMS[id].n+"已播下");
   }
   function water(i) {
     const h=home(),f=h.fields[i];
-    if(!f.crop || plot(f).ready || f.wet || h.water<1) return;
-    h.water--; f.wet=true; G.sfx.heal(); return finish("云露润根 · 生长期缩短四分之一");
+    if(!f.crop || plot(f).ready || f.wet || (!G.DEV?.isFree() && h.water<1)) return;
+    if(!G.DEV?.isFree()) h.water--;
+    f.wet=true; G.sfx.heal(); return finish("云露润根 · 生长期缩短四分之一");
   }
   function harvest(i) {
     const h=home(), f=h.fields[i], p=plot(f);
@@ -242,8 +246,11 @@ export function createAbode(G) {
   }
   function refine() {
     const s=G.S;
-    if(bagCount(s,"coldflower")<2 || alcLevel(s)<1) return;
-    bagAdd(s,"coldflower",-2); bagAdd(s,"peiyuan",1); s.alc+=6;
+    if(!G.DEV?.isFree()) {
+      if(bagCount(s,"coldflower")<2 || alcLevel(s)<1) return;
+      bagAdd(s,"coldflower",-2);
+    }
+    bagAdd(s,"peiyuan",1); s.alc+=6;
     G.sfx.level(); G.fx.alchemySuccess(P.x,P.y,P.z); return finish("寒露凝丹 · 培元丹 +1");
   }
   function detail(f) {
@@ -256,7 +263,7 @@ export function createAbode(G) {
     const body=ui.panel.querySelector(".body"); if(body) body.scrollTop=0;
   }
   function page(reopen) {
-    const s=G.S, acts=[];
+    const s=G.S, acts=[], free=G.DEV?.isFree();
     if(!open(s)) return {body:"<p>筑基初期即可开辟云顶洞府，经青云镇南门内西侧归云阵或本页归山。</p>",acts};
     sync();
     const h=home(), n=rack(s), bonus=stats();
@@ -272,7 +279,7 @@ export function createAbode(G) {
       return `<button class="op${lock?" dis":active?" on":""}" data-i="${k}">${text}</button>`;
     }
     const row=(title,info,buttons,icon="")=>`<div class="li">${icon}<div><b>${title}</b><br><small>${info}</small></div>${buttons}</div>`;
-    let body=`<div data-abode><div class="li"><div><b>${VEINS[h.level]}</b><br><small>灵石 ${s.coin} · 云露 ${h.water} · 第 ${today()} 日</small></div>${btn(here()?"返回青云":"归府",enter)}</div>`;
+    let body=`<div data-abode>${free?"<p>调试免耗 · 灵脉、灵田、播种、浇灌与凝丹均免费</p>":""}<div class="li"><div><b>${VEINS[h.level]}</b><br><small>灵石 ${s.coin} · 云露 ${h.water} · 第 ${today()} 日</small></div>${btn(here()?"返回青云":"归府",enter)}</div>`;
     const tabs=["阵心","灵田","丹器","红袖"];
     body+='<div class="tabs">'+tabs.map((t,i)=>btn(t,()=>show(i),false,section===i)).join("")+"</div>";
     if(section===0) {
@@ -289,15 +296,15 @@ export function createAbode(G) {
       h.fields.forEach((f,i)=>{
         const p=plot(f), text=f.crop ? ITEMS[f.crop].n : f.level?"空田":"荒地";
         const info=f.crop ? `<span data-bed="${i}" data-done="${p.ready?1:0}">${detail(f)}</span>` : f.level ? "田阶 "+f.level+" · 额外产量 +"+(f.level-1) : "开垦需 50 灵石";
-        const op=p.ready ? btn("收获",()=>harvest(i)) : f.crop ? btn("浇灌",()=>water(i),f.wet || !h.water) :
+        const op=p.ready ? btn("收获",()=>harvest(i)) : f.crop ? btn("浇灌",()=>water(i),f.wet || (!free && !h.water)) :
           !f.level ? btn("开垦",()=>till(i)) : btn("选田",()=>{chosen=i;return true;},false,chosen===i);
         body+=row("第"+(i+1)+"畦 · "+text,info,op,f.crop?itemIcon(f.crop):"");
       });
       const f=h.fields[chosen];
       if(f.level && !f.crop) {
-        body+=row("第"+(chosen+1)+"畦 · 田阶 "+f.level,f.level===3?"已至上品":`升田需灵脉 ${f.level+1} 阶 · ${f.level*65} 灵石`,btn("升田",()=>till(chosen),f.level>=Math.min(3,h.level)));
+        body+=row("第"+(chosen+1)+"畦 · 田阶 "+f.level,f.level===3?"已至上品":`升田需灵脉 ${f.level+1} 阶 · ${f.level*65} 灵石`,btn("升田",()=>till(chosen),f.level>=(free?3:Math.min(3,h.level))));
         for(const [id,c] of Object.entries(CROPS)) body+=row(ITEMS[id].n,`${c.cost} 灵石 · ${length(id,f.level)/PERIOD} 时辰 · 基产 ${c.yield+f.level-1} 株`,
-          btn(c.vein>h.level ? "需"+c.vein+"阶":"播种",()=>plant(chosen,id),c.vein>h.level),itemIcon(id));
+          btn(!free && c.vein>h.level ? "需"+c.vein+"阶":"播种",()=>plant(chosen,id),!free && c.vein>h.level),itemIcon(id));
       }
       body+='<p>灵兽看护<br><small>看护达到原生长期的一半即可防虫并增产一株。指派灵兽即撤下出战；再次出战将自动结束看护。</small></p>';
       if(!s.pets.length) body+="<p>可在青云镇找苗姑收服灵兽。</p>";
@@ -306,7 +313,7 @@ export function createAbode(G) {
     if(section===2) {
       body+=row("随身丹器房","丹术 "+alcLevel(s)+" 级 · 已锻 "+s.frg+" 件",btn("炼丹",()=>G.PANELS.openAlchemy())+btn("锻造",()=>G.EQ.openForge()));
       body+=row("寒露凝丹","丹术一阶 · 寒灵花 "+bagCount(s,"coldflower")+"/2 · 必得培元丹一枚",
-        btn("凝丹",refine,bagCount(s,"coldflower")<2 || alcLevel(s)<1),itemIcon("coldflower"));
+        btn("凝丹",refine,!free && (bagCount(s,"coldflower")<2 || alcLevel(s)<1)),itemIcon("coldflower"));
       body+=`<p>神兵陈列架 · 气血 +${bonus.hp} · 攻击 +${bonus.atk}<br><small>每柄传世神兵在架上留一道剑印，气血 +12、攻击 +2。佩在身上也不影响共鸣。</small></p>`;
       if(!n.length) body+="<p>剑架尚空。可寻石小锤辨认太古奇铁，或到青云镇以南寻厉坤。</p>";
       for(const id of n) body+=row(EQUIP[id].n,EQUIP[id].d,'<span class="tag">共鸣</span>');
@@ -346,7 +353,7 @@ export function createAbode(G) {
       point(8,-1.35,"药鼎 · 炼丹",()=>G.PANELS.openAlchemy()),point(11,-.9,"地火 · 锻造",()=>G.EQ.openForge()),
       point(8,2.8,"神兵陈列架",()=>show(2)),point(-2.25,-4.5,"升炼灵脉",()=>show(0)));
     h.residents.forEach((id,i)=>{
-      if(id!==G.S.comp) list.push(point(...SEATS[i],named(id)+" · 相叙",()=>show(3),1.4));
+      if(seated(id)) list.push(point(...SEATS[i],named(id)+" · 相叙",()=>show(3),1.4));
     });
     return list;
   }

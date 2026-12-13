@@ -7,22 +7,34 @@ import { clamp } from "./runtime.js";
 
 export function createTribulation(G, setBreaking, breakthrough) {
   const { P, fx, ui, sfx, gfx, gainXp, checkQuests, save, refreshHud, EQ } = G;
-  function canBreak() { const S = G.S; const R = REALMS[S.realm]; return !!(R.gate && S.xp >= R.need && !S.flags["gate_" + R.gate] && GATES[R.gate] && GATES[R.gate](S) && REALMS[S.realm + 1]); }
-  function breakChance(pill) { const S = G.S;
+  function canBreak() {
+    const S=G.S, R=REALMS[S.realm];
+    return !!(R.gate && REALMS[S.realm+1] && (G.DEV?.isFree() ||
+      (S.xp>=R.need && !S.flags["gate_"+R.gate] && GATES[R.gate]?.(S))));
+  }
+  function breakChance(pill) {
+    if (G.DEV?.isFree()) return 1;
+    const S=G.S;
     const p = 0.62 + (S.dust?.mind || 0)*.0006 - Math.min(8, majorOf(S.realm)) * 0.032 + (REALMS[S.realm].gate === "元婴" ? ((pill || S.flags.ninePalaceLore) ? .25 : 0) : pill ? .22 : 0) + (S.flags.master ? 0.05 : 0) + (G.mapId === "sect" ? 0.06 : 0) + (S.sect ? RANKS[S.sect.rank].bonus * 0.2 : 0);
     return clamp(p, 0.08, 0.92);
   }
   function openBreak() { const S = G.S;
     const R = REALMS[S.realm], nx = REALMS[S.realm + 1], pill = bagCount(S, "pojing");
+    if (!canBreak()) return;
+    if (G.DEV?.isFree()) return ui.openPanel("冲击 · "+R.gate,
+      `<p>${R.n} → <b>${nx.n}</b></p><p>调试免耗 · 成功率 100% · 不消耗修为与破境丹</p>`,
+      [["直接冲关",()=>tryBreak(false)],["再等等",()=>ui.closePanel()]]);
     const body = `<p>${R.n}修为已满，可以冲击<b>${nx.n}</b>。</p><div class="row"><span>成功率</span><span>${Math.round(breakChance(false) * 100)}%</span></div><div class="row"><span>服破境丹后</span><span>${pill ? Math.round(breakChance(true) * 100) + "%" : "行囊里没有破境丹"}</span></div><p><small>${R.gate === "元婴" ? "五重雷劫：九宫阵理或破境丹提高成功率 25%，不叠加。" : ""}失败会损失四成修为、三成气血。在青云山冲关、拜过师父、宗门职位高，成功率都会高一些。</small></p>`;
     const btn = [["直接冲关", () => tryBreak(false)]]; if (pill && !(R.gate === "元婴" && S.flags.ninePalaceLore)) btn.push(["服破境丹冲关", () => tryBreak(true)]); btn.push(["再等等", () => ui.closePanel()]);
     ui.openPanel(`冲击 · ${R.gate}`, body, btn);
   }
   function tryBreak(pill) { const S = G.S;
+    const free=G.DEV?.isFree();
+    if (free) pill=false;
     if (G.busy() || !canBreak() || (pill && !bagCount(S,"pojing"))) return;
     setBreaking(true);
     ui.closePanel(); const R = REALMS[S.realm]; if (pill) bagAdd(S, "pojing", -1);
-    const p = breakChance(pill), ok = Math.random() < p;
+    const p = breakChance(pill), ok = free || Math.random() < p;
     sfx.cast(); P.inv = Math.max(P.inv, 2.2);
     ui.zone(`天劫降临 · 冲击${R.gate}`, "乌云压顶 · 静守灵台");
     // 在常规三雷间隙追加两击，调度与切图、死亡复位共用同一时钟。
@@ -36,7 +48,10 @@ export function createTribulation(G, setBreaking, breakthrough) {
       onBolt: () => { sfx.boom(); sfx.hit(true); },
       onFinish: (win) => {
         setBreaking(false);
-        if (win) { S.flags["gate_" + R.gate] = 1; S.flags.capToast = 0; gainXp(0, true); sfx.level(); ui.zone(`${R.gate}已成`, "大道可期"); }
+        if (win) { S.flags["gate_" + R.gate] = 1; S.flags.capToast = 0;
+          if (free) { S.realm++; P.xp=S.xp; breakthrough(); }
+          else gainXp(0, true);
+          sfx.level(); ui.zone(`${R.gate}已成`, "大道可期"); }
         else { S.xp = Math.floor(S.xp * 0.6); P.hp = Math.max(1, P.hp - P.maxHp * 0.3); P.xp = S.xp; G.hero.flash = 1; sfx.hurt(); sfx.boom(); ui.zone("冲关失败", "修为受损 · 再接再厉"); }
         refreshHud(); save();
       }

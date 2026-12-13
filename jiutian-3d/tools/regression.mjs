@@ -1,3 +1,5 @@
+import { upgrades, gm } from "./regression-gm.mjs";
+import { follow } from "./regression-follow.mjs";
 import { fuzz } from "./regression-fuzz.mjs";
 import { war } from "./regression-war.mjs";
 import { story5 } from "./regression-story5.mjs";
@@ -22,7 +24,7 @@ import { withGame } from "./browser-harness.mjs";
 
 async function main() {
   return withGame(async ({evalJS,errors,mobile})=>{
-    const suites = [foundation, linkWindows, movement, artsCombat, gates4, cities, comboHits, combos, silhouettes, spirits, seaStory, alternate, seaArts, combatAI, stability, gear4, story4, dust, bond, abode, bounty, events, encounterDates, minimap, music, slots, gear5, foes5, story5, war, fuzz];
+    const suites = [foundation, linkWindows, movement, artsCombat, gates4, cities, comboHits, combos, silhouettes, spirits, seaStory, alternate, seaArts, combatAI, stability, gear4, story4, dust, bond, abode, bounty, events, encounterDates, minimap, music, slots, gear5, foes5, story5, war, fuzz, follow, upgrades, gm];
     const selected = process.argv.find(s => s.startsWith("--suite="))?.slice(8).split(",");
     if (selected?.some(name => !suites.some(f => f.name === name))) throw Error("未找到指定回归组：" + selected);
     let total = 0;

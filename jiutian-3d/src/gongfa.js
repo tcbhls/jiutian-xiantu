@@ -1,3 +1,4 @@
+import { freeUpgrade } from "./dev-rules.js";
 import { CITY_ARTS, createCityArts } from "./gongfa-ch4.js";
 import { SEA_ARTS, createSeaArts } from "./gongfa-sea.js";
 import { specialOf, spiritSlots } from "./special-weapons.js";
@@ -33,7 +34,7 @@ export function checkGongfaEquip(S, id, curSid) {
   const d = typeof id === "string" && owns(GONGFA, id) && GONGFA[id];
   if (!d) return { ok: false, tag: "未知", reason: "未知功法" };
   if (!S || !S.gf || !S.gf[id]) return { ok: false, tag: "未习得", reason: `尚未修习《${d.n}》` };
-  if (d.realm && !(S.realm >= d.realm)) return { ok: false, tag: "需元婴", reason: `《${d.n}》须凝成元婴方能施展` };
+  if (d.realm && !freeUpgrade(S) && !(S.realm >= d.realm)) return { ok: false, tag: "需元婴", reason: `《${d.n}》须凝成元婴方能施展` };
   if (d.reqWeapon && spiritSlots(S)) return { ok: false, tag: "器灵占槽", reason: "神兵器灵接管 Q/E，U 槽仅可使用通用功法" };
   if (d.reqWeapon) {
     const tag = WEAPON_REQ_NAMES[d.reqWeapon] || "专器专用";
@@ -43,7 +44,7 @@ export function checkGongfaEquip(S, id, curSid) {
     return { ok: true, tag };
   }
   if (d.reqArtOrWeapon) {
-    const artOk = !!(S.flags && S.flags["art_" + d.reqArtOrWeapon]);
+    const artOk = freeUpgrade(S) || !!(S.flags && S.flags["art_" + d.reqArtOrWeapon]);
     if (curSid !== d.reqArtOrWeapon && !artOk) {
       return {
         ok: false,
@@ -651,7 +652,7 @@ export function createGongfaRuntime(G, helpers) {
 
   /** 菜单「功法」页：严格按当前兵刃分组展示「可装配神通」与「需换对应兵刃的其他道统功法」 */
   function menuPage(reopen) {
-    const S = G.S, acts = [], sid = G.EQ.curStyleId();
+    const S = G.S, acts = [], sid = G.EQ.curStyleId(), free=G.DEV?.isFree();
     ensureGongfa(S, sid);
     const lockedQE = spiritSlots(S);
     const curWeaponName = G.EQ.curWeaponName ? G.EQ.curWeaponName() : (SCHOOL_NAMES[sid] || "当前兵刃");
@@ -719,16 +720,20 @@ export function createGongfaRuntime(G, helpers) {
       }
       // 升重修炼按钮（即使当前未持对应兵器，依然可静修参悟升重）
       if (lv < 3) {
-        const c = UPGRADE_COSTS[lv], ok = S.xp >= c.xp && S.coin >= c.coin, uIdx = acts.length;
+        const c = UPGRADE_COSTS[lv], ok = free || (S.xp >= c.xp && S.coin >= c.coin), uIdx = acts.length;
         acts.push(() => {
-          if (S.xp < c.xp) return G.ui.toast(`修为不足（需 ${c.xp} 修为）`);
-          if (S.coin < c.coin) return G.ui.toast(`灵石不足（需 ${c.coin} 灵石）`);
-          S.xp -= c.xp; G.P.xp = S.xp; S.coin -= c.coin; S.gf[id] = lv + 1;
+          if (G.S!==S || S.gf[id]!==lv) return;
+          if (!G.DEV?.isFree()) {
+            if (S.xp < c.xp) return G.ui.toast(`修为不足（需 ${c.xp} 修为）`);
+            if (S.coin < c.coin) return G.ui.toast(`灵石不足（需 ${c.coin} 灵石）`);
+            S.xp-=c.xp; G.P.xp=S.xp; S.coin-=c.coin;
+          }
+          S.gf[id]=lv+1;
           G.sfx.level(); G.fx.sparkle(G.P.x, G.P.y + 1.1, G.P.z, 0xffe066, 14);
           G.ui.toast(`《${d.n}》突破至【${LV_NAMES[lv + 1]}】！威力大增！`);
           G.refreshHud(); G.save(); reopen();
         });
-        btns += `<button class="op${ok ? "" : " dis"}" style="padding:2px 6px;font-size:.85em" data-i="${uIdx}">升${LV_NAMES[lv + 1]}(${c.xp}修/${c.coin}石)</button>`;
+        btns += `<button class="op${free?" on":ok?"":" dis"}" style="padding:2px 6px;font-size:.85em" data-i="${uIdx}">${free?"[调试免耗直升]":`升${LV_NAMES[lv + 1]}(${c.xp}修/${c.coin}石)`}</button>`;
       }
       btns += `</div>`;
 
@@ -736,7 +741,7 @@ export function createGongfaRuntime(G, helpers) {
         ? (d.reqWeapon ? ` <span class="tag">[本器专精]</span>` : ` <span class="tag">[${chk.tag}]</span>`)
         : ` <span class="tag" style="color:#c84b31">[${chk.tag}]</span>`;
       const synTag = usable && match && d.school !== "any" && !lockedQE ? ` <span class="tag">[器法合一+20%]</span>` : "";
-      return `<div class="li"${usable ? "" : ' style="opacity:.72"'}><span class="it-slot"><img class="it-ic" src="${d.ic}" alt=""></span>`
+      return `<div class="li"${usable || free ? "" : ' style="opacity:.72"'}><span class="it-slot"><img class="it-ic" src="${d.ic}" alt=""></span>`
         + `<div><b>《${d.n}》</b> <small>[${SCHOOL_NAMES[d.school]} · ${LV_NAMES[lv]}]</small>${reqBadge}${synTag}${eqSlot ? ` <b class="tag">(${eqSlot.toUpperCase()}槽)</b>` : ""}<br>`
         + `<small>${d.d}<br>耗灵 ${mp} · 冷却 ${cd}s</small></div>${btns}</div>`;
     };
@@ -759,9 +764,12 @@ export function createGongfaRuntime(G, helpers) {
       body += `<p style="margin-top:.8em"><b class="tag">江湖机缘 · 待修习功法线索（${unlearned.length} 门）</b></p>`;
       for (const id of unlearned) {
         const d = GONGFA[id];
+        const learn=free?acts.push(()=>{
+          if (G.S===S && G.DEV?.isFree() && !S.gf[id]) { G.EQ.learnGongfa(id); G.save(); reopen(); }
+        })-1:-1;
         const reqTxt = d.reqWeapon ? WEAPON_REQ_NAMES[d.reqWeapon] : (d.genericTag || "通用");
         body += `<div class="li" style="opacity:.78"><span class="it-slot"><img class="it-ic" src="${d.ic}" alt="" style="filter:grayscale(1);opacity:.55"></span>`
-          + `<div><b>《${d.n}》</b> <small>[${SCHOOL_NAMES[d.school]} · ${reqTxt}]</small><br><small>修习机缘：${d.src}</small></div></div>`;
+          + `<div><b>《${d.n}》</b> <small>[${SCHOOL_NAMES[d.school]} · ${reqTxt}]</small><br><small>修习机缘：${d.src}</small></div>${free?`<button class="op" data-i="${learn}">免耗修习</button>`:""}</div>`;
       }
     }
     return { body, acts };

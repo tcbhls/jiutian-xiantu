@@ -69,15 +69,17 @@ export function buildOpenTalk(G) {
       const ops = [["开炉锻造 / 选购百兵", () => G.defer(() => G.EQ.openForge(), 0)]];
       if (q(S, "sq_han") === 1 && !S.flags.hanReforged) {
         ops.unshift(["请王师傅替韩山重铸裂剑（凡铁×2）", () => {
-          if (bagCount(S, "iron") < 2) return A.say(who, ["（他拿火钳敲了敲铁砧）韩山那把破铁剑？剑脊断了半寸，至少得两块好凡铁补胎。镇西墙外北边的猎户矿棚就有铁矿露头，去敲两块来！"]);
-          bagAdd(S, "iron", -2); S.flags.hanReforged = 1; G.sfx.level();
+          if (!G.DEV?.isFree() && bagCount(S, "iron") < 2) return A.say(who, ["（他拿火钳敲了敲铁砧）韩山那把破铁剑？剑脊断了半寸，至少得两块好凡铁补胎。镇西墙外北边的猎户矿棚就有铁矿露头，去敲两块来！"]);
+          if (!G.DEV?.isFree()) bagAdd(S, "iron", -2);
+          S.flags.hanReforged = 1; G.sfx.level();
           A.say(who, ["（炉火轰然窜高，王铁山抡锤如雨，火星溅了半间铺子。盏茶工夫，长剑入水嗤啦白雾腾起）", "成了！我顺手往剑脊里揉了半钱赤铜，比十年前更韧。拿去给姓韩的，叫他别整天拉着张苦瓜脸，三娘在东街眼巴巴盼着呢！"]);
         }]);
       }
       if (q(S, "sq_lsn") != null && q(S, "sq_lsn") !== "done" && bagCount(S, "array_core") > 0 && !S.flags.discFixed) {
         ops.unshift(["修补焦黑阵盘底座（赤铜矿×1）", () => {
-          if (bagCount(S, "copper") < 1) return A.say(who, ["这阵盘是天机城柳家的手艺！盘芯没坏，就是铜槽让魔火烧化了。去镇外采一块赤铜矿来，老汉替你嵌好。"]);
-          bagAdd(S, "copper", -1); S.flags.discFixed = 1; G.sfx.quest();
+          if (!G.DEV?.isFree() && bagCount(S, "copper") < 1) return A.say(who, ["这阵盘是天机城柳家的手艺！盘芯没坏，就是铜槽让魔火烧化了。去镇外采一块赤铜矿来，老汉替你嵌好。"]);
+          if (!G.DEV?.isFree()) bagAdd(S, "copper", -1);
+          S.flags.discFixed = 1; G.sfx.quest();
           A.say(who, ["（他小心翼翼以铜汁浇合盘缘，原本黯淡的八卦阵纹嗡地亮起青光）", "妥了！拿回去给柳掌柜吧。"]);
         }]);
       }
@@ -150,7 +152,8 @@ export function buildOpenTalk(G) {
     },
 
     hss(S, A) {
-      const who = "鬼市货郎", price = n => Math.ceil(n * G.BOARD.discount("black"));
+      const who = "鬼市货郎", cost = n => Math.ceil(n * G.BOARD.discount("black"));
+      const price = n => G.DEV?.isFree() ? 0 : cost(n);
       const ops = [
         ["买【赤炎灵珠】法器（" + price(260) + " 灵石）", () => {
           if (hasGear(S, "b_fire_orb")) return A.say(who, ["（他嘿嘿低笑）赤炎珠只有一颗，已经在客官身上了。"]);
@@ -164,9 +167,9 @@ export function buildOpenTalk(G) {
           S.flags.ghostBought = 1; S.coin -= price(180); G.EQ.learnGongfa("gf_gourd_slay");
           A.say(who, ["（他摸出一卷泛黄兽皮塞入你袖中）此诀专攻首领死穴，剑出必暴击！可在菜单「功法」页装入任意技能槽。"]);
         }],
-        ["赌石盲盒 · 摸一件蒙尘古物（" + price(90) + " 灵石）", () => {
-          if (S.coin < price(90)) return A.say(who, ["小赌怡情，凑够再来。"]);
-          S.flags.ghostBought = 1; S.coin -= price(90); const r = Math.random();
+        ["赌石盲盒 · 摸一件蒙尘古物（" + cost(90) + " 灵石）", () => {
+          if (S.coin < cost(90)) return A.say(who, ["小赌怡情，凑够再来。"]);
+          S.flags.ghostBought = 1; S.coin -= cost(90); const r = Math.random();
           if (r < 0.28 && !hasGear(S, "w_chitong_saber")) { rewardGear(G, "w_chitong_saber", false); A.say(who, ["（石壳剥落，竟露出一口赤光凛凛的【赤铜战刀】！货郎眼角直抽）……客官好毒的眼力！"]); }
           else if (r < 0.55) { bagAdd(S, "iceiron", 2); G.ui.toast("切出 寒冰铁 ×2"); A.say(who, ["寒气森森——竟是两块青云山才有的二阶【寒冰铁】，赚大了！"]); }
           else if (r < 0.8) { bagAdd(S, "cuiti", 1); bagAdd(S, "copper", 2); G.ui.toast("获得 淬体丹×1 · 赤铜矿×2"); A.say(who, ["一枚淬体宝丹加两块赤铜，不算亏！"]); }

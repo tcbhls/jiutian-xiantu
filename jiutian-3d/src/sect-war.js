@@ -94,6 +94,7 @@ export function createWar(G) {
     if(guard("jsh") && !f.c5Pills) { f.c5Pills=1; G.API.give({pot:4,bag:{peiyuan:2}}); ui.toast("纪霜送来战前灵丹"); }
     if(guard("yzq")) { P.shield=Math.max(P.shield||0,P.maxHp*.32); P.shieldT=15; }
     P.medT=0; P.combat=4;
+    if (deployed(s.comp)) G.COMP.place();
     wave(); G.checkQuests(); G.save(); return true;
   }
   function act(u,dt) {
@@ -138,7 +139,7 @@ export function createWar(G) {
       gate>=75 && count/w.allies.length>=.75?"青云擎天柱":gate>=40?"护山真人":"劫后守灯人";
     Object.assign(f,{chapter5:1,c5Gate:gate,c5Alive:count,c5Total:w.allies.length,c5Grade:grade});
     s.q.c5m4="done";
-    G.grantGear(s,"b_qingyun_seal"); reset(); G.resetCombat();
+    G.grantGear(s,"b_qingyun_seal"); reset(); G.resetCombat(); G.COMP.place();
     G.API.give({coin:500+gate*4,xp:2500}); G.checkQuests(); G.save();
     sfx.level(); ui.zone("七十二峰长明 · "+grade,"山门 "+gate+"% · 盟友 "+count+"/"+f.c5Total+" · 获青云护山印");
     ui.toast("回山门寻陆小川，听战后诸事");
@@ -147,7 +148,7 @@ export function createWar(G) {
     if(!army) return;
     if(G.mapId!=="sect" || P.dead) { reset(); return; }
     if(army.gate<=0) {
-      reset(); G.resetCombat(); G.checkQuests(); G.save();
+      reset(); G.resetCombat(); G.COMP.place(); G.checkQuests(); G.save();
       ui.zone("阵心失守","整顿行装后可回山门再次擂鼓"); return;
     }
     P.combat=Math.max(P.combat,2);

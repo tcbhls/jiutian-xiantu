@@ -52,7 +52,7 @@ export function ensureMovement(S) {
   if (f.duelWon || S.gear?.includes("w_hanyu")) a.ma_cloud ||= 1;
   if (f.aySeaSaved || f.ayCitySaved || S.fav?.ay >= 60) a.ma_maze ||= 1;
   if (f.stoneLockDone || f.c4_tide === "hero_zdc") a.ma_bull ||= 1;
-  if (f.c4_han === "bribed") a.ma_shadow = Math.max(2,a.ma_shadow || 0);
+  if (f.c4_han === "bribed" && !S.dev?.practiceShadow) a.ma_shadow = Math.max(2,a.ma_shadow || 0);
   if (f.gate_元婴 || f.c4_star === "take_fire" || f.c4_star === "nine_palace" || S.realm >= 13) a.ma_thunder ||= 1;
   if (!owns(a,S.moveSlot) || !owns(MOVE_ARTS,S.moveSlot)) S.moveSlot = "ma_wind";
 }
@@ -95,21 +95,29 @@ export function createMovement(G) {
   }
   function equip(id) {
     ensureMovement(G.S);
-    if (!owns(G.S.moveArts,id) || dash) return false;
+    if (dash || !owns(MOVE_ARTS,id)) return false;
+    if (!owns(G.S.moveArts,id)) {
+      if (!G.DEV?.isFree()) return false;
+      G.S.moveArts[id]=1;
+    }
     G.S.moveSlot = id; lastBolt = null;
     publish(); G.refreshHud(); G.save(); return true;
   }
   function upgrade(id) {
     const S = G.S; ensureMovement(S);
-    if (!owns(S.moveArts,id) || dash) return false;
-    const d = MOVE_ARTS[id], next = d.levels[S.moveArts[id]];
+    if (dash || !owns(MOVE_ARTS,id)) return false;
+    if (!owns(S.moveArts,id) && !G.DEV?.isFree()) return false;
+    const d = MOVE_ARTS[id], next = d.levels[S.moveArts[id]||0];
     if (!next) return false;
-    if (S.xp < next.xp || S.coin < next.coin) { ui.toast("修为或灵石不足"); return false; }
-    if (next.lv === 3 && d.school && !S.flags["art_"+d.school]) {
-      if (!(S.bag.star_iron >= 1)) { ui.toast("化境须有对应真解或一块星陨铁"); return false; }
-      S.bag.star_iron--;
+    if (!G.DEV?.isFree()) {
+      if (S.xp < next.xp || S.coin < next.coin) { ui.toast("修为或灵石不足"); return false; }
+      if (next.lv === 3 && d.school && !S.flags["art_"+d.school]) {
+        if (!(S.bag.star_iron >= 1)) { ui.toast("化境须有对应真解或一块星陨铁"); return false; }
+        S.bag.star_iron--;
+      }
+      S.xp -= next.xp; P.xp = S.xp; S.coin -= next.coin;
     }
-    S.xp -= next.xp; P.xp = S.xp; S.coin -= next.coin; S.moveArts[id]++;
+    S.moveArts[id]=next.lv;
     publish(); G.sfx.level(); G.refreshHud(); G.save(); return true;
   }
   function cue(id, phase, a, at, origin) {

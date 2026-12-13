@@ -2,7 +2,8 @@ import { disposeTree } from "./gfx.js";
 // 同游道侣（对照文字版「同游历练 / 道侣出战助阵 / 合修技」）：邀请可同游的人物随行，自动跟随、入战助攻。
 // 同伴不会被敌人盯上（敌人只追主角）；御剑时同伴也踏剑同行。结为道侣后修炼 +10%，并会在战斗中施展合修技。
 import { makeHumanoid, animateHumanoid, makeFlyingSword } from "./actors.js";
-import { groundH, resolveMove } from "./world.js";
+import { groundH } from "./world.js";
+import { advanceFollower, placeFollower, safeFollowPoint, followable } from "./follow-motion.js";
 import { relOf, STAGES } from "./relation.js";
 import { beginBond, advanceBond, targetable } from "./companion-bond.js";
 
@@ -21,14 +22,31 @@ export const COMPANIONS = {
 };
 
 export function createCompanion(G) {
+  // 支援与玩家同游各有一个实体。若同一个人临时出阵，只有援军实例上场。
+  const party=createUnit(G,false), guard=createUnit(G,true);
+  const each=fn=>{ party[fn](); guard[fn](); };
+  return {
+    ...party, safeFollowPoint, followable,
+    entity:()=>party.entity() || guard.entity(), escort:guard.entity,
+    update(dt) { party.update(dt); guard.update(dt); },
+    place:()=>each("place"), despawn:()=>each("despawn"),
+    active:()=>party.active() || guard.active(),
+    statusLine:()=>[guard.statusLine(),party.statusLine()].filter(Boolean).join(" · ")
+  };
+}
+
+function createUnit(G,reinforcement) {
   let ent = null, jointCd = 2, lastEpoch = -1;
   const S = () => G.S;
   // 守礁与守城援军只覆盖本场，不篡改原来的同游选择。
   const escort = () => G.C4?.defending() ? "zdc" : G.C3?.defending() ? "ycs" : null;
   const member = id => Object.hasOwn(COMPANIONS,id) ? COMPANIONS[id] : null;
-  const absent = id => id==="jxm" && (S().flags.jxmFallen || S().flags.jwyRobbed);
-  const current = () => escort() || (!absent(S()?.comp) ? S()?.comp : null);
-  const info = () => escort()==="zdc" ? GUARD : member(current());
+  const absent = id => !G.DEV?.unlocked() && id==="jxm" && (S().flags.jxmFallen || S().flags.jwyRobbed);
+  const current = () => {
+    const id=S()?.comp;
+    return reinforcement ? escort() : (id && id!==escort() && !absent(id) ? id : null);
+  };
+  const info = () => current()==="zdc" ? GUARD : member(current());
   const isDaolv = id => !!member(id) && !!(G.RD?.isPartner(id) ?? (S().flags.daolv===id || S().dust?.partners?.includes(id)));
   const ready = id => !escort() && S().comp===id && isDaolv(id) && S().fav[id]>=150 && !G.RD?.cold(id);
   const moveName = id => G.RD?.info(id)?.joint || member(id).joint.n;
@@ -40,17 +58,21 @@ export function createCompanion(G) {
       {robe:0x8e183a,robe2:0xe7615a,sash:0x461424,blade:c.blade,ribbon:0xffac97,sheath:0x531829} : undefined);
     G.gfx.scene.add(a.root);
     const sw = makeFlyingSword(c.blade); a.root.add(sw); sw.visible = false;
-    ent = { id, c, a, sw, x: G.P.x + 1, z: G.P.z + 1, face: G.P.face, cd: 1, castCd: 3, bond: null, atkI: -1, atkT: 0, hit: false };
-    a.root.position.set(ent.x, groundH(ent.x, ent.z), ent.z);
+    ent = { id,c,a,sw,side:reinforcement?-1:1,goal:{},cd:1,castCd:3,bond:null,atkI:-1,atkT:0,hit:false };
+    placeFollower(ent,G.P);
   }
   function despawn() { if (ent) { disposeTree(ent.a.root); ent = null; } }
-  function place() { if (!ent) return; ent.x = G.P.x + Math.cos(G.P.face) * 1.2; ent.z = G.P.z - Math.sin(G.P.face) * 1.2; }
+  function place() {
+    if (!info() || G.inDuel() || G.WAR?.deployed(current())) return despawn();
+    if (!ent || ent.id!==current()) spawn();
+    else placeFollower(ent,G.P);
+  }
 
   const ATK = [{ dur: 0.36, hit: 0.14 }, { dur: 0.38, hit: 0.15 }, { dur: 0.55, hit: 0.26 }];
   function update(dt) {
-    if (!(dt>0) || !Number.isFinite(dt) || G.ui.dlgOpen || G.ui.panelOpen || G.busy()) return;
     const c = info();
-    if (!c || G.WAR?.deployed(current()) || G.inDuel() || (current() === "ycs" && G.mapId === "penglai" && !G.C3.defending())) { despawn(); return; }
+    if (!c || G.inDuel() || G.WAR?.deployed(current())) { if (ent) despawn(); return; }
+    if (!(dt>0) || !Number.isFinite(dt) || G.ui.dlgOpen || G.ui.panelOpen || G.busy()) return;
     if (!ent || ent.id !== current()) spawn();
     if (G.combatEpoch!==lastEpoch) { lastEpoch=G.combatEpoch; jointCd=2; }
     const P = G.P, id = ent.id;
@@ -63,19 +85,12 @@ export function createCompanion(G) {
     // 目标：主角身边 8 步内最近的敌人（切磋时不插手）
     let tgt = null, bd = 8;
     if (P.combat > 0) for (const f of G.foes) { if (!targetable(f)) continue; const d = Math.hypot(f.x - P.x, f.z - P.z); if (d < bd) { bd = d; tgt = f; } }
-    let tx, tz, speed = 0, st = { armed: !!tgt };
-    if (tgt) { const dx = ent.x - tgt.x, dz = ent.z - tgt.z, d = Math.hypot(dx, dz) || 1; tx = tgt.x + dx / d * (tgt.d.r + 1.1); tz = tgt.z + dz / d * (tgt.d.r + 1.1); }
-    else { tx = P.x + Math.cos(P.face) * 1.3 - Math.sin(P.face) * 0.8; tz = P.z - Math.sin(P.face) * 1.3 - Math.cos(P.face) * 0.8; }
-    const dx = tx - ent.x, dz = tz - ent.z, d = Math.hypot(dx, dz);
-    if (d > 16) { ent.x = tx; ent.z = tz; }
-    else if (d > 0.25 && ent.atkI < 0) {
-      const sp = Math.min(P.fly ? 11.5 : 6, d * 3);
-      resolveMove(ent, ent.x + dx / d * sp * dt, ent.z + dz / d * sp * dt, 0.32, P.fly); ent.face = Math.atan2(dx, dz); speed = Math.min(1, sp / (P.fly ? 11 : 5.3));
-    }
-    const support = c === GUARD && G.C4.defense() === "body" ? 1.8 : G.C3?.defending() ? 1.65 : 1;
+    const st = { armed: !!tgt };
+    const speed=advanceFollower(ent,P,tgt,dt,G.fx);
+    const support = c===GUARD && G.C4.defense()==="body" ? 1.8 : reinforcement && id==="ycs" ? 1.65 : 1;
     const atk = P.atk * c.atk * support * (isDaolv(id) ? 1.25 : 1);
     if (tgt) {
-      const td = Math.hypot(tgt.x - ent.x, tgt.z - ent.z); if (ent.atkI < 0) ent.face = Math.atan2(tgt.x - ent.x, tgt.z - ent.z);
+      const td = Math.hypot(tgt.x - ent.x, tgt.z - ent.z); if (ent.atkI < 0 && !speed) ent.face = Math.atan2(tgt.x - ent.x, tgt.z - ent.z);
       if (ent.atkI < 0 && ent.cd <= 0 && td < tgt.d.r + 1.7) { ent.atkI = (ent.lastI + 1) % 3 || 0; ent.lastI = ent.atkI; ent.atkT = 0; ent.hit = false; G.sfx.swing(ent.atkI); }
       if (c === GUARD && ent.castCd <= 0 && td < 5.5) {
         // 横枪阻敌。筑基或四象线按阵息补盾，体修线以枪劲压制。
@@ -105,7 +120,7 @@ export function createCompanion(G) {
       st.attack = { i: ent.atkI, t: ent.atkT / A.dur };
       if (ent.atkT >= A.dur) { ent.atkI = -1; ent.cd = 0.35; }
     }
-    ent.sw.visible = P.fly; st.fly = P.fly; st.speed = speed;
+    ent.sw.visible = P.fly; st.fly = P.fly; st.speed = ent.speed = speed;
     const y = P.fly ? Math.max(groundH(ent.x, ent.z), -0.38) + 0.7 : groundH(ent.x, ent.z);
     ent.a.root.position.set(ent.x, ent.a.root.position.y + (y - ent.a.root.position.y) * Math.min(1, dt * 10), ent.z); ent.a.root.rotation.y = ent.face;
     animateHumanoid(ent.a, dt, st);
@@ -120,7 +135,7 @@ export function createCompanion(G) {
     if (!canInvite(id)) return false;
     if (id===s.comp) return true;
     const old = member(s.comp);
-    despawn(); s.comp = id; s.flags.compUsed = 1;
+    despawn(); s.comp = id; s.flags.compUsed = 1; place();
     G.ui.toast(`${member(id).n} 与你同行${old ? ` · ${old.n}回去了` : ""}`);
     G.sfx.quest(); G.save(); G.refreshNpcs(); return true;
   }
@@ -133,10 +148,10 @@ export function createCompanion(G) {
   function statusLine() {
     const c = info(), id = current();
     if (!c) return "";
-    if (escort()) return c===GUARD ? "赵大川（守门援军）" : "云裳（护礁援军）";
+    if (reinforcement) return c===GUARD ? "赵大川（守门援军）" : "云裳（护礁援军）";
     if (G.RD?.cold(id)) return `${c.n}（冷战中 · 暂不能合击）`;
     if (!isDaolv(id)) return `${c.n}（${STAGES[relOf(S(),id).stage] || "同行"}）`;
     return `${c.n}（道侣 · ${ready(id) ? `同心合击「${moveName(id)}」` : "好感达到 150 可合击"}）`;
   }
-  return { update, place, despawn, talkOps, statusLine, invite, canInvite, active: () => !!info() };
+  return { update, place, despawn, talkOps, statusLine, invite, canInvite, active: () => !!info(), entity: () => ent };
 }

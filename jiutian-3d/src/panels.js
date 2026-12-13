@@ -22,55 +22,67 @@ export function createPanels(G) {
   }
 
   function openTreasury() {
-    const S = G.S, sc = sectInit(S), acts = [];
+    const S = G.S, sc = sectInit(S), acts = [], free=G.DEV?.isFree();
+    function pay(cost,rank=0) {
+      if (S!==G.S) return false;
+      if (G.DEV?.isFree()) return true;
+      if (sc.rank<rank || sc.sc<cost) { G.ui.toast("职位或可用贡献不足"); return false; }
+      sc.sc-=cost; return true;
+    }
     let body = `<div class="row"><span>${rankOf(S).n}</span><span>可用贡献 ${sc.sc}</span></div>`;
     TREASURY.forEach((t, k) => {
-      const it = ITEMS[t.id], price = t.price(S), owned = t.once && S.flags[t.once], lock = sc.rank < t.rank;
+      const it = ITEMS[t.id], price = t.price(S), owned = t.once && S.flags[t.once], lock = !free && sc.rank < t.rank;
       acts.push(() => {
-        if (owned || lock) return; if (sc.sc < price) return G.ui.toast("可用贡献不足");
-        sc.sc -= price; G.sfx.coin();
+        if ((t.once && S.flags[t.once]) || !pay(price,t.rank)) return;
+        G.sfx.coin();
         if (t.id === "flyBook") { S.flags.fly = 1; G.ui.zone("习得 ·《御剑术·驭空篇》", "V 键 / 右上「御剑」按钮起飞 · 菜单「远行」可御剑往返各地"); }
         else if (t.id === "leiBook") G.API.learn("s3");
         else { bagAdd(S, t.id, 1); G.ui.toast(`兑换 ${it.n}`); }
         G.refreshHud(); G.save(); openTreasury();
       });
-      body += `<div class="li">${itemIcon(t.id)}<div><b>${it.n}</b>${lock ? ` <span class="tag">需${RANKS[t.rank].n}</span>` : ""}<br><small>${it.d}</small></div><button class="op${owned || lock ? " dis" : ""}" data-i="${k}">${owned ? "已习得" : price + " 贡献"}</button></div>`;
+      body += `<div class="li">${itemIcon(t.id)}<div><b>${it.n}</b>${lock ? ` <span class="tag">需${RANKS[t.rank].n}</span>` : ""}<br><small>${it.d}</small></div><button class="op${owned || lock ? " dis" : ""}" data-i="${k}">${owned ? "已习得" : free?"免耗兑换":price + " 贡献"}</button></div>`;
     });
     body += `<p style="margin-top:.8em"><b class="tag">藏经阁外传功法（兵刃专精与通用医阵）</b></p>`;
     for (const [gid, cost, rReq] of [["gf_sword_frost", 65, 1], ["gf_saber_spin", 65, 1], ["gf_mage_fire", 65, 1], ["gf_mage_wood", 50, 1]]) {
-      const gd = GONGFA[gid], owned = !!(S.gf && S.gf[gid]), lock = sc.rank < rReq, k = acts.length;
+      const gd = GONGFA[gid], owned = !!(S.gf && S.gf[gid]), lock = !free && sc.rank < rReq, k = acts.length;
       const reqTag = gd.reqWeapon ? WEAPON_REQ_NAMES[gd.reqWeapon] : (gd.genericTag || "通用");
       acts.push(() => {
-        if (owned || lock) return; if (sc.sc < cost) return G.ui.toast("可用贡献不足");
-        sc.sc -= cost; G.EQ.learnGongfa(gid); G.save(); openTreasury();
+        if (S.gf[gid] || !pay(cost,rReq)) return;
+        G.EQ.learnGongfa(gid); G.save(); openTreasury();
       });
-      body += `<div class="li">${svgSlotIcon("book")}<div><b>《${gd.n}》</b> <small>[${SCHOOL_NAMES[gd.school]} · ${reqTag}]</small><br><small>${gd.d}</small></div><button class="op${owned || lock ? " dis" : ""}" data-i="${k}">${owned ? "已领悟" : cost + " 贡献"}</button></div>`;
+      body += `<div class="li">${svgSlotIcon("book")}<div><b>《${gd.n}》</b> <small>[${SCHOOL_NAMES[gd.school]} · ${reqTag}]</small><br><small>${gd.d}</small></div><button class="op${owned || lock ? " dis" : ""}" data-i="${k}">${owned ? "已领悟" : free?"免耗兑换":cost + " 贡献"}</button></div>`;
     }
     if (!S.moveArts.ma_cloud) {
       const k = acts.push(() => {
         if (S.moveArts.ma_cloud) return;
-        if (sc.sc < 65) return G.ui.toast("可用贡献不足");
-        sc.sc -= 65; S.moveArts.ma_cloud = 1;
+        if (!pay(65)) return;
+        S.moveArts.ma_cloud = 1;
         G.sfx.level(); G.ui.toast("习得身法 · 踏雪流云步"); G.save(); openTreasury();
       }) - 1;
-      body += `<div class="li"><div><b>身法 · 踏雪流云步</b><br><small>65 贡献 · 穿敌留霜</small></div><button class="op" data-i="${k}">兑换</button></div>`;
+      body += `<div class="li"><div><b>身法 · 踏雪流云步</b><br><small>${free?"免耗":"65 贡献"} · 穿敌留霜</small></div><button class="op" data-i="${k}">兑换</button></div>`;
     }
     G.ui.openPanel("青云宝库", body, [["离开", () => G.ui.closePanel()]], null, acts);
   }
 
   function openAlchemy() {
-    const S = G.S, P = G.P, acts = [];
-    let body = `<p>丹术 ${alcLevel(S)} 级${S.flags.recipe ? " · 丹方笔记" : ""}${S.flags.recipe2 ? " · 九转控火" : ""}。同阶灵草开炉，炸炉返还灵草一株。</p>`;
+    const S = G.S, P = G.P, acts = [], free=G.DEV?.isFree();
+    let body = `<p>丹术 ${alcLevel(S)} 级${S.flags.recipe ? " · 丹方笔记" : ""}${S.flags.recipe2 ? " · 九转控火" : ""}。${free?"调试免耗 · 全部丹方必成":"同阶灵草开炉，炸炉返还灵草一株。"}</p>`;
     RECIPES.forEach((r, k) => {
-      const have = bagCount(S, r.herb), lock = (r.alc || 0) > alcLevel(S), core = r.core ? bagCount(S, r.core) : 1, ch = Math.round(alcChance(S, r) * 100);
+      const have = bagCount(S, r.herb), lock = !free && (r.alc || 0) > alcLevel(S), core = r.core ? bagCount(S, r.core) : 1, ch = free?100:Math.round(alcChance(S, r) * 100);
       acts.push(() => {
-        if (lock || have < r.cost || !core) return;
-        bagAdd(S, r.herb, -r.cost); if (r.core) bagAdd(S, r.core, -1); S.alc = (S.alc || 0) + 6;
-        if (Math.random() < alcChance(S, r)) { bagAdd(S, r.id, 1); G.sfx.quest(); G.sfx.level(); G.ui.toast(`成丹 · ${r.n}`); G.fx.alchemySuccess(P.x, P.y, P.z); G.gfx.shake = Math.max(G.gfx.shake, 0.18); }
+        if (G.S!==S) return;
+        const skip=G.DEV?.isFree();
+        if (!skip) {
+          if ((r.alc||0)>alcLevel(S) || bagCount(S,r.herb)<r.cost || (r.core && !bagCount(S,r.core))) return;
+          bagAdd(S,r.herb,-r.cost);
+          if (r.core) bagAdd(S,r.core,-1);
+        }
+        S.alc=(S.alc||0)+6;
+        if (skip || Math.random()<alcChance(S,r)) { bagAdd(S, r.id, 1); G.sfx.quest(); G.sfx.level(); G.ui.toast(`成丹 · ${r.n}`); G.fx.alchemySuccess(P.x, P.y, P.z); G.gfx.shake = Math.max(G.gfx.shake, 0.18); }
         else { bagAdd(S, r.herb, 1); G.sfx.die(); G.sfx.boom(); G.ui.toast("炸炉了……返还灵草一株"); G.fx.alchemyExplode(P.x, P.y, P.z); G.gfx.shake = Math.max(G.gfx.shake, 0.45); }
         G.checkQuests(); G.save(); openAlchemy();
       });
-      body += `<div class="li">${itemIcon(r.id)}<div><b>${r.n}</b>${lock ? ` <span class="tag">需丹术 ${r.alc} 级</span>` : ""}<br><small>${ITEMS[r.herb].n} ${have}/${r.cost}${r.core ? ` · ${ITEMS[r.core].n} ${core}/1` : ""} · 成丹约 ${ch}%</small></div><button class="op${lock || have < r.cost || !core ? " dis" : ""}" data-i="${k}">开炉</button></div>`;
+      body += `<div class="li">${itemIcon(r.id)}<div><b>${r.n}</b>${lock ? ` <span class="tag">需丹术 ${r.alc} 级</span>` : ""}<br><small>${ITEMS[r.herb].n} ${have}/${r.cost}${r.core ? ` · ${ITEMS[r.core].n} ${core}/1` : ""} · ${free?"必成":"成丹约"} ${ch}%</small></div><button class="op${!free && (lock || have < r.cost || !core) ? " dis" : ""}" data-i="${k}">开炉</button></div>`;
     });
     G.ui.openPanel("丹房 · 炼丹", body, [["熄火", () => G.ui.closePanel()]], null, acts);
   }

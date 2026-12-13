@@ -446,7 +446,10 @@ export function castRodE(G, helpers) {
 
 /* ---------- 石小锤 · 如意神兵跨图淬炼面板 ---------- */
 export function openRuyiPanel(G) {
-  const S = G.S, acts = [];
+  const S = G.S, acts = [], free=G.DEV?.isFree();
+  if (!S.ruyi && free) {
+    S.ruyi=1; G.grantGear(S,"w_ruyi",true); G.onEquipChange();
+  }
   if (!S.ruyi) {
     G.ui.openPanel("神兵鉴识 · 如意谱", `<p>你身上尚未持有那根太古奇铁。不妨去青云镇东街找<b>女卜者阿萤</b>算一卦，或去<b>镇外东岸锁龙瀑布寒潭</b>水畔探查一番。</p>`, [["记下了", () => G.ui.closePanel()]]);
     return;
@@ -461,14 +464,16 @@ export function openRuyiPanel(G) {
     const c = cur.nextCost;
     const matHtml = c.mats.map(([m, n]) => `${ITEMS[m].n} <b>${bagCount(S, m)}/${n}</b>`).join(" · ");
     const atForge = () => nx.stage < 5 || (G.mapId === "tiangong" && Math.hypot(G.P.x - 13,G.P.z - 3) <= 3);
-    const ok = atForge() && S.coin >= c.coin && c.mats.every(([m, n]) => bagCount(S, m) >= n);
+    const ok = free || atForge() && S.coin >= c.coin && c.mats.every(([m, n]) => bagCount(S, m) >= n);
     const k = acts.length;
     acts.push(() => {
       if (G.S !== S || S.ruyi !== cur.stage) return;
-      if (!atForge()) return G.ui.toast("请到天工城地火总炉找石小锤重铸");
-      if (S.coin < c.coin) return G.ui.toast("灵石不足");
-      for (const [m, n] of c.mats) if (bagCount(S, m) < n) return G.ui.toast(`缺少升级奇物：${ITEMS[m].n}`);
-      S.coin -= c.coin; for (const [m, n] of c.mats) bagAdd(S, m, -n);
+      if (!G.DEV?.isFree()) {
+        if (!atForge()) return G.ui.toast("请到天工城地火总炉找石小锤重铸");
+        if (S.coin < c.coin) return G.ui.toast("灵石不足");
+        for (const [m, n] of c.mats) if (bagCount(S, m) < n) return G.ui.toast(`缺少升级奇物：${ITEMS[m].n}`);
+        S.coin -= c.coin; for (const [m, n] of c.mats) bagAdd(S, m, -n);
+      }
       S.ruyi = nx.stage; S.frg = (S.frg || 0) + 1; S.eq.w = "w_ruyi";
       G.onEquipChange();
       G.sfx.quest(); G.sfx.level(); G.fx.levelUp(G.P.x, G.P.y, G.P.z);
@@ -477,7 +482,7 @@ export function openRuyiPanel(G) {
     });
     body += `<p style="margin-top:.8em"><b class="tag">下一阶蜕变预览 · ${nx.mapName}</b></p>`
       + `<div class="li">${svgSlotIcon("rod")}<div><b>第 ${nx.stage} 阶 · ${nx.n}</b>（攻+${nx.atk} · 血+${nx.hp} · 暴击+${Math.round(nx.crit * 100)}%）<br>`
-      + `<small>✦ 外观与动作：${nx.styleDesc}<br>✦ 技能进化：Q《${nx.q.n}》 / E《${nx.e.n}》<br>✦ 所需材料：${matHtml} · ${coinIcon()} ${c.coin}<br>✦ 寻材线索：${c.clue}</small></div>`
+      + `<small>✦ 外观与动作：${nx.styleDesc}<br>✦ 技能进化：Q《${nx.q.n}》 / E《${nx.e.n}》<br>${free?"✦ 调试免耗 · 无需返回总炉":`✦ 所需材料：${matHtml} · ${coinIcon()} ${c.coin}<br>✦ 寻材线索：${c.clue}`}</small></div>`
       + `<button class="op${ok ? "" : " dis"}" data-i="${k}">${nx.stage===6 ? "铸就鸿蒙" : "重铸升阶"}</button></div>`;
   } else {
     body += `<p style="margin-top:.8em"><b class="tag">六阶圆满 · 鸿蒙定海，九环归一</b></p>`;

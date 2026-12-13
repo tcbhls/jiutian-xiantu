@@ -83,7 +83,7 @@ export function createPets(G) {
 
   /* —— 面板 —— */
   function buyPanel() {
-    const s = S(); s.pets = s.pets || []; const acts = [], price = petPrice(s);
+    const s = S(); s.pets = s.pets || []; const acts = [], price = G.DEV?.isFree()?0:petPrice(s);
     let body = `<p>收服一只灵兽需 <b>${price}</b> 灵石（每多养一只贵一百）。此处可收六种，每种一只。鲲鹏另占一席。</p>`;
     Object.entries(SPECIES).filter(([, v]) => !v.hidden).forEach(([k, v], i) => {
       const own = s.pets.some((p) => p.sp === k), full = s.pets.filter(p => !SPECIES[p.sp].hidden).length >= 6;
@@ -94,23 +94,35 @@ export function createPets(G) {
   }
   /** 菜单「灵兽」页：返回 { body, acts } */
   function menuPage(reopen) {
-    const s = S(), acts = []; let body = "";
+    const s = S(), acts = [], free = G.DEV?.isFree();
+    let body = free ? "<p>调试免耗 · 每次喂食升一级，进化不限等级和材料。</p>" : "";
     if (!s.pets || !s.pets.length) return { body: "<p>还没有灵兽。青云镇布摊旁的驭兽人苗姑那里可以收服。</p>", acts };
     s.pets.forEach((p, i) => {
       const v = SPECIES[p.sp], on = s.petOn === i, need = petNeed(p.lv), evoAt = p.stage === 0 ? 5 : p.stage === 1 ? 10 : 99, evoCore = p.stage === 0 ? "core1" : "core2", evoCost = 350 * (p.stage + 1);
       const k0 = acts.length;
       acts.push(() => { s.petOn = on ? -1 : i; G.onPetChange(); G.save(); reopen(); });
       acts.push(() => feed(p, reopen));
-      acts.push(() => { if (p.lv < evoAt || p.stage >= 2) return; if (!bagCount(s, evoCore)) return G.ui.toast(`需要${ITEMS[evoCore].n}`); if (s.coin < evoCost) return G.ui.toast("灵石不够"); bagAdd(s, evoCore, -1); s.coin -= evoCost; p.stage++; G.sfx.level(); G.ui.zone(`灵兽进化 · ${v.n}`, STAGE[p.stage]); G.save(); reopen(); });
-      body += `<div class="li"><div><b>${v.n}</b> <span class="tag">${STAGE[p.stage]} · Lv${p.lv}</span>${on ? ' <span class="heart">出战中</span>' : ""}<br><small>${v.skill}：${v.d}<br>经验 ${p.lv >= 15 ? "已满" : `${p.exp}/${need}`}${p.stage < 2 ? ` · Lv${evoAt} 可进化（${ITEMS[evoCore].n}×1 + ${evoCost} 灵石）` : ""}</small></div>
-        <div style="flex:none;display:flex;flex-direction:column;gap:4px"><button class="op" data-i="${k0}">${on ? "收回" : "出战"}</button><button class="op" data-i="${k0 + 1}">喂食</button><button class="op${p.lv >= evoAt && p.stage < 2 ? "" : " dis"}" data-i="${k0 + 2}">进化</button></div></div>`;
+      acts.push(() => {
+        if (p.stage >= 2) return;
+        if (!G.DEV?.isFree()) {
+          if (p.lv < evoAt) return;
+          if (!bagCount(s, evoCore)) return G.ui.toast(`需要${ITEMS[evoCore].n}`);
+          if (s.coin < evoCost) return G.ui.toast("灵石不够");
+          bagAdd(s, evoCore, -1); s.coin -= evoCost;
+        }
+        p.stage++; G.sfx.level(); G.ui.zone(`灵兽进化 · ${v.n}`, STAGE[p.stage]); G.save(); reopen(); });
+      body += `<div class="li"><div><b>${v.n}</b> <span class="tag">${STAGE[p.stage]} · Lv${p.lv}</span>${on ? ' <span class="heart">出战中</span>' : ""}<br><small>${v.skill}：${v.d}<br>经验 ${p.lv >= 15 ? "已满" : `${p.exp}/${need}`}${!free && p.stage < 2 ? ` · Lv${evoAt} 可进化（${ITEMS[evoCore].n}×1 + ${evoCost} 灵石）` : ""}</small></div>
+        <div style="flex:none;display:flex;flex-direction:column;gap:4px"><button class="op" data-i="${k0}">${on ? "收回" : "出战"}</button><button class="op" data-i="${k0 + 1}">喂食</button><button class="op${(free || p.lv >= evoAt) && p.stage < 2 ? "" : " dis"}" data-i="${k0 + 2}">进化</button></div></div>`;
     });
     return { body: `<p><small>喂灵草或妖丹涨经验；出战时你的攻击 ×1.08，采集有机会多得一株。</small></p>` + body, acts };
   }
   function feed(p, reopen) {
     const s = S(); const id = Object.keys(FEED).find((k) => bagCount(s, k) > 0);
-    if (!id) return G.ui.toast("行囊里没有灵草或妖丹");
     if (p.lv >= 15) return G.ui.toast("已经长到头了");
+    if (G.DEV?.isFree()) {
+      p.lv++; G.sfx.level(); G.save(); reopen(); return;
+    }
+    if (!id) return G.ui.toast("行囊里没有灵草或妖丹");
     bagAdd(s, id, -1); p.exp += 40 + 15 * FEED[id];
     while (p.lv < 15 && p.exp >= petNeed(p.lv)) { p.exp -= petNeed(p.lv); p.lv++; G.ui.toast(`${SPECIES[p.sp].n} 升到 Lv${p.lv}`); G.sfx.level(); }
     G.ui.toast(`喂了${ITEMS[id].n}`); G.save(); reopen();

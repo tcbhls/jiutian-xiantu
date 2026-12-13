@@ -57,7 +57,7 @@ export function createDungeon(G) {
     f.hp = f.mhp = Math.round(f.d.hp * (avatar ? 1 : k)); f.pow = avatar ? 1 : 1 + 0.12 * (run.layer - 1); f.state = "chase"; f.cd = 1 + Math.random(); return f;
   }
   function startRoom(type, bon) {
-    clearRoomObjects();
+    clearRoomObjects(); G.COMP.place();
     run.type = type; run.bon = bon; run.spawned = false; run.cleared = false; run.doors = [];
     const D = tpl(), L = run.layer, arc = (i, n, r) => { const an = Math.PI + (i - (n - 1) / 2) * 0.7; return [Math.abs(an-Math.PI) < .01 ? 1.35 : Math.sin(an)*r, Math.cos(an)*r]; };
     if (type === "fight" || type === "elite") {

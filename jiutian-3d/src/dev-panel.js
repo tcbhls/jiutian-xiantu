@@ -1,6 +1,8 @@
+import { createProgression, graduateSave, sandbox, setArts, stockGear } from "./dev-progression.js";
+import { MOYUAN } from "./map-moyuan.js";
 import { MOVE_ARTS } from "./movement-arts.js";
 import { SPECIAL_WEAPONS } from "./special-weapons.js";
-// 开发期内置可视化【天道调试台（GM 面板）】：一键跳章节节点、六流派与如意棒 1~5 阶秒切、全地标瞬移、无敌/零CD/昼夜切换、召唤 Boss 木桩与三槽快照。
+// 开发期内置可视化【天道调试台（GM 面板）】：一键跳章节节点、六流派与如意棒 1~6 阶秒切、全地标瞬移、无敌/零CD/昼夜切换、召唤 Boss 木桩与三槽快照。
 // 呼出方式：① 右上角「调试」按钮；② 键盘 `~`（反引号）或 `F2`；③ 连点左上角主角头像 3 次（即使隐藏了按钮也可随时唤出）。
 import { REALMS, FOES } from "./data.js";
 import { DAY_LEN } from "./daytime.js";
@@ -13,8 +15,9 @@ import { sectInit } from "./sect.js";
 const SNAP_KEY = "jt3d.dev.snaps.v1";
 const HIDE_BTN_KEY = "jt3d.dev.hideBtn";
 
-/* ---------- 6 大高频剧情测试检查点预设（免重头过剧情） ---------- */
+/* ---------- 高频剧情测试检查点预设（免重头过剧情） ---------- */
 function buildPreset(G, id) {
+  if (id==="sandbox_all") return graduateSave(G);
   if (id==="ch5_start" || id==="ch5_war") {
     const war=id==="ch5_war",s=buildPreset(G,"ch4_tide");
     Object.assign(s,{realm:war?20:17,map:war?"sect":"town",x:1.55,z:war?13.1:-4.5,ruyi:war?6:5});
@@ -25,7 +28,7 @@ function buildPreset(G, id) {
     ensureEquip(s); return s;
   }
   if (id === "ch4_start" || id === "ch4_tide") {
-    const siege = id === "ch4_tide", s = buildPreset(G,siege ? "sandbox_all" : "ch3_boss");
+    const siege = id === "ch4_tide", s = buildPreset(G,"ch3_boss");
     Object.assign(s,{ realm:siege ? 16 : 12, xp:2500, ruyi:siege ? 5 : 4,
       map:siege ? "town" : "penglai", x:0, z:siege ? 12 : 18 });
     Object.assign(s.q,{c3m1:"done",c3m2:"done",c3m3:"done",c3m4:"done",c4m1:0});
@@ -35,7 +38,8 @@ function buildPreset(G, id) {
       Object.assign(s.q,{c4m1:"done",c4m2:"done",c4m3:"done",c4m4:0});
       Object.assign(s.flags,{gate_元婴:1,c4_star:"nine_palace",c4_han:"exposed",
         c4_yuwen:1,yanmoDead:1,c4_dyq:1,kuguDead:1,zdcBody:1,zdcDone:1,ninePalaceLore:1});
-      s.moveArts = Object.fromEntries(Object.keys(MOVE_ARTS).map(id => [id,3]));
+      stockGear(s); setArts(s,3); grantGear(s,"w_ruyi",true);
+      s.eq.a="a_zhenyue"; s.eq.b="b_taiji_mirror";
     }
     ensureEquip(s); return s;
   }
@@ -90,24 +94,6 @@ function buildPreset(G, id) {
       Object.assign(S.q,{c3m2:"done",c3m3:boss ? "done" : 1});
     }
     if (boss) { S.flags.c3_reef = "array"; S.q.c3m4 = 0; S.bag.penglai_token = 1; S.gf.gf_sword_tide = 1; }
-  } else if (id === "sandbox_all") {
-    // 全解锁毕业沙盒档（筑基圆满 + 全装备 + 如意金箍棒四阶 + 六流派真解 + 五雷御剑 + 东海全开）
-    S.realm = 8; S.xp = 1000; S.coin = 5000; S.pot = 20;
-    S.q = { m1: "done", m2: "done", m3: "done", m4: "done", c2m1: "done", c2m2: "done", c2m3: "done", c2m4: "done", sq_ruyi: "done", c3m1: 0 };
-    S.flags = {
-      ycs: 1, gotS2: 1, gotS3: 1, fly: 1, bossDead: 1, chapter1: 1, ironDead: 1, duelWon: 1, master: 1, tombSeen: 1, smDead: 1, chapter2: 1,
-      penglaiOpen: 1, cellarMet: 1, c3_stele: 1, sxcIdRuyi: 1, gotRuyiMat1: 1, gotRuyiMat2: 1, gotRuyiMat3: 1,
-      art_sword: 1, art_saber: 1, art_gourd: 1, art_mage: 1, art_body: 1, art_rod: 1
-    };
-    const sc = sectInit(S); sc.joined = 1; sc.rank = 3; sc.st = 600; sc.sc = 500;
-    S.ruyi = 4; ensureEquip(S);
-    for (const gid of Object.keys(EQUIP)) grantGear(S, gid, false);
-    S.gf = {}; for (const k of Object.keys(GONGFA)) S.gf[k] = 3;
-    S.slots = { q: null, e: null, u: "gf_mage_thunder" };
-    S._lastSlotSid = "rod";
-    S.eq = { w: "w_ruyi", a: "a_zhenyue", b: "b_taiji_mirror" };
-    S.pets = [{ id: "fox", lv: 10, evo: 2 }, { id: "luan", lv: 10, evo: 2 }, { id: "tiger", lv: 10, evo: 2 }]; S.pet = "fox";
-    S.map = "town"; S.x = 0; S.z = 3.2; unlockBasicMats();
   }
   return S;
 }
@@ -144,7 +130,10 @@ const TELEPORTS = [
   { n: "青云山 · 后山剑冢(沈墨/龙煞金髓)", map: "sect", x: 0, z: -48.5, night: 1 },
   { n:"天机城 · 观星台",map:"tianji",x:0,z:11 },
   { n:"天工城 · 地火桥",map:"tiangong",x:0,z:11 },
-  { n:"魔渊 · 断魂关",map:"moyuan",x:0,z:20 },
+  { n:"血煞魔渊 · 断魂关",map:"moyuan",x:0,z:20 },
+  { n:"血煞魔渊 · 柳氏旧阵堂",map:"moyuan",x:MOYUAN.bones[0],z:MOYUAN.bones[1] },
+  { n:"血煞魔渊 · 血雾祭坛",map:"moyuan",x:MOYUAN.altar[0],z:MOYUAN.altar[1] },
+  { n:"云顶洞府 · 归云阵",map:"abode",x:0,z:7.8 },
   { n:"黄沙城 · 鬼灯巷",map:"huangsha",x:-13,z:9 },
   { n:"蓬莱 · 仙岛渡口",map:"penglai",x:0,z:22 },
   { n:"蓬莱 · 沧海殿",map:"penglai",x:0,z:-10.5 },
@@ -160,6 +149,7 @@ const TELEPORTS = [
 
 export function createDevTools(G) {
   const dev = { god: false, infMp: false, fast: false, touchUi: false };
+  const growth=createProgression(G,dev);
 
   // 创建右上角「调试」按钮，并绑定快捷键与头像三连击唤醒
   const topR = document.getElementById("top-r"), menuBtn = document.getElementById("btn-menu");
@@ -197,7 +187,7 @@ export function createDevTools(G) {
     if (e.code === "Backquote" || e.code === "F2") {
       e.preventDefault();
       if (!G.isPlay()) return openTitlePresets();
-      if (G.ui.panelOpen && G.ui._isDev) { G.ui._isDev = false; G.ui.closePanel(); }
+      if (G.ui.panelOpen && G.ui.panel.querySelector("[data-gm]")) { G.ui._isDev = false; G.ui.closePanel(); }
       else openDev(0);
     }
   });
@@ -225,13 +215,13 @@ export function createDevTools(G) {
     if (tEl) tEl.style.visibility = "hidden"; // 打开选关面板时隐藏底层标题大字避免重影
     const acts = [];
     const presets = [
+      sandbox,
       ["ch1_start", "🌱 开局 · 初入青云镇", "凡人初始状态，测试开局流程与东街阿萤首卦"],
       ["ch1_mid", "🌊 第一章中段 · 寒潭拔棒前", "炼气中期，立于锁龙瀑寒潭前，秒测拔棒与全镇支线"],
       ["ch1_boss", "🔥 第一章决战 · 厉坤营地前", "炼气圆满+二阶盘龙棒，直达南坡营地门口测 Boss"],
       ["ch2_join", "⛰️ 第二章入门 · 青云山演武坪", "刚入青云外门，秒测山上石小锤/演武/论道/丹房/暗账"],
       ["ch2_climax", "⚔️ 第二章高潮 · 问剑台与后山", "筑基初期+三阶如意金箍棒，测切磋秦烈/拜师/夜闯剑冢"],
-      ...CH3_PRESETS,
-      ["sandbox_all", "👑 全解锁毕业沙盒档", "筑基圆满+全兵甲法器+四阶齐天棒+御剑五雷+东海全开"]
+      ...CH3_PRESETS
     ];
     let body = `<p><small>开发期免重跑剧情：点击任一节点直接建档切入（随时可在游戏右上角「调试」或按 <b>~ / F2</b> 切换流派、瞬移、开无敌）。</small></p>`;
     presets.forEach(([id, title, desc], k) => {
@@ -244,9 +234,12 @@ export function createDevTools(G) {
   /** 游戏内 5 标签完整调试台 */
   function openDev(tab = 0) {
     const S = G.S, P = G.P; if (!S || G.busy()) return;
+    const refreshing=G.ui.panelOpen && G.ui.panel.querySelector("[data-gm]");
     G.sfx.open();
     const tabNames = ["跳章节点", "流派神兵", "全图瞬移", "作弊木桩", "快照存档"];
-    const tabs = tabNames.map((n, i) => [n, () => openDev(i), tab === i]);
+    const tabs = tabNames.map((n, i) => [n, () => {
+      openDev(i); G.ui.panel.querySelector(".body").scrollTop=0;
+    }, tab === i]);
     const acts = [];
     let body = "";
     const addBtn = (label, desc, fn, btnText = "执行", hi = false) => {
@@ -254,7 +247,25 @@ export function createDevTools(G) {
       body += `<div class="li"><div><b>${label}</b>${desc ? `<br><small>${desc}</small>` : ""}</div><button class="op${hi ? " on" : ""}" data-i="${k}">${btnText}</button></div>`;
     };
 
+    function chip(label,action,on=false,style="") {
+      const k=acts.push(()=>{if(G.S===S) return action();})-1;
+      return `<button class="op${on?" on":""}" style="white-space:normal;min-width:0;text-align:center;padding:.36em .5em;${style}" data-i="${k}">${label}</button>`;
+    }
+    const refresh=action=>()=>{ action(); openDev(tab); };
+    const grid=(cols,buttons)=>'<div style="display:grid;grid-template-columns:repeat('+cols+',minmax(0,1fr));gap:.3em;margin-bottom:.4em">'+buttons.join("")+'</div>';
+    const free=growth.isFree();
+    body+=grid(1,[
+      chip("🌟 原地一键全解锁（保留当前地图与剧情现场）",refresh(()=>growth.unlockAll()),false,
+        "background:linear-gradient(#ffe79d,#e2ae55);color:#442810;border-color:#87521b;font-weight:bold"),
+      chip("🔓 无限制自由养成模式 · "+(free?"已开启":"已关闭"),refresh(()=>growth.setFree()),free)
+    ]);
+    body+=grid(2,[chip("全功法/身法解锁为 1 重",refresh(()=>growth.train(1))),
+      chip("全功法/身法一键直满 3 重化境",refresh(()=>growth.train(3)))]);
+    const launch=fn=>()=>{ G.ui._isDev=false; fn(); };
+    if(free) body+=grid(4,[chip("神兵谱",launch(()=>G.EQ.openRuyi())),chip("锻造",launch(()=>G.EQ.openForge())),
+      chip("炼丹",launch(()=>G.PANELS.openAlchemy())),chip("宝库",launch(()=>G.PANELS.openTreasury()))]);
     if (tab === 0) {
+      addBtn(sandbox[1],sandbox[2],()=>applyPreset(sandbox[0],sandbox[1]),"切入",true);
       body += `<p><small>一键切换到任意章节剧情节点，免去重头跑任务（提示：若想保留当前进度，可先在「快照存档」页存一个快照）。</small></p>`;
       addBtn("🌱 开局 · 初入青云镇", "凡人初始状态，测新手引导与阿萤卦摊", () => applyPreset("ch1_start", "初入青云镇"), "切入");
       addBtn("🌊 第一章中段 · 锁龙寒潭拔棒前", "炼气中期，直达东岸瀑布寒潭，测拔乌铁杆与全镇支线", () => applyPreset("ch1_mid", "第一章中段"), "切入");
@@ -262,15 +273,20 @@ export function createDevTools(G) {
       addBtn("⛰️ 第二章入门 · 青云山演武坪", "已入青云外门，测山上石小锤/武沧/莫守拙/丹房/暗账迷云", () => applyPreset("ch2_join", "第二章入门"), "切入");
       addBtn("⚔️ 第二章高潮 · 问剑台与子夜剑冢", "筑基初期+内门+三阶如意金箍棒，测秦烈切磋与剑冢沈墨", () => applyPreset("ch2_climax", "第二章高潮"), "切入");
       for (const [id,title,desc] of CH3_PRESETS) addBtn(title,desc,() => applyPreset(id,title),"切入");
-      addBtn("👑 全解锁毕业沙盒档（推荐试玩）", "筑基圆满+全装备+四阶齐天棒+六系真解+御剑五雷全开", () => applyPreset("sandbox_all", "全解锁沙盒"), "切入", true);
     }
 
     if (tab === 1) {
+      body+='<p><b class="tag">六门身法 · 点击切换并指定重数</b></p>';
+      for(const [id,d] of Object.entries(MOVE_ARTS)) {
+        const on=S.moveSlot===id, lv=S.moveArts[id]||1;
+        body+=grid(4,[chip(d.n,refresh(()=>growth.movement(id,lv)),on),
+          ...[1,2,3].map(n=>chip(["","一重","二重","三重"][n],refresh(()=>growth.movement(id,n)),S.moveArts[id]===n))]);
+      }
       body += `<p><b class="tag">如意金箍棒 · 六阶形态一键秒切</b> <small>（实时刷新3D外观、普攻动作与Q/E神通）</small></p>`;
       [1, 2, 3, 4, 5, 6].forEach((stg) => {
         const d = RUYI_STAGES[stg], cur = S.eq.w === "w_ruyi" && S.ruyi === stg;
         addBtn(`第 ${stg} 阶 · ${d.n}`, `动作:${d.look.atkStyle}${d.look.earPin ? "(脱战藏耳)" : ""} · Q《${d.q.n}》 · E《${d.e.n}》`, () => {
-          S.ruyi = stg; S.flags.art_rod = 1; S.realm = Math.max(S.realm, 2);
+          S.ruyi = stg; S.flags.art_rod = 1;
           ensureEquip(S); grantGear(S, "w_ruyi", true);
           P.cd1 = P.cd2 = P.cd3 = 0; G.onEquipChange(); P.mp = P.maxMp; G.refreshHud();
           G.ui.toast(`已切换至第 ${stg} 阶 · 【${d.n}】`); openDev(1);
@@ -280,7 +296,7 @@ export function createDevTools(G) {
       for (const w of Object.values(SPECIAL_WEAPONS)) {
         const on = S.eq.w === w.id;
         addBtn(w.gear.n, w.n + " · Q《" + w.q.n + "》 · E《" + w.e.n + "》", () => {
-          S.realm = Math.max(S.realm, 2); grantGear(S, w.id, true); G.onEquipChange();
+          grantGear(S, w.id, true); G.onEquipChange();
           P.cd1 = P.cd2 = P.cd3 = 0; P.mp = P.maxMp; G.refreshHud();
           G.ui.toast("器灵觉醒 · " + w.n); openDev(1);
         }, on ? "当前" : "试招", on);
@@ -296,7 +312,7 @@ export function createDevTools(G) {
       ]) {
         const cur = S.eq.w === wid, it = EQUIP[wid], style = styleForWeapon(wid);
         addBtn(title, style.desc, () => {
-          S.realm = Math.max(S.realm, 2); S.flags["art_" + it.style] = 1;
+          S.flags["art_" + it.style] = 1;
           if (!S.gf) S.gf = {};
           // 调试切换流派武器时，仅同步解锁该流派自身的功法（不跨界乱塞其他兵刃功法）
           for (const gk of Object.keys(GONGFA)) if (GONGFA[gk].school === it.style) S.gf[gk] = Math.max(S.gf[gk] || 0, 2);
@@ -305,22 +321,15 @@ export function createDevTools(G) {
         }, cur ? "当前" : "换装", cur);
       }
       addBtn("📖 一键领悟并圆满全部功法 + 打开【功法】配招页", "解锁全功法三重圆满与六系真解（仍严格按当前手持兵刃校验专器技能与通用技）", () => {
-        if (!S.gf) S.gf = {};
-        for (const k of Object.keys(GONGFA)) S.gf[k] = 3;
-        for (const sk of ["sword", "saber", "gourd", "mage", "body", "rod"]) S.flags["art_" + sk] = 1;
-        S.realm = Math.max(S.realm, 5); G.onEquipChange(); G.refreshHud();
-        G.ui.toast("全部功法已臻圆满！");
+        growth.train(3);
         G.ui._isDev = false; G.openMenu("功法");
       }, "全满配招", true);
       const eqTotal = Object.keys(EQUIP).length;
       addBtn(`🎁 一键收入全游戏 ${eqTotal} 件武器/神兵/护具/法器 + 御剑飞行`, "解锁全部传世神兵、衣甲外观、悬浮法器与御剑飞行", () => {
-        if (!S.ruyi) S.ruyi = 3;
-        ensureEquip(S);
-        for (const gid of Object.keys(EQUIP)) grantGear(S, gid, false);
-        S.flags.gotS2 = 1; S.flags.gotS3 = 1; S.flags.fly = 1; S.realm = Math.max(S.realm, 5);
+        stockGear(S); S.flags.fly=1;
         G.onEquipChange(); P.hp = P.maxHp; P.mp = P.maxMp; G.refreshHud();
         G.ui.toast(`全部 ${eqTotal} 件装备与御剑神通已收入囊中！`); openDev(1);
-      }, "全解锁");
+      }, "收齐装备");
     }
 
     if (tab === 2) {
@@ -328,14 +337,16 @@ export function createDevTools(G) {
       for (const tp of TELEPORTS) {
         addBtn(tp.n, tp.night ? "传送并自动切至子夜时分" : `坐标 (${tp.x}, ${tp.z})`, async () => {
           G.ui._isDev = false; G.ui.closePanel(); if (G.ui.dlgOpen) G.ui.closeTalk(true);
-          if (tp.map === "sect") S.flags.chapter1 = 1;
-          if (tp.map === "sea") { S.flags.chapter1 = 1; S.flags.chapter2 = 1; S.flags.seaArrived = 1; }
-          if (tp.map==="moyuan") Object.assign(S.flags,{chapter1:1,chapter2:1,chapter3:1,chapter4:1,fly:1});
-          if (["tianji","tiangong","huangsha"].includes(tp.map)) Object.assign(S.flags,{chapter1:1,chapter2:1,chapter3:1,fly:1});
-          if (tp.map === "penglai") { S.flags.chapter1 = 1; S.flags.chapter2 = 1; S.flags.penglaiOpen = 1; }
+          if (tp.map==="abode") (S.dev ||= {}).homeAccess=true;
+          if (!growth.unlocked()) {
+            if (tp.map === "sect") S.flags.chapter1 = 1;
+            if (tp.map === "sea") { S.flags.chapter1 = 1; S.flags.chapter2 = 1; S.flags.seaArrived = 1; }
+            if (tp.map==="moyuan") Object.assign(S.flags,{chapter1:1,chapter2:1,chapter3:1,chapter4:1,fly:1});
+            if (["tianji","tiangong","huangsha"].includes(tp.map)) Object.assign(S.flags,{chapter1:1,chapter2:1,chapter3:1,fly:1});
+            if (tp.map === "penglai") { S.flags.chapter1 = 1; S.flags.chapter2 = 1; S.flags.penglaiOpen = 1; }
+          }
           if (tp.night) { const curDay = Math.floor(S.clock / DAY_LEN); S.clock = (curDay + 0.82) * DAY_LEN; }
-          if (G.mapId !== tp.map) await G.travel(tp.map, { x: tp.x, z: tp.z, face: Math.PI });
-          else { P.x = tp.x; P.z = tp.z; P.y = G.groundH(tp.x, tp.z); P.vx = P.vz = 0; G.gfx.target.set(P.x, P.y + 0.9, P.z); }
+          if (!await G.travel(tp.map,{x:tp.x,z:tp.z,face:Math.PI})) return;
           G.ui.toast("已瞬移至 · " + tp.n);
         }, "瞬移");
       }
@@ -369,9 +380,12 @@ export function createDevTools(G) {
         G.ui.toast(frac > 0.65 || frac < 0.15 ? "已切至正午白昼" : "已切至子夜时分"); openDev(3);
       }, "切昼夜");
       addBtn(`⬆️ 提升一重境界（当前：${REALMS[S.realm].n}）`, "突破至下一重境界并回满状态", () => {
-        if (S.realm < REALMS.length - 1) S.realm++;
-        G.onEquipChange(); P.hp = P.maxHp; P.mp = P.maxMp; G.refreshHud(); G.ui.toast("境界已调至 · " + REALMS[S.realm].n); openDev(3);
+        growth.realm(S.realm+1); openDev(3);
       }, "升境");
+      body+='<p><b class="tag">境界直选 · 可升可降</b></p>';
+      for(const group of ["凡人","炼气","筑基","金丹","元婴","化神"]) {
+        body+=grid(4,REALMS.flatMap((r,i)=>r.n.startsWith(group) ? [chip(r.n,refresh(()=>growth.realm(i)),i===S.realm)] : []));
+      }
       addBtn("💰 补满物资包（灵石+2000 · 贡献+300 · 全矿草丹药奇物+10）", "所有锻造、炼丹、赠礼、金箍棒升级材料一次备齐", () => {
         S.coin += 2000; S.pot += 10; const sc = sectInit(S); sc.st += 300; sc.sc += 300;
         for (const k of Object.keys(ITEMS)) if (ITEMS[k].cat !== "b") bagAdd(S, k, 10);
@@ -379,12 +393,16 @@ export function createDevTools(G) {
       }, "补满");
 
       body += `<p style="margin-top:.7em"><b class="tag">召唤木桩 / 首领到面前试招</b></p>`;
-      for (const [fk, fn] of [["puppet", "木桩傀儡（耐打低攻）"], ["alpha", "精英·狼王"], ["boss", "第一章首领·厉坤"], ["ironpuppet", "第二章·内门铁甲傀儡"], ["shenmo", "第二章首领·黑鳞沈墨"]]) {
+      const summons=new Map([["puppet","木桩傀儡（耐打低攻）"],["alpha","精英·狼王"],["boss","第一章首领·厉坤"],
+        ["ironpuppet","第二章·内门铁甲傀儡"],["shenmo","第二章首领·黑鳞沈墨"]]);
+      for(const [id,d] of Object.entries(FOES)) if(d.boss && !summons.has(id)) summons.set(id,d.n);
+      for (const [fk, fn] of summons) {
         if (!FOES[fk]) continue;
         addBtn(`召唤 · ${fn}`, "刷在角色正前方 3.5 米处测试伤害与破招", () => {
           G.ui._isDev = false; G.ui.closePanel();
           const tx = P.x + Math.sin(P.face) * 3.5, tz = P.z + Math.cos(P.face) * 3.5;
-          const f = G.spawnFoe(-1, [fk, tx, tz]);
+          const spot=G.COMP.followable(tx,tz) ? {x:tx,z:tz} : G.COMP.safeFollowPoint(P,false);
+          const f = G.spawnFoe(-1,[fk,spot.x,spot.z]);
           if (fk === "puppet") { f.hp = f.mhp = 5000; }
           G.ui.toast("已召唤 · " + FOES[fk].n);
         }, "召唤");
@@ -400,7 +418,7 @@ export function createDevTools(G) {
       body += `<p><small>测试多分支剧情（如《暗账迷云》三选一、赵大川双路线）前先存个快照，1 秒回档反复测全部分支！</small></p>`;
       for (const slot of ["A", "B", "C"]) {
         const cur = snaps[slot];
-        const info = cur ? `${REALMS[cur.realm]?.n || "凡人"} · ${cur.map === "sect" ? "青云山" : cur.map === "sea" ? "望潮镇" : "青云镇"} · 灵石${cur.coin}` : "空槽位";
+        const info = cur ? `${REALMS[cur.realm]?.n || "凡人"} · ${MAPS[cur.map]?.name || "青云镇"} · 灵石${cur.coin}` : "空槽位";
         addBtn(`📌 保存当前进度到【快照 ${slot}】`, `当前记录：${info}`, () => {
           G.save(); snaps[slot] = JSON.parse(JSON.stringify(G.S)); saveSnaps(snaps);
           G.ui.toast(`已存入调试快照 ${slot}`); openDev(4);
@@ -438,6 +456,9 @@ export function createDevTools(G) {
 
     G.ui.openPanel("🛠️ 天道调试台（~ / F2 快捷键）", body, [["返回游戏", () => { G.ui._isDev = false; G.ui.closePanel(); }]], tabs, acts);
     G.ui._isDev = true;
+    const pane=G.ui.panel.querySelector(".body");
+    pane.dataset.gm=String(tab);
+    if(!refreshing) pane.scrollTop=0;
   }
 
   /** 每帧维持作弊增益（无敌 / 无限蓝零CD） */
@@ -447,5 +468,11 @@ export function createDevTools(G) {
     if (dev.infMp) { P.mp = P.maxMp; P.cd1 = 0; P.cd2 = 0; P.cd3 = 0; G.MA.refill(); P.potCd = 0; }
   }
 
-  return { dev, applyPreset, buildPreset: id => buildPreset(G,id), openDev, openTitlePresets, update, isGod: () => dev.god, speedMul: () => (dev.fast ? 2.4 : 1) };
+  return { dev, ...growth, get freeUpgrade(){return growth.isFree();},
+    set freeUpgrade(on){if(G.S) growth.setFree(on);}, applyPreset, catalog:()=>({
+    skills:Object.keys(GONGFA), moves:Object.keys(MOVE_ARTS), items:Object.keys(ITEMS).filter(k=>ITEMS[k].cat!=="b"),
+    weapons:Object.values(SPECIAL_WEAPONS).map(w=>w.id)
+  }), buildPreset(id) {
+    try { return buildPreset(G,id); } finally { if (G.S) ensureEquip(G.S); }
+  }, openDev, openTitlePresets, update, isGod: () => dev.god, speedMul: () => (dev.fast ? 2.4 : 1) };
 }

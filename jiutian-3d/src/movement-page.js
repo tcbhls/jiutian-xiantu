@@ -6,7 +6,7 @@ function summary(a) {
   return `${a.dist} 米 · ${a.dur ? a.dur+" 秒" : "瞬移"} · 无敌 ${a.inv} 秒 · 冷却 ${a.cd} 秒 · ${a.charges} 层 · 耗灵 ${a.mp}`;
 }
 export function artsPage(G, movement, reopen) {
-  const { S, MA, EQ } = G;
+  const { S, MA, EQ } = G, free=G.DEV?.isFree();
   ensureMovement(S);
   const page = movement ? { body:"",acts:[] } : EQ.gongfaPage(() => reopen(false));
   const button = (text,fn,active=false) => {
@@ -21,9 +21,13 @@ export function artsPage(G, movement, reopen) {
   for (const [id,d] of Object.entries(MOVE_ARTS)) {
     const lv = S.moveArts[id] || 0, a = d.levels[lv-1], next = d.levels[lv], chosen = S.moveSlot === id;
     page.body += `<div class="li"><img width="40" height="40" alt="" src="${resolveIconUrl(d.icon)}"><div><b>${d.n} · ${stage[lv]}</b>`;
-    if (!lv) { page.body += `<br><small>${d.clue}</small></div></div>`; continue; }
+    if (!lv) {
+      page.body+=`<br><small>${d.clue}</small></div>`+(free?button("免耗修习",()=>{if(MA.upgrade(id)) reopen(true);}):"")+"</div>";
+      continue;
+    }
     page.body += `<br><small>${summary(a)}</small><br>${a.desc}`;
-    if (next) page.body += `<p><small>下重 → ${summary(next)}<br>${next.desc}<br>需 ${next.xp} 修为 · ${next.coin} 灵石${lv === 2 && d.school ? (S.flags["art_"+d.school] ? " · 已悟真解" : " · 对应真解或星陨铁 ×1") : ""}</small></p>`;
+    if (next && free) page.body+=`<p><small>下重 → ${summary(next)}<br>${next.desc}<br>调试免耗 · 无需真解与星陨铁</small></p>`;
+    else if (next) page.body += `<p><small>下重 → ${summary(next)}<br>${next.desc}<br>需 ${next.xp} 修为 · ${next.coin} 灵石${lv === 2 && d.school ? (S.flags["art_"+d.school] ? " · 已悟真解" : " · 对应真解或星陨铁 ×1") : ""}</small></p>`;
     page.body += '<div class="row">'+button(chosen ? "已装备" : "装备",()=>{ if (MA.equip(id)) reopen(true); },chosen);
     if (next) page.body += button("进阶突破",()=>{ if (MA.upgrade(id)) reopen(true); });
     page.body += '</div></div></div>';

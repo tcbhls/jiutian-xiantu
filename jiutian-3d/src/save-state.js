@@ -1,3 +1,4 @@
+import { normalizeDev, unlocked } from "./dev-rules.js";
 import { readSlot, writeSlot } from "./slot-storage.js";
 import { DAY_LEN } from "./daytime.js";
 import { REALMS, QUESTS } from "./data.js";
@@ -30,6 +31,7 @@ export function migrateSave(input) {
     if (typeof def === "number") S[key] = ["x", "z"].includes(key) ? finite(S[key], NaN) : number(S[key], def);
     else if (record(def) && !record(S[key])) S[key] = def;
   }
+  normalizeDev(S);
   S.v = 1; S.duelOn = false;
   S.name = typeof S.name === "string" && S.name ? S.name.slice(0, 32).replace(/[<>]/g, "") : fresh.name;
   S.realm = Math.floor(clamp(S.realm, 0, REALMS.length - 1));
@@ -66,7 +68,7 @@ export function migrateSave(input) {
   migrateChapter4(S); migrateChapter5(S);
   if (S.flags.chapter3) S.flags.fly = 1;
   // 赤炎灵珠也可能来自敲诈秦家；仅在旧档缺少交易记录且排除这条来源时补记熟客资格。
-  if (S.flags.ghostBought == null && S.flags.dk2_done !== "extort" &&
+  if (!unlocked(S) && S.flags.ghostBought == null && S.flags.dk2_done !== "extort" &&
       Array.isArray(S.gear) && S.gear.includes("b_fire_orb")) S.flags.ghostBought = 1;
   if (!record(S.sect)) S.sect = null;
   else {
@@ -105,12 +107,13 @@ export function migrateSave(input) {
 }
 
 // 只用已提交的跨章旗标或更后的任务恢复缺步，不重放对白、经验或物品掉落。
-function repairStory({ flags: f, q, bag }) {
+function repairStory(s) {
+  const {flags:f,q,bag}=s;
   const passed = ids => { for (const id of ids) q[id] = "done"; };
   if (f.chapter3 || q.c3m4 === "done") {
     f.chapter3 = 1; q.c3m4 = "done";
   } else if (f.c3_kun) q.c3m4 = 2;
-  if (q.c3m4 != null || q.c3m3 === "done" || bag.penglai_token) {
+  if (q.c3m4 != null || q.c3m3 === "done" || (!unlocked(s) && bag.penglai_token)) {
     q.c3m3 = "done"; q.c3m4 ??= 0; bag.penglai_token ||= 1;
   } else if (f.c3_reef && !(q.c3m3 >= 2)) {
     q.c3m3 = f.c3_reef === "scar" ? 2 : 3;

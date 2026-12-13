@@ -23,23 +23,28 @@ export function createMarket4(G,{commit,show,teach,move,fight,dialog}) {
       const [id,name,price,step] = lot;
       const known = !!s.gf[id];
       html += '<p><button class="op' + (known ? ' dis' : '') + '" data-i="' + i + '">' +
-        name + (known ? " · 已习得" : "　起拍 " + price + " · 加价 " + step) + "</button></p>";
+        name + (known ? " · 已习得" : G.DEV?.isFree() ? " · 调试免耗领取" : "　起拍 " + price + " · 加价 " + step) + "</button></p>";
       acts.push(() => {
         if (G.S !== s || known || !ui.panelOpen) return;
-        ui.closePanel(); bid(s,lot,price);
+        ui.closePanel();
+        if (G.DEV?.isFree()) return award(lot);
+        bid(s,lot,price);
       });
     }
     ui.openPanel("万宝拍卖行 · 天机奇珍",html,[["离席",() => ui.closePanel()]],null,acts);
   }
+  function award([id,,,,count]) {
+    if (id === "gf_sword_star") teach(id); else A.give({bag:{[id]:count}});
+    commit(); show(qgs,L.sold);
+  }
   function bid(s,lot,price) {
-    const [id,name,first,step,count] = lot, next = price + step;
+    const [id,name,first,step] = lot, next = price + step;
     show(qgs,[...(price === first ? L.bid : L.outbid),name + "　现价 " + price + " 灵石 · 持有 " + s.coin],[
       ["举牌 " + next + " 灵石",() => {
         if (s.coin < next) return show(qgs,L.poor);
         if (price === first) return bid(s,lot,next + step);
         if (s.gf[id] || !pay(s,next)) return;
-        if (id === "gf_sword_star") teach(id); else A.give({bag:{[id]:count}});
-        commit(); show(qgs,L.sold);
+        award(lot);
       }],["撤牌",null]
     ]);
   }
@@ -66,11 +71,12 @@ export function createMarket4(G,{commit,show,teach,move,fight,dialog}) {
       f.c4_dyq = 1; commit(); show(dyq,L.clue);
     }],["打服黑市护卫",() => fight("thug","black_thug",-9,0)]);
     else ops.push(["再问暗账去向",() => show(dyq,L.clue)]);
-    if (!s.moveArts.ma_shadow) ops.push(["购血影瞬步 · " + price(360) + " 灵石",() => {
-      if (!s.moveArts.ma_shadow && pay(s,price(360))) { move("ma_shadow"); commit(); }
+    const tuition = n => G.DEV?.isFree() ? "调试免耗" : price(n)+" 灵石";
+    if (!s.moveArts.ma_shadow) ops.push(["购血影瞬步 · " + tuition(360),() => {
+      if (!s.moveArts.ma_shadow && (G.DEV?.isFree() || pay(s,price(360)))) { move("ma_shadow"); commit(); }
     }]);
-    if (!s.gf.gf_misc_dragon_trap) ops.push(["购天机困龙阵 · " + price(420) + " 灵石",() => {
-      if (!s.gf.gf_misc_dragon_trap && pay(s,price(420))) { teach("gf_misc_dragon_trap"); commit(); }
+    if (!s.gf.gf_misc_dragon_trap) ops.push(["购天机困龙阵 · " + tuition(420),() => {
+      if (!s.gf.gf_misc_dragon_trap && (G.DEV?.isFree() || pay(s,price(420)))) { teach("gf_misc_dragon_trap"); commit(); }
     }]);
     ops.push(["黑市原石赌石 · " + price(80) + " 灵石",() => {
       if (!pay(s,price(80))) return;

@@ -175,7 +175,7 @@ async function travel(id, at) {
     switchMap(id);
     const a = landing(curMap(), at, curMap().arrive);
     P.x = a.x; P.z = a.z; P.face = a.face ?? Math.PI; P.y = groundH(P.x, P.z);
-    gfx.target.set(P.x, P.y + 0.9, P.z); refreshHud();
+    COMP.place(); gfx.target.set(P.x, P.y + 0.9, P.z); refreshHud();
     await ui.fade(false);
     if (ticket !== transition) return false;
     if (mapId !== "abyss") ui.zone(curMap().name);
@@ -298,6 +298,9 @@ function openTalk(n) {
     if (giftables().length) extra.push(["赠礼", () => defer(() => openGift(n), 0)]);
     ops = [...extra, ...COMP.talkOps(n), ...G.RD.talkOps(n), ...rest];
   }
+  // 分身的剧情对话若本就允许告辞，保留同游入口；强制抉择仍只有原剧情选项。
+  if (r.story && !r.end && n.d.relId && ops?.length && ops[ops.length-1][1]==null)
+    ops=[...ops.slice(0,-1),...COMP.talkOps(n),ops[ops.length-1]];
   if (ops && (r.chapter5 || r.chapter4 || mapId === "penglai" || mapId === "sea")) {
     ops = ops.map(([label,fn]) => [label,fn && (() => { talkNpc = null; fn(); save(); })]);
   }
@@ -462,14 +465,14 @@ async function onDeath() {
   if (ticket !== transition || !P.dead) return;
   if (DG.active()) {                                             // 倒在秘境里：带走一半收获，回到入口
     const ret = await DG.onDeath(); if (!ret || ticket !== transition) return; switchMap(ret.map);
-    P.dead = false; P.combat = 0; P.x = ret.x; P.z = ret.z; P.face = Math.PI; P.y = groundH(P.x, P.z); applyRealm(true); P.vx = P.vz = 0; refreshHud(); save();
+    P.dead = false; P.combat = 0; P.x = ret.x; P.z = ret.z; P.face = Math.PI; P.y = groundH(P.x, P.z); applyRealm(true); P.vx = P.vz = 0; COMP.place(); refreshHud(); save();
     gfx.target.set(P.x, groundH(P.x, P.z) + 0.8, P.z); await ui.fade(false); if (ticket !== transition) return;
     ui.talk("旁白", ["（秘境的乱流把你抛了出来。身上的伤不重，收获却丢了一半）"], null, endTalk); return;
   }
   C3.reset(); C4.reset(); G.ext.reset();
   const lost = Math.floor(S.coin * 0.1); S.coin -= lost;
   const sp = curMap().spawn;
-  P.dead = false; P.combat = 0; P.x = sp.x; P.z = sp.z; P.face = sp.face; P.y = groundH(P.x, P.z); applyRealm(true); resetCombat(true); resetFoes(); checkQuests(); refreshHud(); save();
+  P.dead = false; P.combat = 0; P.x = sp.x; P.z = sp.z; P.face = sp.face; P.y = groundH(P.x, P.z); applyRealm(true); resetCombat(true); COMP.place(); resetFoes(); checkQuests(); refreshHud(); save();
   gfx.target.set(P.x, groundH(P.x, P.z) + 0.8, P.z);
   await ui.fade(false);
   if (ticket !== transition) return;
@@ -492,7 +495,7 @@ function endDuel(win, why) {
   const { f, cliff } = duel; duel = null; removeFoe(f); resetCombat(); S.duelOn = false;
   P.hp = Math.max(P.hp, P.maxHp * 0.3); refreshHud();
   if (why === "away") { markNpcs(); return; }
-  markNpcs(); sfx.quest();
+  markNpcs(); COMP.place(); sfx.quest();
   if (cliff) return C3.sparResult(win);
   if (win) {
     if (!S.flags.duelWon) {
@@ -533,7 +536,7 @@ function setFly(on, silent) {
 }
 function toggleFly() {
   if (!S.flags.fly) return ui.toast("尚未习得《御剑术·驭空篇》（宗门宝库可换）");
-  if (S.realm < 5) return ui.toast("需筑基期方能御剑");
+  if (S.realm < 5 && !DEV.unlocked() && !DEV.isFree()) return ui.toast("需筑基期方能御剑");
   setFly(!P.fly);
 }
 /* ---------- 交互点 ---------- */
@@ -552,6 +555,9 @@ function findUse() {
   for (const h of herbs) { if (!h.g.visible) continue; const d = Math.hypot(h.x - P.x, h.z - P.z); if (d < Math.min(bd, 1.55)) { bd = d; best = { t: "herb", h, text: ORE_KINDS[h.kind] ? "采矿" : "采集" }; } }
   for (const c of chests) { if (c.open) continue; const d = Math.hypot(c.x - P.x, c.z - P.z); if (d < Math.min(bd, 1.7)) { bd = d; best = { t: "chest", c, text: "开箱" }; } }
   for (const s of [...extraSpots(), ...DG.spots()]) { const d = Math.hypot(s.x - P.x, s.z - P.z); if (d < Math.min(bd, s.r)) { bd = d; best = { t: "spot", s, text: s.text }; } }
+  if (!best && !G.inDuel()) for (const n of npcs) if (n.withParty && Math.hypot(n.x-P.x,n.z-P.z)<2.1) {
+    best={t:"npc",n,text:"同游 · "+n.d.n}; break;
+  }
   if (!best && W.altar && Math.hypot(W.altar.x - P.x, W.altar.z - P.z) < 1.6 && P.combat <= 0) best = { t: "altar", text: P.medT > 0 ? "收功" : canBreak() ? "冲击" + REALMS[S.realm].gate : "打坐" };
   if (!best) for (const p of W.portals || []) if (Math.hypot(p.x - P.x, p.z - P.z) < p.r) best = { t: "portal", p, text: p.text };
   return best;
@@ -573,7 +579,7 @@ function doUse() {
     checkQuests(); return;
   }
   if (u.t === "chest") { const c = u.c; c.open = true; S.chest[c.id] = 1; sfx.open(); sfx.quest(); fx.sparkle(c.x, c.g.position.y + 0.6, c.z, 0xffe9a0, 18); API.give(c.loot); save(); return; }
-  if (u.t === "portal") { const p = u.p; if (p.dungeon) { if (P.fly) setFly(false); return DG.enter(p.dungeon); } if (p.needFlag && !S.flags[p.needFlag]) { ui.toast(p.deny || "此路暂时不通"); return; } if (P.combat > 0) { ui.toast("脱战之后才能离开"); return; } return travel(p.to, p.at); }
+  if (u.t === "portal") { const p = u.p; if (p.dungeon) { if (P.fly) setFly(false); return DG.enter(p.dungeon); } if (p.needFlag && !S.flags[p.needFlag] && !DEV.unlocked()) { ui.toast(p.deny || "此路暂时不通"); return; } if (P.combat > 0) { ui.toast("脱战之后才能离开"); return; } return travel(p.to, p.at); }
   if (u.t === "altar") { if (P.medT > 0) { P.medT = 0; return; } if (canBreak()) return openBreak(); if (P.fly) setFly(false); P.medT = 0.001; P.vx = P.vz = 0; sfx.cast(); ui.toast(S.realm === 0 ? "你在阵心盘膝坐下，灵气自四面涌来……" : "闭目静修 · 时辰加速流逝，修为缓缓增长"); }
 }
 
@@ -695,7 +701,7 @@ async function begin(s) {
   switchMap(S.map || "town"); P.x = S.x; P.z = S.z; P.y = groundH(P.x, P.z); P.face = Math.PI; P.xp = S.xp; P.name = S.name; P.dead = false; P.vx = P.vz = 0; P.atkI = -1; P.medT = 0;
   applyRealm(false); P.hp = clamp(S.hp, 1, P.maxHp); P.mp = clamp(S.mp, 0, P.maxMp);
   for (const h of herbs) { h.g.visible = true; h.respawn = 0; }
-  hero.root.visible = true;
+  COMP.place(); hero.root.visible = true;
   ui.hideTitle(); ui.hud(true); refreshHud(); checkQuests(); mode = "play"; zoneName = "";
   gfx.target.set(P.x, P.y + 0.8, P.z);
   await ui.fade(false);
@@ -779,7 +785,7 @@ const G = { get S() { return S; }, P, foes, fx, sfx, ui, gfx, API, get hero() { 
   begin, newSave, openMenu, startDuel, setFly, findUse, doUse, isPlay: () => mode === "play", enterDungeon: (id) => { if (P.fly) setFly(false); DG.enter(id); },
   endTalk, grantGear, interruptAttack, defer, resetCombat, get combatEpoch() { return combatEpoch; }, busy: () => traveling || DG.transitioning() || breaking || P.dead,
   groundH, damageFoe, killFoe, spawnFoe, removeFoe, hurtPlayer, gainXp, refreshHud, save, travel, today, checkQuests, onEquipChange,
-  inDuel: () => !!duel, refreshNpcs: () => markNpcs(), refreshQuest: () => ui.setQuest(questHtml()), onPetChange: () => { applyRealm(false); refreshHud(); }, petChestMul: () => PETS.chestMul() };
+  inDuel: () => !!duel, refreshNpcs: () => { markNpcs(); if (mapId==="abode") G.HOME.sync(); }, refreshQuest: () => ui.setQuest(questHtml()), onPetChange: () => { applyRealm(false); refreshHud(); }, petChestMul: () => PETS.chestMul() };
 const EQ = createEquipRuntime(G), PANELS = createPanels(G), PETS = createPets(G), COMP = createCompanion(G), ACH = createAchieve(G), DG = createDungeon(G), DEV = createDevTools(G);
 const C3 = createChapter3(G), C4 = createChapter4(G), MA = createMovement(G);
 Object.assign(G, { C4, MA, EQ, PANELS, DEV, PETS, COMP, DG, C3, ACH, npcs, herbs, chests, applyRealm, toTitle });
@@ -787,7 +793,7 @@ mountExtensions(G);
 const trib = createTribulation(G, value => { breaking = value; }, breakthrough);
 const { canBreak, openBreak, meditate } = trib;
 const OPEN_TALK = buildOpenTalk(G);
-Object.assign(window.__jt, { updatePlayer, MA, C4, trib, REALMS, GATES, C3, EQ, PANELS, OPEN_TALK, DEV, openDev: DEV.openDev, openBoard: PANELS.openBoard, openTreasury: PANELS.openTreasury, openAlchemy: PANELS.openAlchemy, PETS, COMP, ACH, DG, G });
+Object.assign(window.__jt, { curMap, updatePlayer, MA, C4, trib, REALMS, GATES, C3, EQ, PANELS, OPEN_TALK, DEV, openDev: DEV.openDev, openBoard: PANELS.openBoard, openTreasury: PANELS.openTreasury, openAlchemy: PANELS.openAlchemy, PETS, COMP, ACH, DG, G });
 switchMap("town");
 toTitle();
 requestAnimationFrame(frame);
