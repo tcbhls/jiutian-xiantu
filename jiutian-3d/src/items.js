@@ -1,9 +1,9 @@
 // 物品与行囊（对照文字版 data/items.js）：灵草 h / 矿 o / 妖丹 c / 丹药 d / 秘籍 b / 雅物 g / 线索与杂物 m。
 // 回春丹沿用 S.pot 计数（快捷栏），青灵草沿用 S.herb，其余放 S.bag = { 物品id: 数量 }。
 export const ITEMS = {
-  coldflower: { n: "寒灵花", cat: "h", tier: 3, svg: "jade", d: "云顶洞府所产，凝霜入药。可用于洞府炼丹。" },
+  coldflower: { n: "寒灵花", cat: "h", tier: 3, svg: "coldflower_ic", d: "云顶洞府所产，凝霜入药。可用于洞府炼丹。" },
   star_iron: { n: "星陨铁", cat: "o", tier: 5, svg: "star_iron", d: "天外奇铁，可锻破军仙剑、突破高阶身法。备两枚可在天工总炉重铸混元金箍棒。" },
-  ruyi_mat5: { n:"太古混元金精", cat:"o", tier:5, svg:"ember_gold", quest:true, d:"斩断三座血祭副阵眼，混元金精方得重聚。交石小锤可铸就鸿蒙·定海神珍。" },
+  ruyi_mat5: { n:"太古混元金精", cat:"o", tier:5, svg:"hongmeng_gold", quest:true, d:"斩断三座血祭副阵眼，混元金精方得重聚。交石小锤可铸就鸿蒙·定海神珍。" },
   ruyi_mat4: { n: "三千年地心火髓", cat: "o", tier: 4, svg: "heart_fire", quest: true, d: "赤焰裂谷深处，炎魔以此髓为心。炼成混元金箍棒不可或缺的地火真种。" },
   millennium_zhi: { n: "千年灵芝", cat: "h", tier: 4, svg: "lingzhi", d: "层云似的芝纹里凝着千年生机，可温养阿萤耗损的眼脉。" },
   shouyuan_dan: { n: "延寿灵丹", cat: "d", tier: 4, svg: "shouyuan_pill", d: "调和寿元的珍丹，亲手交给守火的炉婆婆，能补她三百年来被炉火灼去的生机。" },
@@ -77,7 +77,11 @@ const SVG_PATHS = {
   firefly_lamp:`<line x1="22" y1="10" x2="44" y2="10" stroke="#7a4e28" stroke-width="4" stroke-linecap="round"/><polygon points="24,18 40,18 46,36 38,50 26,50 18,36" fill="#2c6e60" stroke="#1c1816" stroke-width="3.5"/><circle cx="32" cy="34" r="9" fill="#ffe875"/><circle cx="49" cy="22" r="3" fill="#a8ff78"/>`,
   copper_cane:`<path d="M24,54 L34,20 C36,13 46,13 47,21 C48,27 41,30 38,26" fill="none" stroke="#c4562a" stroke-width="7" stroke-linecap="round"/><path d="M24,54 L34,20" stroke="#f3c167" stroke-width="3" stroke-dasharray="4 5"/><circle cx="44" cy="18" r="4.5" fill="#ff962e"/>`,
   spear_ic:  `<line x1="12" y1="52" x2="42" y2="22" stroke="#5a3426" stroke-width="6" stroke-linecap="round"/><path d="M36,24 C32,32 28,34 24,32" fill="none" stroke="#e03628" stroke-width="5" stroke-linecap="round"/><polygon points="54,10 45,27 37,19" fill="#eef4fa" stroke="#1c1816" stroke-width="3"/>`,
-  twin_blades:`<path d="M46,10 C54,22 44,40 24,50 L19,44 C34,34 42,20 46,10 Z" fill="#ffd89a" stroke="#1c1816" stroke-width="3.5"/><path d="M18,10 C10,22 20,40 40,50 L45,44 C30,34 22,20 18,10 Z" fill="#ff6a42" stroke="#1c1816" stroke-width="3.5"/>`
+  twin_blades:`<path d="M46,10 C54,22 44,40 24,50 L19,44 C34,34 42,20 46,10 Z" fill="#ffd89a" stroke="#1c1816" stroke-width="3.5"/><path d="M18,10 C10,22 20,40 40,50 L45,44 C30,34 22,20 18,10 Z" fill="#ff6a42" stroke="#1c1816" stroke-width="3.5"/>`,
+  qingyun_seal:`<rect x="13" y="34" width="38" height="20" rx="3" fill="#e6b84a" stroke="#1c1816" stroke-width="4"/><rect x="18" y="39" width="28" height="10" fill="#2c6e6a"/><polygon points="32,8 43,34 21,34" fill="#6ee8cb" stroke="#1c1816" stroke-width="3.5"/><polygon points="21,16 30,34 13,34" fill="#46bfa6" stroke="#1c1816" stroke-width="3"/><polygon points="43,16 51,34 34,34" fill="#46bfa6" stroke="#1c1816" stroke-width="3"/><circle cx="32" cy="18" r="3" fill="#fff7cc"/>`,
+  xuelian_ic:`<path d="M49,9 C57,21 47,39 24,49 L18,42 C36,32 43,19 49,9 Z" fill="#ff3e6c" stroke="#1c1816" stroke-width="3.5"/><path d="M46,14 C49,23 41,34 26,42" fill="none" stroke="#ffd878" stroke-width="2.5" stroke-linecap="round"/><polygon points="22,36 30,38 26,46 18,44" fill="#f0b84c" stroke="#1c1816" stroke-width="2.5"/><path d="M19,43 L11,53" stroke="#4a1628" stroke-width="6" stroke-linecap="round"/><circle cx="10" cy="54" r="3.5" fill="#ff4d7e" stroke="#1c1816" stroke-width="2"/>`,
+  hongmeng_gold:`<polygon points="32,6 50,18 54,40 32,56 10,40 14,18" fill="#6c2fc4" stroke="#1c1816" stroke-width="4"/><polygon points="32,12 45,22 42,42 22,42 19,22" fill="#c796ff"/><ellipse cx="32" cy="31" rx="22" ry="8" transform="rotate(-24 32 31)" fill="none" stroke="#ffe47a" stroke-width="3.2"/><circle cx="32" cy="30" r="6.5" fill="#fff8cc"/>`,
+  coldflower_ic:`<line x1="32" y1="36" x2="32" y2="56" stroke="#2d7a6e" stroke-width="4.5" stroke-linecap="round"/><polygon points="32,8 38,22 32,30 26,22" fill="#9cf2ff" stroke="#1c1816" stroke-width="3"/><polygon points="52,20 41,30 33,28 40,18" fill="#70d8ff" stroke="#1c1816" stroke-width="3"/><polygon points="12,20 24,18 31,28 23,30" fill="#70d8ff" stroke="#1c1816" stroke-width="3"/><polygon points="48,40 35,38 33,30 44,29" fill="#54bcf2" stroke="#1c1816" stroke-width="3"/><polygon points="16,40 20,29 31,30 29,38" fill="#54bcf2" stroke="#1c1816" stroke-width="3"/><circle cx="32" cy="29" r="5" fill="#ffffff"/>`
 };
 export function svgDataUrl(kind) {
   const body = SVG_PATHS[kind] || SVG_PATHS.jade;

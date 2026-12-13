@@ -115,14 +115,15 @@ export function createAbode(G) {
   function paint(h,pet) {
     const w=G.W;
     h.fields.forEach((f,i)=>{
-      const {soil,plant,flowers,halo}=w.beds[i], p=plot(f);
+      const bed=w.beds[i], {soil,plant,halo}=bed, p=plot(f);
       soil.visible=!!f.level; plant.visible=!!f.crop; halo.visible=!!p.ready;
-      if(!f.crop) return;
-      plant.scale.y=.23+p.progress*.88;
-      flowers.visible=p.progress>=.45; flowers.material.color.setHex(CROPS[f.crop].tint);
+      if(bed.setStage) bed.setStage(f.crop,p.progress,f.wet);
     });
-    const count=rack(G.S).length;
-    w.blades.forEach((m,i)=>{m.visible=i<count;});
+    const list=rack(G.S), rStage=Math.max(1,Math.min(6,Math.trunc(G.S.ruyi)||1));
+    w.blades.forEach((m,i)=>{
+      m.visible=i<list.length;
+      if(m.visible && m.userData?.setWeapon) m.userData.setWeapon(list[i],rStage);
+    });
     const tag=pet ? pet.sp+pet.stage : "";
     if (w.petTag!==tag) {
       disposeTree(w.guard?.root); w.petTag=tag;

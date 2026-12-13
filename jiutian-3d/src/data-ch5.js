@@ -2,8 +2,7 @@
 import { MOYUAN as M } from "./map-moyuan.js";
 
 export const NPCS5 = {
-  zfy: { map:"moyuan", n:"祝绯烟", tt:"血煞渊圣女", look:"ycs", x:M.saint[0], z:M.saint[1],
-    over:{robe:0x8e183a,robe2:0xe7615a,sash:0x461424,blade:0xff638b,ribbon:0xffac97,sheath:0x531829,mask:0xdce5ec},
+  zfy: { map:"moyuan", n:"祝绯烟", tt:"血煞渊圣女", look:"zfy", x:M.saint[0], z:M.saint[1],
     face:-.8, like:"cg", romance:1 }
 };
 export const COURT = [-6,-10.4];

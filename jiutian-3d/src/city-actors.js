@@ -2,6 +2,7 @@
 import { THREE, VB, makeActorMat, glowMat, LAYER_FX } from "./gfx.js";
 import { makeWolf, makeHumanoid } from "./actors.js";
 import { getCh4MeshGeo } from "./ch4-meshes.js";
+import { getCh5MeshGeo } from "./ch5-meshes.js";
 
 function attach(vb, parent, mat) {
   const part = vb.mesh(mat);
@@ -156,5 +157,99 @@ export function makeKuguGeneral() {
     eyeFire.layers.set(LAYER_FX);
     a.head.add(eyeFire);
   }
+  return a;
+}
+
+function attachSharedCh5Geo(geoName, parent, mat) {
+  const m = new THREE.Mesh(getCh5MeshGeo(geoName, false), mat);
+  m.castShadow = true;
+  m.userData.sil = true;
+  m.userData.sharedGeo = true;
+  parent.add(m);
+  return m;
+}
+
+function replaceHumanoidHeadCh5(a, geoName) {
+  const old = a.head.children[0];
+  if (old) {
+    a.head.remove(old);
+    old.traverse(n => { if (n.isMesh && !n.userData.sharedGeo) n.geometry?.dispose(); });
+  }
+  if (a.eyes) a.eyes.visible = false;
+  if (a.mouth) a.mouth.visible = false;
+  return attachSharedCh5Geo(geoName, a.head, a.mat);
+}
+
+/** 第五章屠阵台首领【屠阵魔将 · 厉沧】：Blender 5.3 血色龙鳞重甲 + 双角魔将铁箍苍发头 + 碎阵重血戟 */
+export function makeLicangBoss() {
+  const a = makeHumanoid("licang", {
+    big: 1.44,
+    robe: 0x341c28,
+    robe2: 0x9e3228,
+    sash: 0xd9a23b,
+    pants: 0x24141c,
+    armor: 0x641c26,
+    armorKind: "royal",
+    pauldron: 0x76222c,
+    cape: 0x38121b,
+    weapon: "spear",
+    special: "licang",
+    blade: 0xf25e40,
+    pose: "guard"
+  });
+  replaceHumanoidHeadCh5(a, "licangHead");
+  attachSharedCh5Geo("licangArmor", a.chest, a.mat);
+  for (const sx of [-1, 1]) {
+    const eyeGlow = new THREE.Mesh(new THREE.OctahedronGeometry(0.030, 0), glowMat(0xff5236, 0.96));
+    eyeGlow.position.set(sx * 0.082, 0.20, 0.185);
+    eyeGlow.layers.set(LAYER_FX);
+    a.head.add(eyeGlow);
+  }
+  const footAura = new THREE.Mesh(new THREE.RingGeometry(0.36, 0.50, 18), glowMat(0xff4c38, 0.52));
+  footAura.rotation.x = -Math.PI / 2;
+  footAura.position.y = 0.03;
+  footAura.layers.set(LAYER_FX);
+  a.body.add(footAura);
+  return a;
+}
+
+/** 第五章终极首领【魔渊之主 · 血影魔君】：九幽赤晶魔冠银发首 + 玄紫鎏金高领魔氅 + 背后自转九幽血莲金魔环与二阶段法相 */
+export function makeBloodLordBoss() {
+  const a = makeHumanoid("blood_lord", {
+    big: 1.64,
+    robe: 0x2c1226,
+    robe2: 0xd9a03b,
+    inner: 0x6e102e,
+    sash: 0xa41c42,
+    cape: 0x1e0b1a,
+    weapon: "saber",
+    special: "xuelian",
+    blade: 0xff5c86,
+    sheath: null,
+    pose: "ready"
+  });
+  replaceHumanoidHeadCh5(a, "bloodLordCrown");
+  attachSharedCh5Geo("bloodLordMantle", a.chest, a.mat);
+  for (const sx of [-1, 1]) {
+    const eyeGlow = new THREE.Mesh(new THREE.OctahedronGeometry(0.028, 0), glowMat(0xff2e58, 0.96));
+    eyeGlow.position.set(sx * 0.078, 0.205, 0.182);
+    eyeGlow.layers.set(LAYER_FX);
+    a.head.add(eyeGlow);
+  }
+  // 背后悬浮九幽血莲鎏金魔环 + 二阶段觉醒万魂血日外轮
+  const dharmaG = new THREE.Group();
+  dharmaG.position.set(0, 0.36, -0.24);
+  const wheel = attachSharedCh5Geo("bloodLordWheel", dharmaG, a.mat);
+  const halo = new THREE.Mesh(new THREE.RingGeometry(0.50, 0.62, 24), glowMat(0xffca62, 0.68));
+  halo.layers.set(LAYER_FX);
+  const phase2 = new THREE.Group();
+  const p2Ring = new THREE.Mesh(new THREE.RingGeometry(0.72, 0.94, 28), glowMat(0xff2a5a, 0.78));
+  const p2Torus = new THREE.Mesh(new THREE.TorusGeometry(0.84, 0.022, 6, 28), glowMat(0xffd86e, 0.88));
+  p2Ring.layers.set(LAYER_FX); p2Torus.layers.set(LAYER_FX);
+  phase2.add(p2Ring, p2Torus);
+  phase2.visible = false;
+  dharmaG.add(halo, phase2);
+  a.chest.add(dharmaG);
+  a.dharmaWheel = { g: dharmaG, wheel, halo, phase2 };
   return a;
 }

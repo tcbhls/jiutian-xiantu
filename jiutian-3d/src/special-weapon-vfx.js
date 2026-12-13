@@ -4,6 +4,7 @@ import { THREE, LAYER_FX, glowMat } from "./gfx.js";
 import { VFX_ASSETS } from "./fx.js";
 import { getV080MeshGeo } from "./special-weapon-meshes.js";
 import { getCh4MeshGeo } from "./ch4-meshes.js";
+import { getCh5MeshGeo } from "./ch5-meshes.js";
 import { getSwordBladeGeo, getPillarGeo, getVortexGeo, getCrescentWaveGeo, createLightningBoltGeo } from "./vfx-meshes.js";
 import { createFlowScrollMat, createLightningMat } from "./vfx-shaders.js";
 
@@ -81,7 +82,12 @@ export const SPECIAL_ICONS = {
   // 9. 凶兵·血影焚沙双刃（焚沙 / 双闪 / 沙暴）
   fensha_atk: mkSvg(`<path d="M102,16 C116,42 94,82 42,104 L30,90 C70,70 88,42 102,16 Z" fill="#ffe09c" stroke="#1c1816" stroke-width="6.5" stroke-linejoin="round"/><path d="M26,16 C12,42 34,82 86,104 L98,90 C58,70 40,42 26,16 Z" fill="#ff5e36" stroke="#1c1816" stroke-width="6.5" stroke-linejoin="round"/><circle cx="64" cy="68" r="9" fill="#fff6d6" stroke="#1c1816" stroke-width="4"/>`),
   fensha_q:   mkSvg(`<polyline points="20,104 98,74 30,44 108,18" fill="none" stroke="#1c1816" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/><polyline points="20,104 98,74 30,44 108,18" fill="none" stroke="#ff683b" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><polyline points="20,104 98,74 30,44 108,18" fill="none" stroke="#ffe59e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`),
-  fensha_e:   mkSvg(`<path d="M22,30 Q64,14 106,30 Q84,48 42,44 Q98,58 96,74 Q54,84 36,78 Q82,92 74,108 Q54,116 46,104" fill="none" stroke="#1c1816" stroke-width="16" stroke-linecap="round"/><path d="M22,30 Q64,14 106,30 Q84,48 42,44 Q98,58 96,74 Q54,84 36,78 Q82,92 74,108" fill="none" stroke="#ff6a38" stroke-width="9" stroke-linecap="round"/><path d="M32,30 Q64,20 96,30 M46,60 Q72,56 88,68" fill="none" stroke="#ffe599" stroke-width="4" stroke-linecap="round"/>`)
+  fensha_e:   mkSvg(`<path d="M22,30 Q64,14 106,30 Q84,48 42,44 Q98,58 96,74 Q54,84 36,78 Q82,92 74,108 Q54,116 46,104" fill="none" stroke="#1c1816" stroke-width="16" stroke-linecap="round"/><path d="M22,30 Q64,14 106,30 Q84,48 42,44 Q98,58 96,74 Q54,84 36,78 Q82,92 74,108" fill="none" stroke="#ff6a38" stroke-width="9" stroke-linecap="round"/><path d="M32,30 Q64,20 96,30 M46,60 Q72,56 88,68" fill="none" stroke="#ffe599" stroke-width="4" stroke-linecap="round"/>`),
+
+  // 10. 魔兵·绯烟血莲刃（绯烟 / 分莲 / 涅槃）
+  xuelian_atk: mkSvg(`<path d="M18,108 L36,90" stroke="#1c1816" stroke-width="14" stroke-linecap="round"/><path d="M18,108 L36,90" stroke="#52162c" stroke-width="7" stroke-linecap="round"/><polygon points="28,78 46,74 54,82 50,100" fill="#f0b84c" stroke="#1c1816" stroke-width="5" stroke-linejoin="round"/><path d="M104,14 C118,38 96,78 48,96 L38,84 C78,66 90,38 104,14 Z" fill="#ff3668" stroke="#1c1816" stroke-width="6.5" stroke-linejoin="round"/><path d="M98,24 C104,42 86,68 50,84" fill="none" stroke="#ffe28a" stroke-width="4" stroke-linecap="round"/><circle cx="28" cy="40" r="6" fill="#ff6e96" stroke="#1c1816" stroke-width="3"/>`),
+  xuelian_q:   mkSvg(`<path d="M18,22 C54,32 88,66 110,106" fill="none" stroke="#1c1816" stroke-width="15" stroke-linecap="round"/><path d="M18,22 C54,32 88,66 110,106" fill="none" stroke="#ff3868" stroke-width="8" stroke-linecap="round"/><path d="M110,22 C74,32 40,66 18,106" fill="none" stroke="#1c1816" stroke-width="15" stroke-linecap="round"/><path d="M110,22 C74,32 40,66 18,106" fill="none" stroke="#ffd86e" stroke-width="7" stroke-linecap="round"/><polygon points="64,36 74,56 64,74 54,56" fill="#ff5c8a" stroke="#1c1816" stroke-width="4.5"/><circle cx="64" cy="56" r="6" fill="#fff7d6"/>`),
+  xuelian_e:   mkSvg(`<ellipse cx="64" cy="98" rx="46" ry="14" fill="#3a1024" stroke="#1c1816" stroke-width="6"/><polygon points="64,16 80,54 64,92 48,54" fill="#ff2e62" stroke="#1c1816" stroke-width="5.5" stroke-linejoin="round"/><polygon points="26,38 56,58 50,92 22,74" fill="#e82458" stroke="#1c1816" stroke-width="5" stroke-linejoin="round"/><polygon points="102,38 106,74 78,92 72,58" fill="#e82458" stroke="#1c1816" stroke-width="5" stroke-linejoin="round"/><polygon points="42,26 60,52 44,78 30,52" fill="#ff78a2" stroke="#1c1816" stroke-width="4"/><polygon points="86,26 98,52 84,78 68,52" fill="#ff78a2" stroke="#1c1816" stroke-width="4"/><circle cx="64" cy="64" r="10" fill="#ffe47a" stroke="#1c1816" stroke-width="4"/>`)
 };
 
 /* ============================================================================
@@ -744,6 +750,79 @@ export const DEFAULT_SPECIAL_VFX = {
           grp.scale.set(0.92 + 0.08 * Math.sin(k * 20), fade, 0.92 + 0.08 * Math.sin(k * 20));
         }
       });
+    }
+  },
+
+  /** 10. 魔兵·绯烟血莲刃：四式血蝶花瓣弧光 & 终式立体血莲绽爆 / Q 绯烟·分莲交剪双刃 / E 血莲·涅槃巨型立体血玉红莲噬魂 */
+  sb_xuelian({ fx, action, index, face, origin, target }) {
+    const dx = Math.sin(face), dz = Math.cos(face);
+    const spawnBloom = (bx, by, bz, scale0, life) => {
+      const bMat = glowMat(0xffffff, 0.92); bMat.vertexColors = true;
+      const lotus = new THREE.Mesh(getCh5MeshGeo("xuelianBloom", false), bMat);
+      lotus.userData.sharedGeo = true; lotus.layers.set(LAYER_FX);
+      lotus.position.set(bx, by + 0.04, bz);
+      fx.spawnMesh(lotus, {
+        life, disposeGeo: false,
+        update: (_, k) => {
+          const open = 0.55 + Math.sin(Math.min(1, k * 2.4) * Math.PI * 0.5) * 0.68;
+          lotus.scale.set(scale0 * open, scale0 * (0.78 + 0.36 * k), scale0 * open);
+          lotus.rotation.y = face + k * 2.8;
+          bMat.opacity = 0.92 * Math.min(1, (1 - k) * 2.4);
+        }
+      });
+    };
+    if (action === "attack") {
+      fx.burst(origin.x + dx * 1.4, origin.y + 0.95, origin.z + dz * 1.4, index === 3 ? 16 : 8, {
+        color: [0xff3a6c, 0xff9ec0, 0xffe07a], glow: 1, speed: 3.6, life: 0.36, size: 0.10, grav: 2.2
+      });
+      if (index === 2 || index === 3) {
+        const wave = new THREE.Mesh(getCrescentWaveGeo({ radius: 1.55 + index * 0.18, tube: 0.11 }), glowMat(index === 3 ? 0xff3d72 : 0xff88b0, 0.9));
+        wave.userData.sharedGeo = true; wave.layers.set(LAYER_FX);
+        wave.position.set(origin.x + dx * 1.35, origin.y + 0.98, origin.z + dz * 1.35);
+        wave.rotation.set(Math.PI / 2 + (index === 3 ? 0.32 : 0.08), 0, -face);
+        fx.spawnMesh(wave, { life: 0.32, disposeGeo: false, update: (_, k) => { wave.scale.setScalar(0.9 + k * 0.65); wave.material.opacity = 0.9 * (1 - k); } });
+      }
+      if (index === 3) {
+        const gy = fx.groundH(target.x, target.z);
+        spawnBloom(target.x, gy, target.z, 1.05, 0.44);
+        fx.flashLight(target.x, gy + 1.2, target.z, 0xff467a, 5.8, 8, 0.32);
+      }
+    } else if (action === "q") {
+      // Q《绯烟·分莲》：八米赤晶鎏金交剪双刃 + 前方立体血莲裂绽
+      const mx = origin.x + dx * 2.8, mz = origin.z + dz * 2.8, my = fx.groundH(mx, mz);
+      for (const s of [-1, 1]) {
+        const scissor = new THREE.Mesh(getCrescentWaveGeo({ radius: 1.9, tube: 0.12 }), glowMat(s > 0 ? 0xff3668 : 0xffe078, 0.92));
+        scissor.userData.sharedGeo = true; scissor.layers.set(LAYER_FX);
+        scissor.position.set(origin.x + dx * 1.6, origin.y + 1.02, origin.z + dz * 1.6);
+        scissor.rotation.set(0.28, face, s * 0.76);
+        fx.spawnMesh(scissor, {
+          life: 0.36, disposeGeo: false,
+          update: (_, k) => {
+            scissor.position.x = origin.x + dx * (1.6 + k * 4.6);
+            scissor.position.z = origin.z + dz * (1.6 + k * 4.6);
+            scissor.scale.setScalar(0.95 + k * 0.5);
+            scissor.material.opacity = 0.92 * (1 - k);
+          }
+        });
+      }
+      spawnBloom(mx, my, mz, 1.18, 0.46);
+    } else if (action === "e") {
+      // E《血莲·涅槃》：阵心盛放巨型立体赤晶血玉红莲 + 噬魂血珠飞旋升腾
+      const gy = fx.groundH(target.x, target.z);
+      spawnBloom(target.x, gy, target.z, 1.92, 1.16);
+      const ringMat = glowMat(0xffe07a, 0.84);
+      const goldHalo = new THREE.Mesh(new THREE.TorusGeometry(2.35, 0.045, 6, 32), ringMat);
+      goldHalo.rotation.x = Math.PI / 2; goldHalo.position.set(target.x, gy + 0.16, target.z);
+      goldHalo.layers.set(LAYER_FX);
+      fx.spawnMesh(goldHalo, {
+        life: 1.14, disposeGeo: true,
+        update: (_, k) => {
+          goldHalo.rotation.z = k * 5.6;
+          goldHalo.scale.setScalar(0.82 + Math.sin(k * Math.PI) * 0.42);
+          ringMat.opacity = 0.84 * Math.min(1, (1 - k) * 2.5);
+        }
+      });
+      fx.flashLight(target.x, gy + 1.6, target.z, 0xff3b6e, 7.5, 11, 0.65);
     }
   }
 };

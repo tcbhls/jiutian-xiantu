@@ -6,6 +6,7 @@ import { addQy, relOf, STAGES } from "./relation.js";
 import { record, owns, clamp } from "./runtime.js";
 import { timeOf } from "./daytime.js";
 import { portraitUrl } from "./portrait.js";
+import { BOND_ICONS } from "./companion-bond.js";
 
 const BAN = new Set(["sxc","yd"]);
 const names = ["清水·点到为止","微醺·半遮半掩","浓情·不加删节"];
@@ -196,7 +197,7 @@ export function createRedDust(G) {
       if (!d.tokens[id]) body+=add("互赠信物 · 倾心 / 好感60",()=>token(id),stage(id)<2 || !(S().fav[id]>=60));
       if (!isPartner(id)) body+=add("结为道侣 · 定情 / 好感90",()=>marry(id),!pledged(id) || !(S().fav[id]>=90));
       if (G.COMP.canInvite(id) && S().comp!==id) body+=add("邀她同游",()=>{ G.COMP.invite(id); detail(id); });
-      if (isPartner(id)) body+="<p><small>好感满 150 同游时合击 · "+person.joint+"</small></p>";
+      if (isPartner(id)) body+='<p><small>'+(BOND_ICONS[id] ? '<img width="22" height="22" style="vertical-align:middle;margin-right:.35em" src="'+BOND_ICONS[id]+'" alt="">' : '')+"好感满 150 同游时合击 · "+person.joint+"</small></p>";
       for (const kind of ["闲情","佳期"]) {
         body+="<p><b>"+(kind==="闲情" ? "闲情雅趣" : "良辰佳期")+"</b></p>";
         for (const [key,a] of Object.entries(ACTIVITIES)) if (a.kind===kind) {

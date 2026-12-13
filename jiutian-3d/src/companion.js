@@ -18,7 +18,7 @@ export const COMPANIONS = {
   lsn: { n:"柳三娘", look:"lsn", atk:.41, blade:0xffc564, joint:{ n:"柳氏连环阵诀" } },
   jsh: { n:"纪霜", look:"jsh", atk:.37, blade:0x83f4b6, joint:{ n:"丹心济世诀" } },
   jxm: { n:"季小满", look:"jxm", atk:.47, blade:0x86c9ff, joint:{ n:"双剑合璧·霜天" } },
-  zfy: { n:"祝绯烟", look:"ycs", atk:.46, blade:0xff638b, joint:{ n:"血莲同命诀" } }
+  zfy: { n:"祝绯烟", look:"zfy", atk:.46, blade:0xff638b, joint:{ n:"血莲同命诀" } }
 };
 
 export function createCompanion(G) {
@@ -54,8 +54,7 @@ function createUnit(G,reinforcement) {
   function spawn() {
     despawn(); const c = info(); if (!c) return;
     const id = current(), look = id==="zdc" ? c.look : G.RD?.info(id)?.look || c.look;
-    const a = makeHumanoid(id==="zfy" && look==="zfy" ? c.look : look, id==="zfy" ?
-      {robe:0x8e183a,robe2:0xe7615a,sash:0x461424,blade:c.blade,ribbon:0xffac97,sheath:0x531829} : undefined);
+    const a = makeHumanoid(look);
     G.gfx.scene.add(a.root);
     const sw = makeFlyingSword(c.blade); a.root.add(sw); sw.visible = false;
     ent = { id,c,a,sw,side:reinforcement?-1:1,goal:{},cd:1,castCd:3,bond:null,atkI:-1,atkT:0,hit:false };

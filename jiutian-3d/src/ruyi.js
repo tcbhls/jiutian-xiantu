@@ -148,34 +148,34 @@ export function spawnGiantRod(G, opts) {
   const g = new THREE.Group();
 
   // 1. 实心精雕顶点色巨棒芯（含朱红棒胎、立体五字金篆、多层云雷盘龙/凤翅紧箍与莲瓣顶珠，参与像素描边）
+  const isHm = stg >= 6;
   const coreGeo = buildGiantRuyiCoreGeo(len, radius * 0.9, stg);
   const coreMat = makeActorMat();
-  coreMat.emissive.setHex(stg >= 4 ? 0x421208 : 0x2e0c06);
+  coreMat.emissive.setHex(isHm ? 0x321258 : stg >= 4 ? 0x421208 : 0x2e0c06);
   const core = new THREE.Mesh(coreGeo, coreMat);
   core.castShadow = true;
 
-  // 2. 外层半透明璀璨金霞罡气包衣（包裹棒身与两端龙凤金箍，昼夜皆有神兵辉光且不糊掉内部浮雕）
+  // 2. 外层半透明璀璨金霞/鸿蒙紫金罡气包衣（包裹棒身与两端龙凤金箍，昼夜皆有神兵辉光且不糊掉内部浮雕）
   const auraGeo = new VB()
-    .cyl(0, 0, len * 0.5, radius * 1.06, radius * 1.02, len * 0.96, 0xffbe42, 10, Math.PI / 2, 0, 0)
+    .cyl(0, 0, len * 0.5, radius * 1.06, radius * 1.02, len * 0.96, isHm ? 0xb47aff : 0xffbe42, 10, Math.PI / 2, 0, 0)
     .cyl(0, 0, radius * 2.6, radius * 1.52, radius * 1.46, radius * 3.6, 0xffe270, 12, Math.PI / 2, 0, 0)
     .cyl(0, 0, len - radius * 3.2, radius * 1.58, radius * 1.66, radius * 4.8, 0xfff098, 12, Math.PI / 2, 0, 0).geo();
-  const auraMat = glowMat(stg >= 4 ? 0xffe47a : 0xffcf52, 0.48);
+  const auraMat = glowMat(isHm ? 0xd9adff : stg >= 4 ? 0xffe47a : 0xffcf52, 0.48);
   const aura = new THREE.Mesh(auraGeo, auraMat);
   aura.layers.set(LAYER_FX);
   g.add(core, aura);
 
-  // 3. 三道沿巨棒高速推进/盘旋的金霞破空气浪环 + 棒首破风金芒激波环
+  // 3. 沿巨棒高速推进/盘旋的破空气浪环（六阶鸿蒙升级为九环紫金律动！）+ 棒首破风金芒激波环
   const rings = [];
-
-  for (let i = 0; i < 3; i++) {
-    const rgGeo = new THREE.TorusGeometry(radius * (1.85 + i * 0.28), radius * 0.13, 6, 18);
-    const rgMat = glowMat(i === 2 && stg >= 4 ? 0xff9436 : 0xffe884, 0.84);
+  const ringCount = isHm ? 5 : 3;
+  for (let i = 0; i < ringCount; i++) {
+    const rgGeo = new THREE.TorusGeometry(radius * (1.82 + (i % 3) * 0.28), radius * 0.13, 6, 18);
+    const rgMat = glowMat(isHm ? (i % 2 ? 0xc796ff : 0xffe884) : (i === 2 && stg >= 4 ? 0xff9436 : 0xffe884), 0.86);
     const rg = new THREE.Mesh(rgGeo, rgMat);
     rg.layers.set(LAYER_FX);
-    rg.position.z = len * (0.18 + i * 0.28);
+    rg.position.z = len * (0.14 + i * (0.72 / Math.max(1, ringCount - 1)));
     g.add(rg);
     rings.push(rg);
-
   }
   const tipShockGeo = new THREE.RingGeometry(radius * 1.25, radius * 2.75, 18);
   const tipShockMat = glowMat(0xfff6b8, 0.88);

@@ -1,7 +1,8 @@
 // 血煞魔渊：南入北出主脊，西行寻柳氏遗址，东行破三座副阵。三排石梁横贯双涧。
-import { THREE, VB, glowMat, LAYER_FX } from "./gfx.js";
+import { THREE, VB, vcMat, glowMat, LAYER_FX } from "./gfx.js";
 import { cityMap, halo, dial } from "./city-kit.js";
 import { sstep, hash, rock } from "./kit.js";
+import { getCh5MeshGeo } from "./ch5-meshes.js";
 
 export const MOYUAN = {
   bones:[-14,6], echo:[-15,1], duel:[-14,-6],
@@ -59,9 +60,10 @@ function ravines(W,stone,glow) {
     for(let z=-16.75;z<14;z+=.5) {
       if(crossing(z)) continue;
       const x=fissure(s,z);
-      bed.box(x,-.16,z,2.83,.08,.58,0xa42847);
+      bed.box(x,-.16,z,2.83,.08,.58,0xa42847).box(x,-.11,z,1.15,.05,.52,0xe83b64);
       for(const k of [-1,1]) {
         rim.box(x+1.47*k,.03,z,.32,.18,.53,0x2d2236);
+        if(Math.round(z*2)%3===0) rim.cone(x+1.38*k,-.12,z,.22,.62,0x22182b,5,z);
         glow.box(x+1.33*k,.088,z,.05,.06,.53,0xff536a);
       }
       if(Math.round(z*4)%7===0) W.smoke.push([x,.04,z]);
@@ -72,14 +74,27 @@ function ravines(W,stone,glow) {
       for(const k of [-1,1]) {
         stone.box(x,.16,z+1.51*k,4.85,.23,.19,0x352a3d);
         for(const side of [-1,1]) {
-          stone.boxB(x+side*2.22,0,z+1.51*k,.4,.59,.4,0x50394e);
-          glow.box(x+side*2.22,.61,z+1.51*k,.28,.09,.28,0xffaa74);
+          stone.boxB(x+side*2.22,0,z+1.51*k,.4,.68,.4,0x50394e).cone(x+side*2.22,.82,z+1.51*k,.24,.28,0x2c2033,4);
+          glow.box(x+side*2.22,.61,z+1.51*k,.30,.10,.30,0xffaa74);
         }
       }
     }
   }
   const flow=bed.mesh(new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.93}),false);
-  flow.layers.set(LAYER_FX);W.group.add(flow,rim.mesh());W.anim.push(t=>{flow.position.y=.05*Math.sin(t*1.72);});
+  flow.layers.set(LAYER_FX);W.group.add(flow,rim.mesh());
+  // 裂谷深渊翻涌暗红血雾云团（挂 LAYER_FX，零碰撞遮挡）
+  const chasmMistMat=glowMat(0xd62456,.11);
+  for(let i=0;i<10;i++) {
+    const s=i%2?1:-1, mz=-14.5+(i>>1)*6.4;
+    if(crossing(mz)) continue;
+    const mx=fissure(s,mz);
+    const puff=new THREE.Mesh(new THREE.SphereGeometry(1,8,5),chasmMistMat);
+    puff.scale.set(1.55,.52,2.35); puff.layers.set(LAYER_FX);
+    puff.position.set(mx,-.02,mz);
+    W.group.add(puff);
+    W.anim.push(t=>{ puff.position.y=-.04+.14*Math.sin(t*1.3+i*1.1); });
+  }
+  W.anim.push(t=>{flow.position.y=.05*Math.sin(t*1.72);});
 }
 
 function ruins({W,stone,glow,circle,obstacle,label,R}) {
@@ -100,6 +115,17 @@ function ruins({W,stone,glow,circle,obstacle,label,R}) {
   }
   stone.box(-19.1,1.45,4.2,.34,.42,6,0x27202f,.59).box(-18.5,.37,6.5,1,.7,1.5,0x392530);
   obstacle(-19,4.3,.9,4.35);
+  // 柳氏旧阵堂标志性地标：Blender 5.3 精雕【朝东半扇琉璃焦门】（刻柳衡三道叩门青痕）+ 半透明黑红琉璃熔渣簇
+  const doorMesh=new THREE.Mesh(getCh5MeshGeo("moyuanCharredDoor",false),vcMat);
+  doorMesh.userData.sharedGeo=true; doorMesh.castShadow=true; doorMesh.receiveShadow=true;
+  doorMesh.position.set(-16.15,0,6.0);
+  W.group.add(doorMesh);
+  const slagVB=new VB();
+  for(const [sx,sz,sr,sc] of [[-15.4,7.3,.32,0xb8244a],[-15.7,4.7,.28,0x8a1c3c],[-12.9,7.1,.24,0xd6365e],[-16.6,2.2,.34,0x9e2042]]) {
+    slagVB.cone(sx,sr*.8,sz,sr*.72,sr*1.7,sc,5,sx*1.7);
+  }
+  const slagMesh=slagVB.mesh(new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.68}),false);
+  slagMesh.layers.set(LAYER_FX); W.group.add(slagMesh);
   stone.cyl(-14,.095,6,.8,.83,.13,0x25253b,8);
   for(let i=0;i<4;i++) stone.box(-14,.18,5.78+.12*i,.72-.07*i,.09,.073,0xf1dbb2,0,.1+i*.075);
   stone.blob(-14.46,.23,6.02,.18,0xd9c59d,.8);
@@ -123,13 +149,32 @@ function paint(env) {
     circle(x,21.8,.41);
     lights.push([x,3.72,22.42,0xff734e]);
   }
-  stone.box(0,4.37,21.8,6.6,.39,.65,0x4a263e);
+  stone.box(0,4.37,21.8,6.6,.39,.65,0x4a263e).box(0,4.88,21.8,5.4,.28,.82,0x2e1a2c);
+  // 断魂关沧桑古界碑（立于祝绯烟侧后方，刻朱砂镇渊古篆与锁魂铁链）
+  stone.boxB(2.55,0,18.55,.92,.28,.54,0x3a2a3c).boxB(2.55,.26,18.55,.68,2.15,.26,0x2b2030)
+    .cone(2.55,2.56,18.55,.44,.36,0x3d2638,4,Math.PI/4);
+  glow.box(2.55,1.42,18.40,.10,1.24,.04,0xff486a).box(2.55,1.88,18.40,.28,.07,.04,0xffa86a);
+  circle(2.55,18.55,.38);
   for(let i=0;i<6;i++) {
     const z=-16.9-i*.58;
     stone.box(0,groundH(0,z),z,7.42,.135,.57,i%2 ? 0x66505a:0x593d48);
   }
   label(0,-18.5,"血雾祭坛"); label(0,-23.7,"血祭母阵眼",3.5);
   W.core=sigil(W,...MOYUAN.core,3.3,0xff3671,36);
+  // 北端血雾母祭坛天幕奇观：Blender 5.3 精雕【倒悬青云七十二峰山河图】（随母阵眼破灭同步隐退）
+  const invMat=glowMat(0xffffff,.82); invMat.vertexColors=true;
+  const invPeaks=new THREE.Mesh(getCh5MeshGeo("moyuanInvertedPeaks",false),invMat);
+  invPeaks.userData.sharedGeo=true; invPeaks.layers.set(LAYER_FX);
+  invPeaks.position.set(0,3.95,0);
+  const bloodBeam=new THREE.Mesh(new THREE.CylinderGeometry(.18,1.35,3.7,12,1,true),glowMat(0xff2e62,.24));
+  bloodBeam.position.set(0,1.95,0); bloodBeam.layers.set(LAYER_FX);
+  W.core.add(invPeaks,bloodBeam);
+  W.anim.push(t=>{
+    if(!W.core.visible) return;
+    invPeaks.rotation.y=-t*.24;
+    invPeaks.position.y=3.92+.14*Math.sin(t*1.5);
+    bloodBeam.material.opacity=.18+.09*Math.sin(t*2.6);
+  });
   const fog=glowMat(0xcf2259,.09);
   for(let i=0;i<12;i++) {
     const angle=i*TAU/12, x=5.53*Math.sin(angle),z=-23+5.4*Math.cos(angle);
@@ -145,11 +190,49 @@ function paint(env) {
   W.seals=MOYUAN.seals.map(([x,z],i)=>{
     label(x,z,["副阵 · 引魂","副阵 · 聚煞","副阵 · 燃血"][i],2.15);
     stone.cyl(x,.02,z,1.81,1.95,.08,0x342439,12);
-    const g=sigil(W,x,z,1.64,0xff4b5a,18);
+    const g=sigil(W,x,z,1.64,[0xff4b5a,0xc864ff,0x58e4ff][i],18);
     for(let k=0;k<3;k++){
       const a=k*TAU/3,u=x+2.42*Math.sin(a),v=z+2.42*Math.cos(a);
       stone.cone(u,.62,v,.38,1.25,0x271e30,5);
-      glow.blob(u,1.33,v,.12,0xff805e,.83);
+      glow.blob(u,1.33,v,.12,[0xff685e,0xd67aff,0x7af0ff][i],.83);
+    }
+    if(i===0) {
+      // ① 引魂血铃台：青铜悬铃木牌架 + 三枚随阴风摇曳的赤金引魂血铃
+      const bz=z+2.18;
+      stone.boxB(x-.95,0,bz,.22,2.45,.22,0x3b2634).boxB(x+.95,0,bz,.22,2.45,.22,0x3b2634)
+        .box(x,2.38,bz,2.35,.20,.26,0x5c3842);
+      const bells=new THREE.Group();
+      for(const bx of [-.56,0,.56]) {
+        const b=new VB().box(bx,-.16,0,.04,.32,.04,0xc89a42)
+          .cyl(bx,-.38,0,.11,.18,.28,0xd92648,8).blob(bx,-.54,0,.055,0xffe07a,1).mesh(glowMat(0xffffff,.92),false);
+        b.material.vertexColors=true; b.layers.set(LAYER_FX);
+        bells.add(b);
+      }
+      bells.position.set(0,2.11,bz-z); g.add(bells);
+      W.anim.push(t=>{ if(g.visible) bells.rotation.x=Math.sin(t*2.8)*.18; });
+    } else if(i===1) {
+      // ② 聚煞古镜台：黑曜托镜兽座 + 幽紫阴煞古铜魔镜与盘旋黑煞气环
+      const mx=x+2.18;
+      stone.boxB(mx,0,z,.88,.62,.52,0x261c32).cyl(mx,1.38,z,.76,.76,.12,0x8c6c3c,14,0,0,Math.PI/2);
+      const mirrorFace=new THREE.Mesh(new THREE.CircleGeometry(.62,16),glowMat(0xb858ff,.76));
+      mirrorFace.rotation.y=-Math.PI/2; mirrorFace.position.set(2.10,1.28,0); mirrorFace.layers.set(LAYER_FX);
+      const miasma=new THREE.Mesh(new THREE.TorusGeometry(.96,.045,6,20),glowMat(0xd46eff,.68));
+      miasma.rotation.y=Math.PI/2; miasma.position.set(2.10,1.28,0); miasma.layers.set(LAYER_FX);
+      g.add(mirrorFace,miasma);
+      W.anim.push(t=>{ if(g.visible) miasma.rotation.z=t*2.2; });
+    } else {
+      // ③ 燃血冰魄台：赤红燃血火脉槽环抱中央悬浮半冰半火的【玄冰血魄晶柱】
+      for(let k=0;k<3;k++) {
+        const a=k*TAU/3+.52;
+        glow.box(x+Math.sin(a)*1.15,.08,z+Math.cos(a)*1.15,.14,.05,1.45,0xff3a5e,0,a);
+      }
+      const spire=new VB()
+        .cone(0,.95,0,.38,1.45,0x66ebff,6)
+        .cone(.22,.65,.14,.20,.92,0xff3666,5,.2,0,-.22)
+        .cone(-.22,.68,-.12,.19,.88,0xff3666,5,-.18,0,.24).mesh(glowMat(0xffffff,.88),false);
+      spire.material.vertexColors=true; spire.layers.set(LAYER_FX);
+      g.add(spire);
+      W.anim.push(t=>{ if(g.visible) { spire.rotation.y=t*1.1; spire.position.y=.18+.10*Math.sin(t*2.4); } });
     }
     return g;
   });

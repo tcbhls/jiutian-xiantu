@@ -173,6 +173,17 @@ export function applyWeaponIdlePose(p, A, T, armed) {
     return true;
   }
 
+  // 9.5 魔兵 · 绯烟血莲刃：魔道圣女妖异轻灵正手架势（微侧腰肢，右手正手斜擎血玉莲刃于右前外侧，左手胸颊侧拈血莲花印）
+  if (L.special === "xuelian" || L.atkStyle === "sb_xuelian") {
+    p.by = -0.025 + Math.sin(T * 2.4) * 0.014;
+    p.tw = -0.34; p.brz = 0.035;
+    p.lhx = -0.20; p.lk = 0.26; p.rhx = 0.16; p.rk = 0.18;
+    p.rsx = -0.46 + breath * 0.025; p.rsy = 0.44; p.rsz = 0.34; p.rex = -0.52;
+    p.wx = 0.48; p.wy = 0.16; p.wz = -0.18;
+    p.lsx = -1.04 + breath * 0.03; p.lsz = 0.16; p.lex = -1.32; p.lez = 0.68;
+    return true;
+  }
+
   // 10. 单手阔刀（砍山刀 / 赤铜战刀）：沉膝微侧身，右手正手提刀护于右胁前外侧，左手张掌护胸
   if (L.weapon === "saber") {
     p.by = -0.05; p.tw = -0.28;
@@ -196,6 +207,13 @@ export function applyWeaponIdlePose(p, A, T, armed) {
       p.rsx = -0.48 + breath * 0.02; p.rsy = 0.24; p.rsz = 0.46; p.rex = -0.74;
       p.wx = 0.06; p.wy = 0.14; p.wz = 0.12;
       p.lsx = -0.66; p.lsz = -0.20; p.lex = -1.04; p.lez = 0.38;
+    } else if (stg >= 6) {
+      // 六阶鸿蒙真身架势：气息渊渟岳峙，右手九环紫金神珍斜擎肩侧吞吐星霞，左手胸前立太古定海法印
+      p.by = -0.02 + Math.sin(T * 2.4) * 0.016;
+      p.tw = -0.30; p.lhx = -0.22; p.lk = 0.28; p.rhx = 0.16; p.rk = 0.20;
+      p.rsx = -0.68 + breath * 0.03; p.rsy = 0.28; p.rsz = 0.50; p.rex = -0.74;
+      p.wx = 0.10; p.wy = 0.16; p.wz = 0.20;
+      p.lsx = -0.88 + breath * 0.025; p.lsz = 0.14; p.lex = -1.32; p.lez = 0.62;
     } else if (stg >= 5) {
       // 五阶混元大圣架势：傲立微蹲，右手金箍棒斜擎肩外侧流火吞吐，左手胸前单掌立佛道混元印
       p.by = -0.045; p.tw = -0.28; p.lhx = -0.24; p.lk = 0.32; p.rhx = 0.18; p.rk = 0.22;
@@ -278,6 +296,11 @@ export function applyWeaponMovePose(q, A, sp, sw, holding) {
     q.rsx = 0.24 + sw * 0.06; q.rsy = 1.84; q.rsz = 0.38; q.rex = -0.24;
     q.wx = 0.42; q.wy = 0.12; q.wz = -0.22;
     q.lsx = -0.44; q.lsy = -0.42; q.lsz = 0.72; q.lex = -0.62; q.lez = 0.36;
+  } else if (L.special === "xuelian" || L.atkStyle === "sb_xuelian") {
+    // 魔兵·绯烟血莲刃：翩若惊鸿掠影疾奔（右手正手向身体右后外侧舒展平曳血玉弯刃，左广袖胸前拂风，100% 正手绝不反握！）
+    q.rsx = 0.22 + sw * 0.10; q.rsy = 1.82; q.rsz = 0.44; q.rex = -0.36;
+    q.wx = 0.36; q.wy = 0.14; q.wz = -0.14;
+    q.lsx = -0.82 - sw * 0.28; q.lsz = 0.14; q.lex = -1.16; q.lez = 0.52;
   } else if (L.weapon === "saber") {
     // 单手阔刀：右手正手提刀于右胯外前侧前倾疾冲
     q.rsx = -0.08 + sw * 0.12; q.rsy = 1.18; q.rsz = 0.36; q.rex = -0.48;
@@ -438,6 +461,57 @@ export function driveWeaponAttack(p, attack, A) {
   const out = { wScaleX: 1, wScaleZ: 1, wPosZ: 0 };
   // 攻击瞬间解除悬浮灵杖待机偏移，交由手掌紧握发招
   A._wFloat = null;
+
+  // 魔兵·绯烟血莲刃专属四式「血蝶旋舞」全身武打关键帧（轻灵诡魅，独立于旧剑法与碧海剑舞，100% 正手握持）
+  if (L.special === "xuelian" || L.atkStyle === "sb_xuelian") {
+    const idx = attack.i || 0;
+    const s = snap;
+    if (idx === 0) {
+      // 第 1 式【绯蝶掠影】：交叉垫步拧腰，右手正手由右后向左前下方划出凄美新月血弧，左广袖向后舒展如蝶翼
+      p.shiftZ = 0.28 * s * rk; p.by = (-0.06 * wind - 0.04 * s) * rk;
+      p.rhx = lerp(0.22, -0.62, s) * rk; p.rk = 0.50;
+      p.lhx = lerp(-0.20, 0.50, s) * rk; p.lk = 0.20;
+      p.tw = lerp(-0.82 * wind, 0.96, s) * rk; p.lean = 0.22 * s * rk; p.brz = 0.14 * s * rk;
+      p.rsx = (s > 0 ? lerp(-1.86, -0.58, s) : lerp(-0.46, -1.86, wind)) * rk;
+      p.rsy = lerp(0.52, -0.48, s) * rk; p.rsz = lerp(0.76, -0.24, s) * rk; p.rex = -0.18;
+      p.wx = lerp(0.28, 0.54, s); p.wy = 0.16; p.wz = lerp(-0.26, 0.88, s);
+      p.lsx = lerp(-0.92, 0.88, s) * rk; p.lsz = -0.66; p.lex = -0.22;
+    } else if (idx === 1) {
+      // 第 2 式【红莲倒卷】：柔腰微仰侧旋步，血玉弯刃贴膝自左下方反手腕正握挑掠向天，带起漫天莲瓣
+      p.shiftZ = 0.22 * s * rk; p.by = (-0.09 * wind + 0.16 * s) * rk;
+      p.spinY = lerp(0.32 * wind, -0.46, s) * rk;
+      p.lhx = lerp(0.18, -0.56, s) * rk; p.lk = 0.44; p.rhx = lerp(-0.18, 0.44, s) * rk; p.rk = 0.22;
+      p.tw = lerp(0.86 * wind, -0.94, s) * rk; p.lean = lerp(0.18 * wind, -0.22, s) * rk; p.brz = -0.15 * s * rk;
+      p.rsx = (s > 0 ? lerp(-0.26, -2.18, s) : lerp(-0.5, -0.26, wind)) * rk;
+      p.rsy = lerp(-0.48 * wind, 0.46, s) * rk; p.rsz = lerp(-0.18 * wind, 0.68, s) * rk; p.rex = -0.16;
+      p.wx = 0.36; p.wy = 0.18; p.wz = -0.94 * rk;
+      p.lsx = lerp(-0.45, -1.76, s) * rk; p.lsz = 0.28; p.lex = -0.84; p.lez = 0.52;
+    } else if (idx === 2) {
+      // 第 3 式【翩若血蝶】：轻盈离地凌波 360° 飞旋一周，双袖大展如盛放红莲，弯刃拉出满月血环！
+      const spinK = ease(clamp01((a - 0.03) / 0.88));
+      p.spinY = spinK * Math.PI * 2;
+      p.by = Math.sin(clamp01(a / 0.84) * Math.PI) * 0.28;
+      p.lhx = -0.44 * bell; p.lk = 0.64 * bell; p.rhx = 0.30 * bell; p.rk = 0.42 * bell;
+      p.lean = 0.16 * bell; p.brz = 0.18 * bell; p.tw = 0.36 * bell;
+      p.rsx = -1.46 * bell - 0.20; p.rsy = 0.28 * bell; p.rsz = 0.90 * bell + 0.16; p.rex = -0.10;
+      p.wx = 0.42; p.wy = 0.16; p.wz = 1.46 * bell;
+      p.lsx = -1.54 * bell; p.lsz = -0.86 * bell; p.lex = -0.16;
+    } else {
+      // 第 4 式【血莲终绽】：腾空旋跃 360° 后高举绯烟血莲刃斜劈坠落，左手拈诀引爆全场莲瓣！
+      const jump = Math.sin(clamp01(a / 0.68) * Math.PI);
+      const spinK = ease(clamp01(a / 0.62));
+      p.spinY = -spinK * Math.PI * 2;
+      p.by = jump * 0.54; p.shiftZ = 0.34 * s * rk;
+      p.lhx = -0.62 * jump; p.lk = 0.88 * jump; p.rhx = 0.36 * jump; p.rk = 0.52 * jump;
+      p.lean = (s > 0 ? lerp(-0.28, 0.42, s) : -0.28 * wind) * rk;
+      p.tw = (s > 0 ? lerp(-0.54, 0.78, s) : -0.54 * wind) * rk;
+      p.rsx = (s > 0 ? lerp(-2.54, -0.48, s) : lerp(-0.5, -2.54, wind)) * rk;
+      p.rsz = lerp(0.42, -0.12, s) * rk; p.rex = -0.16;
+      p.wx = lerp(0.22, 0.58, s); p.wy = 0.14; p.wz = 0.32;
+      p.lsx = lerp(-1.82, -0.96, s) * rk; p.lsz = 0.22; p.lex = -1.12; p.lez = 0.64;
+    }
+    return out;
+  }
 
   switch (m) {
     /* -------------------- 1. 剑修四段（斜斩跨步 → 反身挑剑 → 一字大弓步直刺 → 360° 旋身剑气） -------------------- */
@@ -1125,8 +1199,9 @@ export function driveWeaponAttack(p, attack, A) {
       const jump = Math.sin(clamp01(a / 0.66) * Math.PI);
       const s = snap;
       const g3 = (s > 0 ? Math.sin(clamp01(s * 0.92) * Math.PI * 0.68) : 0.26 * wind) * rk;
-      const mul5 = (L.rodStage || 1) >= 5 ? 1.15 : 1.0;
-      p.by = jump * 0.64 - (a > 0.64 ? 0.10 * rk : 0);
+      const stg = L.rodStage || 1;
+      const mul5 = stg >= 6 ? 1.26 : stg >= 5 ? 1.15 : 1.0;
+      p.by = jump * (stg >= 6 ? 0.72 : 0.64) - (a > 0.64 ? 0.10 * rk : 0);
       p.shiftZ = 0.30 * s * rk;
       p.lhx = -0.62 * jump - 0.42 * (1 - jump) * s * rk; p.lk = 0.82 * bell;
       p.rhx = -0.38 * jump + 0.36 * (1 - jump) * s * rk; p.rk = 0.62 * bell;

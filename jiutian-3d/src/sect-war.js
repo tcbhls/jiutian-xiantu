@@ -14,7 +14,7 @@ function lineup(f) {
   if(f.dk2_done==="cover") list.push(["ql","秦烈","ql",0,-5,"guard"],["qin1","秦家死士","ql",2,-3,"guard"],
     ["qin2","秦家死士","ql",-2,-3,"guard"],["jsh","纪霜","jsh",5,-7,"heal"]);
   if(f.dk2_done==="law") list.push(["yzq","严正清","ys",0,-10,"law"]);
-  if(["take_fire","nine_palace"].includes(f.c4_star)) list.push(["syq","沈砚秋","msz",6,-8,"star"]);
+  if(["take_fire","nine_palace"].includes(f.c4_star)) list.push(["syq","沈砚秋","syq",6,-8,"star"]);
   if(["guard_fire","nine_palace"].includes(f.c4_star)) list.push(["sxc","石小锤","sxc",-6,-8,"cannon"]);
   if(f.c4_han==="exposed") list.push(["zzs","周执事","zzs",0,-8,"ward"]);
   if(f.c4_tide==="hero_zdc") list.push(["zdc","赵大川","zdc",0,5,"guard"],

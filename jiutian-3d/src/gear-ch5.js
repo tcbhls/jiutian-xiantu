@@ -1,15 +1,23 @@
 // 第五章器道与阵道。沿用既有骨骼动作与战斗时钟；不向模型库、全局帧队列写入临时对象。
-import { VB, glowMat, LAYER_FX } from "./gfx.js";
+import { VB, THREE, glowMat, LAYER_FX } from "./gfx.js";
 import { glyph, strip, within, repeat, dist, point, heal, live } from "./combat-shapes.js";
+import { getCh5MeshGeo } from "./ch5-meshes.js";
 
 const gold=0xffdf85, violet=0xc796ff, scarlet=0xf43b65;
+const mkSvg = (b) => "data:image/svg+xml;utf8," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">${b}</svg>`);
+const HM_ICONS = {
+  atk6: mkSvg(`<circle cx="64" cy="64" r="48" fill="none" stroke="#c796ff" stroke-width="6" stroke-dasharray="16 8"/><ellipse cx="64" cy="64" rx="52" ry="18" transform="rotate(-45 64 64)" fill="none" stroke="#ffe47a" stroke-width="4.5"/><line x1="16" y1="112" x2="112" y2="16" stroke="#1c1816" stroke-width="24" stroke-linecap="round"/><line x1="16" y1="112" x2="112" y2="16" stroke="#6228b8" stroke-width="16" stroke-linecap="round"/><line x1="16" y1="112" x2="36" y2="92" stroke="#ffe47a" stroke-width="22" stroke-linecap="round"/><line x1="92" y1="36" x2="112" y2="16" stroke="#ffe47a" stroke-width="22" stroke-linecap="round"/><circle cx="64" cy="64" r="10" fill="#fff8d6" stroke="#1c1816" stroke-width="3.5"/>`),
+  q6:   mkSvg(`<path d="M14,114 L106,22" stroke="#b574ff" stroke-width="30" stroke-linecap="round" opacity=".45"/><polygon points="118,10 92,48 80,36" fill="#fff8d6" stroke="#1c1816" stroke-width="4.5"/><line x1="14" y1="114" x2="102" y2="26" stroke="#1c1816" stroke-width="22" stroke-linecap="round"/><line x1="14" y1="114" x2="102" y2="26" stroke="#6c2ec8" stroke-width="15" stroke-linecap="round"/><line x1="78" y1="50" x2="104" y2="24" stroke="#ffe47a" stroke-width="22" stroke-linecap="round"/><ellipse cx="58" cy="70" rx="22" ry="9" transform="rotate(45 58 70)" fill="none" stroke="#ffe47a" stroke-width="5"/>`),
+  e6:   mkSvg(`<circle cx="64" cy="54" r="38" fill="#3a1868" stroke="#1c1816" stroke-width="6"/><circle cx="64" cy="54" r="29" fill="none" stroke="#c796ff" stroke-width="4" stroke-dasharray="10 6"/><rect x="52" y="10" width="24" height="92" rx="7" fill="#6c2ec8" stroke="#1c1816" stroke-width="6"/><rect x="46" y="10" width="36" height="16" rx="4" fill="#ffe47a" stroke="#1c1816" stroke-width="3.5"/><rect x="46" y="84" width="36" height="16" rx="4" fill="#ffe47a" stroke="#1c1816" stroke-width="3.5"/><ellipse cx="64" cy="108" rx="48" ry="11" fill="none" stroke="#ffe47a" stroke-width="6"/>`),
+  meridian: mkSvg(`<circle cx="92" cy="36" r="22" fill="#183e42" stroke="#1c1816" stroke-width="5"/><polygon points="92,16 110,36 92,56 74,36" fill="none" stroke="#ffd970" stroke-width="4"/><line x1="16" y1="112" x2="94" y2="34" stroke="#1c1816" stroke-width="16" stroke-linecap="round"/><line x1="16" y1="112" x2="94" y2="34" stroke="#66f2dc" stroke-width="8" stroke-linecap="round"/><line x1="22" y1="106" x2="90" y2="38" stroke="#fff9d6" stroke-width="3.5" stroke-linecap="round"/><circle cx="92" cy="36" r="7" fill="#fff9d6"/>`)
+};
 export const HONGMENG = {
   stage:6,tier:5,mapName:"第五章 · 魔渊问债",
   n:"鸿蒙·定海神珍",short:"鸿蒙",atk:76,hp:240,mp:105,def:.18,crit:.22,spd:.1,proc:"ruyi_hongmeng",
   d:"【六阶终极神兵】九环扣定太古地脉。第三、五式金猿并击，破界贯盾，真身镇海。",
   styleName:"棍修·鸿蒙真身",styleDesc:"五式彻地通天，金猿随棍而至。破界一棍后震荡两次，法天象地以九环镇海。",
   look:{weapon:"ruyi",rodStage:6,earPin:1,blade:violet,sheath:null,pose:"relaxed",atkStyle:"rod6"},
-  atkIc:glyph("珍","#ffd568"),
+  atkIc:HM_ICONS.atk6,
   atkFrames:[
     {motion:"ruyi_sweep",dur:.28,hit:.1,range:3.35,arc:2.3,mul:1.62,lunge:4.2,kb:3.6},
     {motion:"ruyi_flurry",dur:.32,hit:.1,range:3.65,arc:2.1,mul:.67,hits:3,lunge:4,kb:3.8},
@@ -17,26 +25,26 @@ export const HONGMENG = {
     {motion:"ruyi_spin360",dur:.38,hit:.15,range:4.2,arc:Math.PI,mul:2.32,lunge:3,kb:6.2},
     {motion:"ruyi_pillar_smash",dur:.56,hit:.27,range:4.7,arc:2.35,mul:3.78,lunge:6,kb:10.5}
   ],
-  q:{n:"鸿蒙·破界一棍",lb:"破界",mp:22,cd:3.6,ic:glyph("界","#e8b4ff",1),
+  q:{n:"鸿蒙·破界一棍",lb:"破界",mp:22,cd:3.6,ic:HM_ICONS.q6,
     d:"贯穿前方十二米，无视护盾并破甲六秒；原地余震两次。"},
-  e:{n:"法天象地·九环镇海",lb:"镇海",mp:42,cd:11,ic:glyph("镇","#ffe781",2),
+  e:{n:"法天象地·九环镇海",lb:"镇海",mp:42,cd:11,ic:HM_ICONS.e6,
     d:"显化真身，以巨棒轰落九道神环，打断蓄力并震荡五米内的敌人。"},
   nextCost:null
 };
 export const RELICS5={
-  b_qingyun_seal:{slot:"b",tier:5,ic:"seal",n:"名宝 · 青云护山印",
-    hp:210,mp:58,def:.14,proc:"qingyun",look:{relic:"seal"},
+  b_qingyun_seal:{slot:"b",tier:5,ic:"qingyun_seal",n:"名宝 · 青云护山印",
+    hp:210,mp:58,def:.14,proc:"qingyun",look:{relic:"qingyun_seal"},
     d:"七十二峰山灵共守一印。功法威力提高 15%，气血不足一半时再减伤 20%。"}
 };
 export const ARTS5={
   gf_misc_meridian:{n:"截阵破脉指",lb:"破脉",school:"any",genericTag:"通用指法",tier:4,
-    mp:24,cd:7.2,ic:glyph("脉","#ffcd77",1),
+    mp:24,cd:7.2,ic:HM_ICONS.meridian,
     d:"【柳氏绝学】循阵眼点断十米内一线灵脉，穿盾、破甲并令敌人暴露弱点。重数越高，弱点持续越久。",
     src:"第五章《阵堂遗恨》生擒厉沧，交柳三娘亲手了结血债。"}
 };
 export function bloodLotus(weapon) {
   return weapon("w_xuelian","xuelian","saber","魔兵 · 绯烟血莲刃","绯烟红莲","#ff7189",
-    {tier:5,atk:68,hp:120,crit:.18,spd:.1,ic:"saber"},
+    {tier:5,atk:68,hp:120,crit:.18,spd:.1,ic:"xuelian_ic"},
     {weapon:"saber",saberKind:"war",blade:scarlet,sheath:0x3d1029},
     [
       ["bh_wave_cut",.25,.1,4.3,3.05,1.18,1.86],
@@ -78,6 +86,19 @@ export function meridian(G,{dealHit,breakWind},{lv,mul}) {
   const {P,fx,sfx}=G,face=P.face,dx=Math.sin(face),dz=Math.cos(face);
   P.castT=.34; P.combat=4; sfx.cast();
   fx.spiralThrust(P.x,P.y,P.z,face,{palette:"gold",color:gold,length:10,rBase:.34,life:.36});
+  // 《截阵破脉指》立体演出：青金贯脉指劲光矛 + 三道沿十米阵脉依次震碎的八角破阵环
+  for (let s=0;s<3;s++) {
+    const distM = 2.6 + s * 3.1;
+    const rx = P.x + dx * distM, rz = P.z + dz * distM, ry = G.groundH(rx, rz) + 1.02;
+    const rMat = glowMat(s % 2 ? gold : 0x6ef5dc, .88);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(.38 + s * .10, .56 + s * .12, 8), rMat);
+    ring.position.set(rx, ry, rz); ring.rotation.y = face; ring.layers.set(LAYER_FX);
+    fx.spawnMesh(ring, { life: .34, disposeGeo: true, update: (_, k) => {
+      ring.rotation.z = k * 5.2 * (s % 2 ? -1 : 1);
+      ring.scale.setScalar(.75 + k * .95);
+      rMat.opacity = .88 * (1 - k);
+    } });
+  }
   for (const f of strip(G,P,face,10,.68)) {
     const y=G.groundH(f.x,f.z);
     fx.runeCircle(f.x,y,f.z,1.6,.5,{palette:"gold",rotSpeed:-3});
@@ -180,24 +201,24 @@ export function breakRealm(G,{dealHit,breakWind},giantRod) {
   });
 }
 
-// 法相取足下地气，巨棒抡向施法瞬间指定的阵心；不随之后的走位拖动落点。
+// 法相取足下地气，巨棒抡向施法瞬间指定的阵心；加载 Blender 5.3 精雕的太古鸿蒙战猿真身法相（保持 hongmeng_avatar 名称契约）。
 function avatar(G,src,face) {
-  const v=new VB();
-  v.blob(0,1.25,0,.48,violet,1.45,1).blob(0,1.89,.08,.36,gold,1.24,1)
-    .box(0,1.91,.4,.33,.05,.05,0xfffcda).cyl(0,2.11,.07,.4,.39,.1,gold,10);
-  for (const k of [-1,1]) {
-    v.blob(k*.42,1.44,0,.28,gold).box(k*.29,.48,.03,.34,.95,.33,violet,k*.39,0,k*.2)
-      .box(k*.46,1.32,.28,.3,.35,.83,gold,k*.52).blob(k*.39,1.31+k*.22,.62,.19,0xfffcda);
-    v.cone(k*.23,2.29,.06,.105,.55,gold,6);
-  }
-  const mat=glowMat(0xffffff,.72); mat.vertexColors=true;
-  const m=v.mesh(mat,false); m.name="hongmeng_avatar"; m.rotation.y=face;
+  const mat=glowMat(0xffffff,.84); mat.vertexColors=true;
+  const m=new THREE.Mesh(getCh5MeshGeo("hongmengAvatar",false),mat);
+  m.name="hongmeng_avatar"; m.userData.sharedGeo=true; m.layers.set(LAYER_FX);
+  m.rotation.y=face;
+  const haloMat=glowMat(violet,.78);
+  const halo=new THREE.Mesh(new THREE.TorusGeometry(1.18,.045,6,28),haloMat);
+  halo.position.set(0,1.95,-.28); halo.layers.set(LAYER_FX);
+  m.add(halo);
   m.position.set(src.x,G.groundH(src.x,src.z),src.z);
   G.fx.spawnMesh(m,{life:1.22,disposeGeo:true,update:(_,k)=>{
     const rise=Math.min(1,k*6);
-    m.scale.setScalar(.65+rise*1.78);
-    m.rotation.x=-.3+Math.min(1,k*3.5)*.5;
-    mat.opacity=.68*Math.min(1,(1-k)*2.5);
+    m.scale.setScalar(.82+rise*1.58);
+    m.rotation.x=-.22+Math.min(1,k*3.5)*.38;
+    halo.rotation.z=k*6.4;
+    const fade=Math.min(1,(1-k)*2.5);
+    mat.opacity=.84*fade; haloMat.opacity=.78*fade;
   }});
 }
 

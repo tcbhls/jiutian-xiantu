@@ -2,6 +2,8 @@
 import { dist, point } from "./combat-shapes.js";
 import { groundH } from "./world.js";
 import { finite } from "./runtime.js";
+import { THREE, glowMat, LAYER_FX } from "./gfx.js";
+import { getCh5MeshGeo } from "./ch5-meshes.js";
 
 export const BLOOD_WIND={
   bloodEdge:.52,bloodRune:.88,cutStone:.96,tombRing:.86,
@@ -30,8 +32,12 @@ export function createMoyuanAI(G,atk) {
     f.sequence=0;
     f.state="chase"; f.cd=.42; f.t=0; f.marks=null;
     if(f.trail)f.trail.on=false;
+    if(f.kind==="licang") {
+      fx.abyssEruption(f.x,y(f),f.z,2.5);
+    }
     if(f.kind==="blood_lord") {
       f.a.body.scale.multiplyScalar(1.13);
+      if(f.a.dharmaWheel?.phase2) f.a.dharmaWheel.phase2.visible=true;
       fx.shieldDome(f.x,y(f),f.z,2.35,.56,{palette:"blood"});
       fx.abyssEruption(f.x,y(f),f.z,3.25);
     }
@@ -88,8 +94,31 @@ export function createMoyuanAI(G,atk) {
       if(m==="harvestBlood")fx.abyssEruption(b.x,y(b),b.z,b.r);
       if(m==="cutStone")fx.bossLeapSlam(f.x,y(f),f.z,1.8,"blood");
       for(const p of marks) {
-        fx.ring(p.x,y(p)+.07,p.z,p.r,m==="sevenNails"?0xc47bff:red,.32,true);
-        fx.sparkle(p.x,y(p)+.42,p.z,m==="bloodLotus"?0xff8fd1:red,6);
+        const py=y(p);
+        fx.ring(p.x,py+.07,p.z,p.r,m==="sevenNails"?0xc47bff:red,.32,true);
+        fx.sparkle(p.x,py+.42,p.z,m==="bloodLotus"?0xff8fd1:red,6);
+        if(m==="bloodLotus" || m==="harvestBlood") {
+          const bMat=glowMat(0xffffff,.88); bMat.vertexColors=true;
+          const bm=new THREE.Mesh(getCh5MeshGeo("xuelianBloom",false),bMat);
+          bm.userData.sharedGeo=true; bm.layers.set(LAYER_FX);
+          bm.position.set(p.x,py+.04,p.z);
+          const sc0=m==="harvestBlood"?1.42:.76;
+          fx.spawnMesh(bm,{life:.48,disposeGeo:false,update:(_,k)=>{
+            const s=sc0*(.45+Math.sin(Math.min(1,k*2.2)*Math.PI*.5)*.85);
+            bm.scale.set(s,s*(.8+.35*k),s);
+            bm.rotation.y=k*2.6;
+            bMat.opacity=.88*(1-k);
+          }});
+        } else if(m==="sevenNails") {
+          const nMat=glowMat(0xd468ff,.92);
+          const nm=new THREE.Mesh(new THREE.ConeGeometry(.24,1.55,5),nMat);
+          nm.rotation.x=Math.PI; nm.layers.set(LAYER_FX);
+          nm.position.set(p.x,py+.76,p.z);
+          fx.spawnMesh(nm,{life:.44,disposeGeo:true,update:(_,k)=>{
+            nm.position.y=py+.78*(1-Math.min(1,k*3.2))+.42;
+            nMat.opacity=.92*(1-k);
+          }});
+        }
       }
       gfx.shake=Math.max(gfx.shake,.27);sfx.boom();
     }
