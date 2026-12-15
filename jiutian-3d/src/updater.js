@@ -45,7 +45,7 @@ export function createUpdater(G) {
         if (window.__jtVersionManifest===complete) delete window.__jtVersionManifest;
         if (err) reject(err); else resolve(data);
       }
-      const timer=setTimeout(()=>finish(Error("检查超时，请稍后再试")),4000);
+      const timer=setTimeout(()=>finish(Error("检查超时，请稍后再试")),7500);
       function complete(n,json) {
         if (n!==id) return;
         if (!json) return finish(Error("暂未连上更新源，请稍后再试"));

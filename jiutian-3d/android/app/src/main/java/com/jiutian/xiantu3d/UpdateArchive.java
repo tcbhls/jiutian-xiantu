@@ -29,8 +29,12 @@ final class UpdateArchive {
         int slash = path.indexOf('/');
         if (slash <= 0) return false;
         String ver = path.substring(0, slash);
-        return ver.matches(VERSION) && path.substring(slash + 1).equals(
-            (apk ? "jiutian-3d-v" : "jiutian-3d-ota-v") + ver + (apk ? ".apk" : ".zip"));
+        if (!ver.matches(VERSION)) return false;
+        String name = path.substring(slash + 1);
+        if (apk) return name.equals("jiutian-3d-v" + ver + ".apk");
+        // 同时兼容不可变带热更号文件名（防止 CDN 缓存与覆盖文件撞车导致 SHA-256 错配）及旧版命名
+        return name.equals("jiutian-3d-ota-v" + ver + ".zip")
+            || name.matches("jiutian-3d-ota-v" + ver.replace(".", "\\.") + "-ota\\.[0-9]{1,8}\\.zip");
     }
 
     static boolean trustedRedirect(URI url) {

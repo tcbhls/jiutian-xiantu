@@ -69,7 +69,8 @@ export function buildOta(root=game) {
       stamp[3]!==otaVersion || Number(stamp[4])!==minNativeCode || !html.includes('<div class="ver">v'+versionName+' '))
     throw Error("网页构建信息与 app.json 不符，请先重新构建网页");
   const bundle=zip(root,releasePaths(root));
-  const tag="v"+versionName, file="jiutian-3d-ota-"+tag+".zip", apk="jiutian-3d-"+tag+".apk";
+  // 使用带完整 otaVersion 的不可变文件名，避免 CDN 缓存旧清单与新覆盖包碰撞触发 SHA-256 校验失败
+  const tag="v"+versionName, file="jiutian-3d-ota-v"+otaVersion+".zip", apk="jiutian-3d-"+tag+".apk";
   const base="https://github.com/tcbhls/jiutian-xiantu/releases/download/"+tag+"/";
   const mb=n=>+(n/1048576).toFixed(2);
   // 若本地无新编 APK（如云端纯 OTA 流水线），沿用仓库已发布清单中同版本的 apkSizeMb

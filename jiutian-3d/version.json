@@ -1,20 +1,18 @@
 {
-  "versionName": "1.1.1",
-  "versionCode": 111,
-  "otaVersion": "1.1.1-ota.5",
-  "minNativeCode": 111,
+  "versionName": "1.2.0",
+  "versionCode": 120,
+  "otaVersion": "1.2.0-ota.1",
+  "minNativeCode": 120,
   "force": false,
   "changelog": [
-    "v1.2阶段二颜值封神——Google Flow 15套元气骑士Q版像素精灵、独立3D神兵与荧光像素刀光弹幕",
-    "v1.2阶段一去MC化——元气骑士深墨描边色阶、全图手绘像素砖瓦水波、层叠像素树与全员Q版2头身",
-    "补充NPC冒泡闲聊词典并精炼横屏任务短句",
-    "修复小米14横屏UI挤压重叠并升级触控交互与布局门禁",
-    "适配手机双向横屏全面屏沉浸游玩（隐藏系统导航栏并兼容刘海屏）。",
-    "重构紫微斗数三方四正算命星盘界面，排版更清晰、触控更顺手。"
+    "画风蜕变：全面转向《元气骑士》2.5D 高精 Q 版仙侠像素风（15 套 Flow 精灵 + 像素砖瓦水波 + 层叠像素树 + 荧光刀光弹幕）。",
+    "横屏 UI 重构：彻底修复小米 14 等手机横屏弹窗挤压吃字、滑不动与 HUD 重叠，升级圆润双环虚拟摇杆。",
+    "新增全 5 章 NPC/道侣头顶冒泡闲聊、首领喝词与打击顿帧白闪反馈。",
+    "加固自动更新引擎：不可变 OTA 包名根治 SHA-256 缓存错配，兼容 Android 14/HyperOS 安装与断网自动重试。"
   ],
-  "otaZipUrl": "https://github.com/tcbhls/jiutian-xiantu/releases/download/v1.1.1/jiutian-3d-ota-v1.1.1.zip",
-  "otaSha256": "e362028aff394e34dfe1be28cdff354c2acaabaf6815df2a9168a71c2701dfa6",
+  "otaZipUrl": "https://github.com/tcbhls/jiutian-xiantu/releases/download/v1.2.0/jiutian-3d-ota-v1.2.0-ota.1.zip",
+  "otaSha256": "91cc7690a5da0c606f62a6de373e4dbbb532dabb10d2656b485465f8f7d6ca27",
   "otaSizeMb": 6.47,
-  "apkUrl": "https://github.com/tcbhls/jiutian-xiantu/releases/download/v1.1.1/jiutian-3d-v1.1.1.apk",
-  "apkSizeMb": 6.51
+  "apkUrl": "https://github.com/tcbhls/jiutian-xiantu/releases/download/v1.2.0/jiutian-3d-v1.2.0.apk",
+  "apkSizeMb": 6.6
 }

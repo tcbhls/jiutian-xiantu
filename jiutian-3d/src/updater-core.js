@@ -24,7 +24,8 @@ export function updateRoute(remote,local) {
       !ota.startsWith(name+"-ota.") || !version.test(ota) || typeof remote.force!=="boolean" ||
       !Array.isArray(remote.changelog) || !remote.changelog.every(x=>typeof x==="string")) throw Error("版本清单格式无效");
   const path=base+"download/v"+name+"/jiutian-3d-";
-  if (remote.apkUrl!==path+"v"+name+".apk" || remote.otaZipUrl!==path+"ota-v"+name+".zip" ||
+  const otaOk=remote.otaZipUrl===path+"ota-v"+ota+".zip" || remote.otaZipUrl===path+"ota-v"+name+".zip";
+  if (remote.apkUrl!==path+"v"+name+".apk" || !otaOk ||
       typeof remote.otaSha256!=="string" || !/^[a-f\d]{64}$/i.test(remote.otaSha256)) throw Error("缺少可信的更新地址或校验值");
   // 先比较游戏版本，不能因为旧清单需要更高的原生版本就反向覆盖新热更。
   const delta=compareVersion(ota,local.activeOta||local.versionName);
@@ -44,11 +45,11 @@ export function selectManifest(list,local) {
   return best;
 }
 
-// 全部源共享一个四秒截止时间。镜像可能仍在同步，先到的响应不一定最新。
+// 全部源共享一个七秒截止时间。镜像可能仍在同步，先到的响应不一定最新。
 export async function fetchManifest(local,fetcher=fetch) {
   const stop=new AbortController(), candidates=[];
   let timer;
-  const timeout=new Promise(resolve=>{timer=setTimeout(resolve,4000);});
+  const timeout=new Promise(resolve=>{timer=setTimeout(resolve,7000);});
   try {
     await Promise.race([timeout,Promise.allSettled(sources.map(async (source,index)=>{
       const r=await fetcher(source,{cache:"no-store",credentials:"omit",signal:stop.signal});

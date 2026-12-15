@@ -75,13 +75,18 @@ try {
   assert(Number.isNaN(compareVersion("xxx","1.0.0")));
   const mine={versionName:"1.0.0",versionCode:app.minNativeCode,activeOta:"1.0.0-ota.1",isAndroid:true};
   assert.equal(updateRoute(meta,mine),"ota");
-  const older={...meta,otaVersion:meta.versionName+"-ota.3",minNativeCode:120,versionCode:120};
+  const forOta=(seq,extra={})=>{
+    const otaVersion=meta.versionName+"-ota."+seq;
+    return {...meta,otaVersion,otaZipUrl:meta.otaZipUrl.replace(meta.otaVersion,otaVersion),...extra};
+  };
+  const older=forOta(3,{minNativeCode:app.minNativeCode+10,versionCode:app.versionCode+10});
   assert.equal(updateRoute(older,{...mine,versionName:meta.versionName,activeOta:meta.versionName+"-ota.8"}),"current");
   assert.equal(updateRoute(meta,{...mine,activeOta:""}),"ota");
   assert.equal(updateRoute(meta,{...mine,versionCode:app.minNativeCode-1}),"apk");
   assert.equal(updateRoute(meta,{...mine,isAndroid:false}),"web");
   assert.equal(updateRoute(meta,{...mine,activeOta:meta.otaVersion}),"current");
   for (const bad of [{otaSha256:"123"},{otaSha256:"g".repeat(64)},{otaZipUrl:"file:///tmp/a.zip"},
+      {otaZipUrl:meta.otaZipUrl.replace(meta.otaVersion,meta.versionName+"-ota.99")},
       {otaVersion:"../1.2.3"},{versionCode:0},{minNativeCode:0}]) assert.throws(()=>updateRoute({...meta,...bad},mine));
   let count=0;
   const found=await fetchManifest(mine,async()=>{
@@ -89,7 +94,7 @@ try {
     return {ok:true,text:async()=>JSON.stringify(count===2?{}:meta)};
   });
   assert.deepEqual(found,meta); assert.equal(count,3);
-  const mirrors=[meta,{...meta,otaVersion:meta.versionName+"-ota.9",otaSha256:""},{...meta,otaVersion:meta.versionName+"-ota.8"}];
+  const mirrors=[meta,forOta(9,{otaSha256:""}),forOta(8)];
   let i=0;
   const best=await fetchManifest(mine,async()=>{const m=mirrors[i++];return {ok:true,text:async()=>JSON.stringify(m)};});
   assert.equal(best.otaVersion,mirrors[2].otaVersion);

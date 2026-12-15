@@ -156,8 +156,8 @@ final class NativeUpdates {
     private void copy(String from, OutputStream sink, long limit, long end, boolean notify) throws Exception {
         URI uri = new URI(from);
         byte[] buf = new byte[32768];
-        for (int hop=0; hop<5; hop++) {
-            int timeout = (int)Math.min(12000, end-SystemClock.elapsedRealtime());
+        for (int hop=0; hop<6; hop++) {
+            int timeout = (int)Math.min(25000, end-SystemClock.elapsedRealtime());
             if (timeout <= 0 || closed) throw new IOException("请求超时");
             HttpURLConnection c = (HttpURLConnection)uri.toURL().openConnection();
             try {
@@ -201,7 +201,7 @@ final class NativeUpdates {
         manifests = Collections.emptyList();
         queryId = id;
         worker.execute(() -> {
-            long end = SystemClock.elapsedRealtime() + 3600;
+            long end = SystemClock.elapsedRealtime() + 7000;
             List<Callable<JSONObject>> requests = new ArrayList<>();
             for (String source : SOURCES) requests.add(() -> {
                 ByteArrayOutputStream bytes = new ByteArrayOutputStream();
@@ -216,7 +216,7 @@ final class NativeUpdates {
             });
             List<JSONObject> valid = new ArrayList<>();
             try {
-                for (Future<JSONObject> reply : mirrors.invokeAll(requests,3600,TimeUnit.MILLISECONDS)) {
+                for (Future<JSONObject> reply : mirrors.invokeAll(requests,7000,TimeUnit.MILLISECONDS)) {
                     if (reply.isCancelled()) continue;
                     try {
                         JSONObject value = reply.get();
@@ -233,12 +233,28 @@ final class NativeUpdates {
     }
 
     private void download(String url, File file, long limit) throws Exception {
-        progress(0,"download");
-        try (FileOutputStream out=new FileOutputStream(file)) {
-            copy(url,out,limit,SystemClock.elapsedRealtime()+240000,true);
-            out.getFD().sync();
+        Exception last = null;
+        for (int attempt = 0; attempt < 2; attempt++) {
+            progress(0, "download");
+            try (FileOutputStream out = new FileOutputStream(file)) {
+                copy(url, out, limit, SystemClock.elapsedRealtime() + 240000, true);
+                out.getFD().sync();
+                progress(95, "verify");
+                return;
+            } catch (Exception e) {
+                last = e;
+                file.delete();
+                if (closed || attempt == 1) throw e;
+            }
         }
-        progress(95,"verify");
+        if (last != null) throw last;
+    }
+
+    private static String reason(Exception e, String fallback) {
+        String msg = e == null ? null : e.getMessage();
+        if (msg == null || msg.trim().isEmpty()) return fallback;
+        msg = msg.replaceAll("[\\r\\n]+", " ").trim();
+        return msg.length() > 64 ? msg.substring(0, 64) : msg;
     }
 
     boolean apply(String url, String digest, String key) {
@@ -264,7 +280,7 @@ final class NativeUpdates {
                 activate(temp,key);
                 progress(100,"ready");
             } catch (Exception e) {
-                error("热更包下载、校验或解包失败，当前版本未切换");
+                error("热更未完成：" + reason(e, "下载或校验失败，当前版本未切换"));
             } finally {
                 zip.delete();
                 UpdateArchive.discard(temp);
@@ -293,8 +309,16 @@ final class NativeUpdates {
 
     @SuppressWarnings("deprecation")
     private static HashSet<Signature> signers(PackageInfo pack) {
-        Signature[] signatures=Build.VERSION.SDK_INT>=28 ? pack.signingInfo.getApkContentsSigners() : pack.signatures;
-        return new HashSet<>(Arrays.asList(signatures));
+        if (pack == null) return new HashSet<>();
+        Signature[] signatures = null;
+        if (Build.VERSION.SDK_INT >= 28 && pack.signingInfo != null) {
+            signatures = pack.signingInfo.hasMultipleSigners()
+                ? pack.signingInfo.getApkContentsSigners()
+                : pack.signingInfo.getSigningCertificateHistory();
+            if (signatures == null) signatures = pack.signingInfo.getApkContentsSigners();
+        }
+        if (signatures == null) signatures = pack.signatures;
+        return signatures == null ? new HashSet<>() : new HashSet<>(Arrays.asList(signatures));
     }
 
     boolean install(String url) {
@@ -311,18 +335,25 @@ final class NativeUpdates {
                 verifyAndPrompt(apk,requestedCode);
             } catch (Exception e) {
                 busy.set(false);
-                error("安装包下载失败，或版本、包名、签名不匹配");
+                error("安装包更新未完成：" + reason(e, "下载失败或签名不匹配"));
             }
         });
         return true;
     }
 
+    @SuppressWarnings("deprecation")
     private void verifyAndPrompt(File file, long wanted) throws Exception {
         PackageInfo apk=activity.getPackageManager().getPackageArchiveInfo(file.getPath(),signatureFlag());
+        // 兼容部分 Android 14/HyperOS 机型 getPackageArchiveInfo 偶发未填充 signingInfo 的情况
+        if (apk!=null && signers(apk).isEmpty() && Build.VERSION.SDK_INT>=28) {
+            PackageInfo legacy=activity.getPackageManager().getPackageArchiveInfo(file.getPath(),PackageManager.GET_SIGNATURES);
+            if (legacy!=null) apk=legacy;
+        }
+        HashSet<Signature> selfSigs=signers(self), apkSigs=signers(apk);
         if (apk==null || !self.packageName.equals(apk.packageName) || version(apk)!=wanted ||
-                version(apk)<=version(self) || signers(self).isEmpty() || !signers(apk).equals(signers(self))) {
+                version(apk)<=version(self) || selfSigs.isEmpty() || !apkSigs.equals(selfSigs)) {
             file.delete();
-            throw new IOException("安装包与本机应用不匹配");
+            throw new IOException("安装包版本、包名或签名与本机不匹配");
         }
         activity.runOnUiThread(() -> {
             if (closed) return;
@@ -335,11 +366,11 @@ final class NativeUpdates {
                 }
                 Uri target=UpdateFileProvider.uri(activity);
                 Intent intent=new Intent(Intent.ACTION_VIEW).setDataAndType(target,UpdateFileProvider.MIME)
-                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
                 intent.setClipData(ClipData.newRawUri("九天仙途",target));
                 activity.startActivity(intent);
                 progress(100,"install");
-            } catch (Exception e) { error("无法启动系统安装器"); }
+            } catch (Exception e) { error("无法启动系统安装器：" + reason(e, "请检查安装权限")); }
             busy.set(false);
         });
     }

@@ -128,6 +128,30 @@ async function uploadAsset(token, rel, filePath, assetName, contentType) {
   console.log(`✓ 已上传资产 ${assetName} (${(buf.length / 1048576).toFixed(2)} MiB) → ${uploaded.browser_download_url}`);
 }
 
+/** 主动刷新 jsDelivr CDN 缓存（失败不阻断发版，纯加速） */
+async function purgeCdn() {
+  const url = "https://purge." + "jsdelivr.net/gh/tcbhls/jiutian-xiantu@main/jiutian-3d/version.json";
+  try {
+    const r = await fetch(url, { signal: AbortSignal.timeout(8000) });
+    console.log(`· 已请求刷新 CDN 清单缓存 (${r.status})`);
+  } catch (err) {
+    console.log(`· CDN 刷新跳过（不影响主源）：${err.message}`);
+  }
+}
+
+/** 清理过旧的不可变 OTA 压缩包，仅保留最近 6 个防 Release 资产堆积 */
+async function pruneOldOtas(token, rel, keepName) {
+  const otas = (rel.assets || [])
+    .filter((a) => /^jiutian-3d-ota-v.*\.zip$/i.test(a.name) && a.name !== keepName)
+    .sort((a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime());
+  for (const old of otas.slice(5)) {
+    try {
+      await ghJson(token, `${API}/releases/assets/${old.id}`, { method: "DELETE" });
+      console.log(`· 清理历史旧热更包：${old.name}`);
+    } catch {}
+  }
+}
+
 async function main() {
   if (!skipBuild) {
     if (otaOnly) {
@@ -146,7 +170,7 @@ async function main() {
 
   const meta = JSON.parse(fs.readFileSync(path.join(distDir, "version.json"), "utf8"));
   const tag = `v${meta.versionName}`;
-  const otaName = `jiutian-3d-ota-${tag}.zip`;
+  const otaName = `jiutian-3d-ota-v${meta.otaVersion}.zip`;
   const apkName = `jiutian-3d-${tag}.apk`;
   const otaPath = path.join(distDir, otaName);
   const apkPath = path.join(distDir, apkName);
@@ -166,6 +190,8 @@ async function main() {
   }
   await uploadAsset(token, freshRel, otaPath, otaName, "application/zip");
   await uploadAsset(token, freshRel, manifestPath, "version.json", "application/json");
+  await pruneOldOtas(token, freshRel, otaName);
+  await purgeCdn();
 
   console.log(`\n🎉 Release ${tag} 发布完成：${freshRel.html_url}`);
 }
