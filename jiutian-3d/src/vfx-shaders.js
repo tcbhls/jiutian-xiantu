@@ -2,16 +2,16 @@
 // 12FPS 阶梯抽帧 + 4x4 拜耳矩阵像素消散 + UV 滚动流动 + 1D 五行调色盘一键换色 + Google Flow Flipbook 序列帧播放
 import { THREE } from "./gfx.js";
 
-/* ---------- 一、 修仙七系标准 4 阶色板（暗边 → 主色 → 高亮 → 纯白核心） ---------- */
+/* ---------- 一、 修仙七系标准 4 阶荧光像素色板（深描暗边 → 高饱和荧光主色 → 霓虹亮晕 → 灼白核心） ---------- */
 export const VFX_PALETTES = {
-  sword:   [0x173a7a, 0x2f8cff, 0x8be8ff, 0xffffff], // 青莲剑气：深青蓝→亮天青→冰白→纯白核
-  thunder: [0x2e1073, 0x7b3fff, 0xc79bff, 0xffffff], // 紫霄五雷：深雷紫→电光紫→淡紫→纯白核
-  fire:    [0x7a120a, 0xe83b12, 0xffaa24, 0xfff4bd], // 三昧真火：暗绯→烈焰橙→明黄→白金核
-  wood:    [0x124d2e, 0x2eb86b, 0x90f2b4, 0xf2fff6], // 青灵回春
-  gold:    [0x7a3e04, 0xe09419, 0xffd866, 0xffffff], // 金丹破境
-  ice:     [0x163266, 0x3b8ff0, 0xa8e0ff, 0xffffff], // 玄冰寒霜
-  abyss:   [0x210833, 0x7a146b, 0xe62972, 0xffccf2], // 黑潮魔煞：暗紫→魔品红→血红→煞白
-  blood:   [0x4a0618, 0xc41436, 0xff5a7a, 0xffe0e8], // 妖血猩红
+  sword:   [0x102e6e, 0x1ea8ff, 0x86f6ff, 0xffffff], // 青莲剑气：深钴蓝→荧光天青→冰霓虹→灼白核
+  thunder: [0x2a0c6e, 0x883cff, 0xd8a6ff, 0xffffff], // 紫霄五雷：深雷紫→荧光紫电→淡紫电→灼白核
+  fire:    [0x6e0e08, 0xff3b18, 0xffc232, 0xfffce0], // 三昧真火：暗绯红→炽焰荧光橙→明金黄→白金核
+  wood:    [0x0e4226, 0x26d874, 0x9cffc2, 0xf6fff9], // 青灵回春：深翠→荧光碧绿→嫩青→白碧
+  gold:    [0x6b3204, 0xffa018, 0xffe66b, 0xffffff], // 金丹破境：古铜→鎏金荧光→亮日金→灼白核
+  ice:     [0x102c66, 0x2cb4ff, 0xb2f4ff, 0xffffff], // 玄冰寒霜：冰蓝深影→电冰青→霜白→灼白核
+  abyss:   [0x1e0632, 0xb21882, 0xff3c88, 0xffe6f8], // 黑潮魔煞：暗紫→霓虹魔品红→荧光玫红→白核
+  blood:   [0x420514, 0xe8143e, 0xff6284, 0xfff0f4], // 妖血猩红：暗血→猩红荧光→亮绯→白核
   cloud:   [0x110a21, 0x2a184d, 0x5c369c, 0xc9b3ff]  // 九天劫云：墨黑紫→暗雷云→紫电纹→白电光
 };
 
@@ -144,10 +144,10 @@ const GLSL_COMMON = /* glsl */ `
     return fps > 0.5 ? floor(t * fps) / fps : t;
   }
 
-  // 把连续亮度按非线性色阶压成 4 阶像素色带：前 75% 保留浓郁主色，仅顶尖高光打纯白，防昼景过曝发白
+  // 把连续亮度按元气骑士像素 4 阶色带切片：外缘清晰高饱和彩边，内芯果断打灼白高光
   vec3 samplePalette(sampler2D pal, float v) {
     float c = clamp(v, 0.0, 1.0);
-    float idx = c < 0.34 ? 0.125 : (c < 0.68 ? 0.375 : (c < 0.90 ? 0.625 : 0.875));
+    float idx = c < 0.24 ? 0.125 : (c < 0.56 ? 0.375 : (c < 0.80 ? 0.625 : 0.875));
     return texture2D(pal, vec2(idx, 0.5)).rgb;
   }
 `;

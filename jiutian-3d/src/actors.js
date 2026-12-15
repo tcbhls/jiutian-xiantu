@@ -10,6 +10,7 @@ import { getCh4MeshGeo } from "./ch4-meshes.js";
 import { getCh5MeshGeo } from "./ch5-meshes.js";
 import { getSwordBladeGeo } from "./vfx-meshes.js";
 import { applyWeaponIdlePose, applyWeaponMovePose, applyWeaponFlyPose, applyWeaponDashPose, driveWeaponAttack } from "./actor-motions.js";
+import { attachPixelSprite, updatePixelSprite, createSpriteSilhouetteMat } from "./pixel-sprites.js";
 
 const _wFloatPos = new THREE.Vector3(), _wFloatEuler = new THREE.Euler(), _wFloatQuat = new THREE.Quaternion(), _wBodyQuat = new THREE.Quaternion(), _wHandQuat = new THREE.Quaternion();
 
@@ -726,6 +727,9 @@ export function makeHumanoid(kind, over) {
   if (L.ghost) { mat.transparent = true; mat.opacity = 0.62; }                // 黑影：半透明
   const root = new THREE.Group(), bodyPivot = new THREE.Group(), body = new THREE.Group();
   root.add(bodyPivot); bodyPivot.add(body);
+  // 收集角色躯干/头/四肢网格（2.5D 像素精灵就绪后仅隐藏本体体素，保留所有 3D 武器、背饰、剑匣、养剑葫与法器！）
+  const bodyMeshes = [];
+  const trackBody = (grp) => { if (grp) grp.traverse((o) => { if (o.isMesh) bodyMeshes.push(o); }); return grp; };
   const sc = L.big || 1; body.scale.setScalar(sc);
   const SK = L.skin || SKIN, SK2 = L.skin2 || SKIN2;
   const fem = !!L.fem, w = fem ? 0.37 : 0.43, d = fem ? 0.24 : 0.27, none = L.skirt === "none", long = !none && L.skirt !== "mid";
@@ -751,7 +755,7 @@ export function makeHumanoid(kind, over) {
     }
   }
   if (!long && !none && L.apron) sv.box(0, -0.08, d * 0.48, w * 0.78, 0.2, 0.028, L.apron); // 短衣铁匠皮围裙下摆
-  part(sv, mat, pelvis, 0, 0, 0, "so");
+  trackBody(part(sv, mat, pelvis, 0, 0, 0, "so"));
   // 长袍前片：随前迈的腿向前摆，盖住腿
   let flap = null, flapR0 = 0;
   if (long) {
@@ -760,18 +764,18 @@ export function makeHumanoid(kind, over) {
     const fl = Math.hypot(sh, a1 - a0) - 0.01, fw = 2 * Math.tan(Math.PI / 8) * rb * 0.924 * 0.98;
     const fv = new VB().box(0, -fl / 2, 0, fw * 0.82, fl, 0.03, L.robe).box(0, -fl + 0.03, 0.002, fw * 0.86, 0.055, 0.035, L.robe2).box(-0.05, -fl / 2, 0.017, 0.035, fl - 0.04, 0.006, L.robe2);
     if (L.apron) fv.box(0, -0.14, 0.02, w * 0.66, 0.25, 0.012, L.apron).box(0, -0.27, 0.021, w * 0.66, 0.022, 0.012, L.robe2);
-    part(fv, mat, flap);
+    trackBody(part(fv, mat, flap));
   }
   // 腿：Q 版敦实小短腿 + 圆润小靴子（总长 0.37 精准贴地）
   const mkLeg = (sx) => {
     const hip = joint(pelvis, sx * 0.1, 0, 0);
-    part(new VB().box(0, -0.085, 0, 0.145, 0.18, 0.16, pants), mat, hip, 0, 0, 0, "so");
+    trackBody(part(new VB().box(0, -0.085, 0, 0.145, 0.18, 0.16, pants), mat, hip, 0, 0, 0, "so"));
     const knee = joint(hip, 0, -0.17, 0);
     const kv = new VB().box(0, -0.075, 0, 0.135, 0.15, 0.15, pants)
       .box(0, -0.14, 0, 0.15, 0.055, 0.165, none ? SK2 : boots)
       .box(0, -0.175, 0.028, 0.155, 0.065, 0.225, none ? SK2 : boots);
     if (none) kv.blob(0, 0, 0, 0.075, SK2);
-    part(kv, mat, knee);
+    trackBody(part(kv, mat, knee));
     return { hip, knee };
   };
   const legL = mkLeg(-1), legR = mkLeg(1);
@@ -881,7 +885,7 @@ export function makeHumanoid(kind, over) {
       .box(-0.014, -0.085, d / 2 + 0.034, 0.016, 0.095, 0.014, 0xc81c3e, 0, 0, 0.08)
       .box(0.014, -0.085, d / 2 + 0.034, 0.016, 0.095, 0.014, GOLD, 0, 0, -0.08);
   }
-  part(cv, mat, chest, 0, 0, 0, "so");
+  trackBody(part(cv, mat, chest, 0, 0, 0, "so"));
   let cape = null;
   if (L.cape) {
     const hasBackGear = !!(L.swordBox || L.gourd || (L.sheath && (L.weapon === "saber" || L.weapon === "greatsaber")));
@@ -894,7 +898,7 @@ export function makeHumanoid(kind, over) {
       .box(0, -0.37, -0.018, w + 0.11, 0.24, 0.022, L.cape)
       .box(0, -0.49, -0.02, w + 0.13, 0.048, 0.026, L.robe2)
       .box(0, -0.26, -0.022, 0.08, 0.34, 0.01, L.robe2);
-    part(cpv, mat, cape);
+    trackBody(part(cpv, mat, cape));
     if (hasBackGear) cape.userData.backOffset = 0.02;
   }
   // 神兵外观挂点：无涯三十六剑匣（Blender 5.3 精雕古铜玄铁机关匣 + 36 道生死剑痕 + 顶盖微启 + 双肩悬浮小金剑吞吐寒芒）
@@ -980,7 +984,7 @@ export function makeHumanoid(kind, over) {
   // 头与五官（元气骑士经典 ~2.0 头身比例：饱满大头 + 亮白双高光像素大眼）
   const head = joint(chest, 0, 0.36, 0);
   head.scale.setScalar(1.38);
-  part(headVB(L), mat, head, 0, 0, 0, "so");
+  trackBody(part(headVB(L), mat, head, 0, 0, 0, "so"));
   let eyes = null;
   if (!L.blind && !L.puppet) {
     const eh = L.squintEyes ? 0.028 : (fem ? 0.104 : 0.092), ew = L.squintEyes ? 0.078 : (fem ? 0.074 : 0.068), ev = new VB();
@@ -999,23 +1003,23 @@ export function makeHumanoid(kind, over) {
         .box(0.072, -0.022, 0.009, 0.015, 0.015, 0.005, WHITE);
     }
     if (fem) ev.box(-0.098, 0.056, 0.006, 0.086, 0.020, 0.008, INK, 0, 0, -0.22).box(0.098, 0.056, 0.006, 0.086, 0.020, 0.008, INK, 0, 0, 0.22);
-    eyes = part(ev, mat, head, 0, 0.168, FZ, "f");
+    eyes = trackBody(part(ev, mat, head, 0, 0.168, FZ, "f"));
   }
-  const mouth = part(new VB().box(0, 0, 0.004, fem ? 0.058 : 0.066, 0.022, 0.008, fem ? 0xc4564c : 0x8a4a3e), mat, head, 0, 0.080, FZ, "f");
+  const mouth = trackBody(part(new VB().box(0, 0, 0.004, fem ? 0.058 : 0.066, 0.022, 0.008, fem ? 0xc4564c : 0x8a4a3e), mat, head, 0, 0.080, FZ, "f"));
   if (L.puppet) mouth.visible = false;
   let ribbon = null, hairBack = null;
   if (L.ribbon && (L.style === "bun" || L.style === "long" || L.style === "pony" || L.style === "crown")) {
     const rp = { bun: [0.4, -0.13], long: [0.41, -0.17], pony: [0.41, -FZ - 0.06], crown: [0.45, -0.13] }[L.style];
     ribbon = joint(head, 0, rp[0], rp[1]);
-    part(new VB().box(-0.035, -0.13, 0, 0.045, 0.26, 0.012, L.ribbon).box(0.035, -0.11, 0, 0.045, 0.22, 0.012, L.ribbon).box(0, 0, 0.005, 0.1, 0.04, 0.03, L.ribbon), mat, ribbon);
+    trackBody(part(new VB().box(-0.035, -0.13, 0, 0.045, 0.26, 0.012, L.ribbon).box(0.035, -0.11, 0, 0.045, 0.22, 0.012, L.ribbon).box(0, 0, 0.005, 0.1, 0.04, 0.03, L.ribbon), mat, ribbon));
   }
   if (L.style === "long" || L.style === "crown" || L.style === "loose" || L.style === "saintess") {
     hairBack = joint(head, 0, 0.32, -FZ - 0.02);
     const wide = L.style === "loose" ? HW + 0.06 : HW + 0.02, len = L.style === "crown" ? 0.46 : 0.6;
-    part(new VB().box(0, -len / 2 + 0.01, -0.01, wide, len, 0.05, L.hair).box(0, -len, -0.01, wide * 0.78, 0.06, 0.045, L.hair), mat, hairBack);
+    trackBody(part(new VB().box(0, -len / 2 + 0.01, -0.01, wide, len, 0.05, L.hair).box(0, -len, -0.01, wide * 0.78, 0.06, 0.045, L.hair), mat, hairBack));
   } else if (L.style === "pony") {
     hairBack = joint(head, 0, 0.4, -FZ - 0.06);
-    part(new VB().box(0, -0.22, -0.02, 0.13, 0.4, 0.08, L.hair).box(0, -0.45, -0.03, 0.09, 0.1, 0.06, L.hair), mat, hairBack);
+    trackBody(part(new VB().box(0, -0.22, -0.02, 0.13, 0.4, 0.08, L.hair).box(0, -0.45, -0.03, 0.09, 0.1, 0.06, L.hair), mat, hairBack));
   }
 
   // 手臂：上臂 + 前臂（微外展避开饱满 Q 版大头，广袖 / 窄袖 / 赤膊肌肉臂）+ 手与差异化拳套
@@ -1041,7 +1045,7 @@ export function makeHumanoid(kind, over) {
       if (L.armorKind === "leather") uv.blob(sx * 0.02, -0.01, 0, 0.115, 0xa89882, 0.65).box(sx * 0.015, -0.055, 0, 0.175, 0.065, 0.185, L.armor);
       else uv.box(sx * 0.01, -0.03, 0, 0.17, 0.11, 0.18, L.armor);
     }
-    part(uv, mat, sh, 0, 0, 0, "o");
+    trackBody(part(uv, mat, sh, 0, 0, 0, "o"));
     const el = joint(sh, 0, -0.21, 0);
     const fv = new VB();
     if (L.bareArms) {
@@ -1096,7 +1100,9 @@ export function makeHumanoid(kind, over) {
       }
     }
     if (L.puppet) fv.blob(0, 0, 0, 0.07, SK2);
-    part(fv, mat, el);
+    // 镇海玄武拳铠等穿戴拳套武器时保留前臂可见，其余情况随本体体素交由 2.5D 像素精灵承载
+    const forePart = part(fv, mat, el);
+    if (!L.gauntlet && L.special !== "zhenhai") trackBody(forePart);
     const hand = joint(el, 0, -0.235, 0.015);
     return { sh, el, hand };
   };
@@ -1299,6 +1305,8 @@ export function makeHumanoid(kind, over) {
     blink: 1 + Math.random() * 3, drawn: hilt ? 0 : 1, sheathable: !!hilt };
   A.pose = "idle"; A.poseT = 0;
   if (hilt && weapon) weapon.visible = false;
+  // 接入 Google Flow 精绘 2.5D Q 版像素精灵（14 位高频核心角色自动生效，手里 3D 武器与背饰保持独立 360° 挥砍）
+  if (!L.ghost && !over?.noSprite) attachPixelSprite(A, kind, bodyMeshes);
   return A;
 }
 
@@ -1819,6 +1827,7 @@ export function animateHumanoid(A, dt, st) {
   } else if (A.mat.emissive.r || A.mat.emissive.g || A.mat.emissive.b) {
     A.mat.emissive.setScalar(0);
   }
+  updatePixelSprite(A, st, t, sp);
 }
 
 /* ---------- 四足：狼 ---------- */
@@ -1883,7 +1892,13 @@ export function makeWolf(variant = false) {
   shO.rotation.x = shI.rotation.x = -Math.PI / 2; shI.position.y = 0.004;
   shO.layers.set(LAYER_FX); shI.layers.set(LAYER_FX);
   shadow.add(shO, shI); root.add(shadow);
-  return { root, body, torso, neck, head, jaw, tail: [t1, t2, t3], legs, shadow, mat, scale: sc, kind: rat ? "rat" : "wolf", t: Math.random() * 10, clock: Math.random() * 10, flash: 0, hitFlash: 0 };
+  const wolfBodyMeshes = [];
+  body.traverse((o) => { if (o.isMesh) wolfBodyMeshes.push(o); });
+  const A = { root, body, torso, neck, head, jaw, tail: [t1, t2, t3], legs, shadow, mat, scale: sc, kind: rat ? "rat" : "wolf", t: Math.random() * 10, clock: Math.random() * 10, flash: 0, hitFlash: 0 };
+  if (!alpha && !corrupt && !rat && !fox && !tiger && !leo) {
+    attachPixelSprite(A, "wolf", wolfBodyMeshes);
+  }
+  return A;
 }
 export function animateWolf(A, dt, st) {
   A.t += dt * (0.5 + (st.speed || 0) * 1.6); A.clock += dt;
@@ -1929,6 +1944,7 @@ export function animateWolf(A, dt, st) {
   } else if (A.mat.emissive.r || A.mat.emissive.g || A.mat.emissive.b) {
     A.mat.emissive.setScalar(0);
   }
+  updatePixelSprite(A, st, t, sp);
 }
 
 /* ---------- 御剑飞行用的飞剑（平放，剑尖朝 +z） ---------- */
@@ -1949,9 +1965,9 @@ const stencilOwner = new WeakMap(), localParts = new WeakSet();
 function bindPartMaterial(mat, owner) {
   if (!mat || mat.transparent || !mat.depthWrite) return mat;
   if (owner.materials.has(mat)) return owner.materials.get(mat);
-  // 躯干用角色独占材质（受击闪白仍操作 A.mat）。其余部件可能使用场景共享材质。
+  // 躯干与 2.5D 像素精灵均使用角色独占材质，直接复用不克隆，确保受击闪白与帧切 uniforms 引用不断裂
   if (localParts.has(mat) && mat.stencilRef === owner.ref) return mat;
-  const ownBody = mat === owner.body && mat !== vcMat && !mat.userData.sharedMat && !localParts.has(mat);
+  const ownBody = (mat === owner.body || mat === owner.spriteMat) && mat !== vcMat && !mat.userData.sharedMat && !localParts.has(mat);
   const local = ownBody ? mat : mat.clone();
   delete local.userData.sharedMat;
   local.stencilWrite = true; local.stencilRef = owner.ref;
@@ -1977,12 +1993,20 @@ function bindPart(node, owner) {
     node.renderOrder = 2;
     if (node.userData.sil) {
       let proxy = node.children.find(c => c.userData.isSilhouette);
+      const isSp = !!node.userData.isPixelSprite;
+      const pMat = isSp ? createSpriteSilhouetteMat(node, owner.silMat.color, owner.ref) : owner.silMat;
       if (!proxy) {
-        proxy = new THREE.Mesh(node.geometry, owner.silMat);
+        proxy = new THREE.Mesh(node.geometry, pMat);
         proxy.userData.isSilhouette = proxy.userData.sharedGeo = true;
         proxy.renderOrder = 3; proxy.layers.set(LAYER_FX);
+        if (isSp) {
+          const refMat = owner.silMat;
+          proxy.onBeforeRender = () => { pMat.stencilWrite = refMat.stencilWrite; };
+        }
         node.add(proxy);
-      } else proxy.material = owner.silMat;
+      } else {
+        proxy.material = pMat;
+      }
     }
   }
   for (const child of node.children) bindPart(child, owner);
@@ -1995,7 +2019,7 @@ export function addSilhouette(A, color, ref) {
     stencilWrite: true, stencilWriteMask: 0, stencilRef: ref, stencilFunc: THREE.NotEqualStencilFunc,
     polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -1
   });
-  const owner = { ref, body: A.mat, materials: new WeakMap(), silMat };
+  const owner = { ref, body: A.mat, spriteMat: A.pixelSprite?.mat || null, materials: new WeakMap(), silMat };
   A.mat = bindPartMaterial(A.mat, owner);
   bindPart(A.root, owner);
 }

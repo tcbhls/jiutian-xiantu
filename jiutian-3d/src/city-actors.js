@@ -119,6 +119,7 @@ export function makeYanmoBoss() {
 /** 白骨荒漠首领【古战场统帅 · 枯骨将军】：青铜古战盔骷髅首 + 白骨肋甲残披风 + Blender 鬼火方天画戟 */
 export function makeKuguGeneral() {
   const a = makeHumanoid("boss", {
+    noSprite: true,
     big: 1.46,
     skin: 0xe2d7b8,
     skin2: 0x9e9276,
@@ -213,7 +214,7 @@ export function makeLicangBoss() {
   return a;
 }
 
-/** 第五章终极首领【魔渊之主 · 血影魔君】：九幽赤晶魔冠银发首 + 玄紫鎏金高领魔氅 + 背后自转九幽血莲金魔环与二阶段法相 */
+/** 第五章终极首领【魔渊之主 · 血影魔君】：2.5D 血煞尊主高精像素精灵本体 + 背后自转 3D 九幽血莲金魔环与二阶段法相 + 3D 绯烟血莲刃 */
 export function makeBloodLordBoss() {
   const a = makeHumanoid("blood_lord", {
     big: 1.64,
@@ -228,13 +229,22 @@ export function makeBloodLordBoss() {
     sheath: null,
     pose: "ready"
   });
-  replaceHumanoidHeadCh5(a, "bloodLordCrown");
-  attachSharedCh5Geo("bloodLordMantle", a.chest, a.mat);
+  // 3D 冠冕与披肩纳入精灵降级体素集合（精灵就绪后自动隐藏，避免套在 2.5D 精灵脸上；精灵未就绪时仍完整呈现）
+  const crown = replaceHumanoidHeadCh5(a, "bloodLordCrown");
+  const mantle = attachSharedCh5Geo("bloodLordMantle", a.chest, a.mat);
+  const extraBody = [crown, mantle];
   for (const sx of [-1, 1]) {
     const eyeGlow = new THREE.Mesh(new THREE.OctahedronGeometry(0.028, 0), glowMat(0xff2e58, 0.96));
     eyeGlow.position.set(sx * 0.078, 0.205, 0.182);
     eyeGlow.layers.set(LAYER_FX);
     a.head.add(eyeGlow);
+    extraBody.push(eyeGlow);
+  }
+  if (a.pixelSprite) {
+    for (const m of extraBody) {
+      a.pixelSprite.bodyMeshes.push(m);
+      if (a.pixelSprite.active) m.visible = false;
+    }
   }
   // 背后悬浮九幽血莲鎏金魔环 + 二阶段觉醒万魂血日外轮
   const dharmaG = new THREE.Group();

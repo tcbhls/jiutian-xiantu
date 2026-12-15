@@ -63,15 +63,17 @@ export function fxSwordBoltCast(G, x, y, z, yaw, lv) {
   }
 }
 
-/** 构造凝实青玉巨剑弹体（供 projectile kind:"custom" 使用） */
+/** 构造凝实青玉巨剑弹体（供 projectile kind:"custom" 使用：加粗深墨描边 + 荧光青刃 + 灼白剑芯） */
 export function buildSwordBoltMesh(lv) {
   const grp = new THREE.Group();
   const sc = lv >= 3 ? 1.55 : lv === 2 ? 1.32 : 1.15;
-  const outer = new THREE.Mesh(getSwordBladeGeo(), glowMat(lv >= 3 ? 0x6ef2ff : 0x9fe6ff, 0.96));
-  outer.scale.set(sc * 1.12, sc * 1.12, sc * 1.32); outer.userData.sharedGeo = true; outer.layers.set(LAYER_FX);
-  const core = new THREE.Mesh(getSwordBladeGeo(), glowMat(0xffffff, 0.94));
-  core.scale.set(sc * 0.52, sc * 0.72, sc * 1.18); core.userData.sharedGeo = true; core.layers.set(LAYER_FX);
-  grp.add(outer, core);
+  const rim = new THREE.Mesh(getSwordBladeGeo(), new THREE.MeshBasicMaterial({ color: 0x18141c, side: THREE.BackSide }));
+  rim.scale.set(sc * 1.30, sc * 1.30, sc * 1.40); rim.userData.sharedGeo = true; rim.layers.set(LAYER_FX);
+  const outer = new THREE.Mesh(getSwordBladeGeo(), glowMat(lv >= 3 ? 0x56f4ff : 0x7ce8ff, 0.98));
+  outer.scale.set(sc * 1.15, sc * 1.15, sc * 1.34); outer.userData.sharedGeo = true; outer.layers.set(LAYER_FX);
+  const core = new THREE.Mesh(getSwordBladeGeo(), glowMat(0xffffff, 0.98));
+  core.scale.set(sc * 0.56, sc * 0.76, sc * 1.22); core.userData.sharedGeo = true; core.layers.set(LAYER_FX);
+  grp.add(rim, outer, core);
   // 圆满 3 重：额外添加两柄伴飞青金剑翼残影
   if (lv >= 3) {
     for (const sx of [-1, 1]) {

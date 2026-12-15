@@ -158,9 +158,40 @@ export class Fx {
     }
   }
   hit(x, y, z, crit) {
-    this.burst(x, y, z, crit ? 18 : 10, { color: [0xffffff, 0xfff2b0, 0xffd27a], glow: 1, speed: crit ? 6.5 : 4.2, life: 0.24, size: crit ? 0.16 : 0.12, grav: 0, drag: 5, up: 0.5 });
-    this.ring(x, y, z, crit ? 1.3 : 0.85, 0xfff2b0, 0.16, true);
-    if (crit) this.flashLight(x, y + 0.5, z, 0xffe49c, 3.8, 6, 0.16);
+    // 元气骑士风命中星爆：灼白核心碎片 + 高饱和荧光彩边星花 + 双环冲击波
+    const cols = crit ? [0xffffff, 0xfff59d, 0xffae38, 0x7ef8ff] : [0xffffff, 0xfff2a8, 0x8ef2ff];
+    this.burst(x, y, z, crit ? 22 : 12, { color: cols, glow: 1, speed: crit ? 7.2 : 4.8, life: crit ? 0.28 : 0.22, size: crit ? 0.16 : 0.12, grav: 0, drag: 4.8, up: 0.48 });
+    this.ring(x, y, z, crit ? 1.45 : 0.92, crit ? 0xffe47a : 0xfff4c2, 0.15, true);
+    if (crit) {
+      this.ring(x, y + 0.05, z, 0.95, 0xffffff, 0.12, true);
+      this.flashLight(x, y + 0.5, z, 0xffe49c, 4.4, 6.8, 0.18);
+    }
+    // 十字星爆像素闪芒（亮白内芯 + 荧光彩边，120ms 瞬闪）
+    const grp = new THREE.Group();
+    grp.position.set(x, y + 0.08, z);
+    const armL = crit ? 1.05 : 0.66, armW = crit ? 0.14 : 0.095;
+    const starCol = crit ? 0xffd24c : 0x76f2ff;
+    const outerM = glowMat(starCol, 0.92);
+    const innerM = glowMat(0xffffff, 0.98);
+    for (let i = 0; i < 2; i++) {
+      const a = i * Math.PI * 0.5 + (crit ? 0.32 : 0.15);
+      const po = new THREE.Mesh(new THREE.PlaneGeometry(armL, armW), outerM);
+      const pi = new THREE.Mesh(new THREE.PlaneGeometry(armL * 0.86, armW * 0.45), innerM);
+      po.rotation.z = pi.rotation.z = a;
+      po.layers.set(LAYER_FX); pi.layers.set(LAYER_FX);
+      grp.add(po, pi);
+    }
+    this.spawnMesh(grp, {
+      life: crit ? 0.16 : 0.12,
+      billboard: true,
+      disposeGeo: true,
+      update: (f, k) => {
+        const s = 0.55 + Math.sin(k * Math.PI) * 0.82;
+        grp.scale.setScalar(s);
+        outerM.opacity = 0.92 * (1 - k);
+        innerM.opacity = 0.98 * (1 - k * k);
+      }
+    });
   }
   blood(x, y, z, color = 0xa82a22) { this.burst(x, y, z, 7, { color: [color, 0x7d1c18], speed: 2.6, life: 0.5, size: 0.09, grav: 12, floor: 1 }); }
   dust(x, y, z, n = 5) { this.burst(x, y, z, n, { color: [0xd8cdb4, 0xc9bda2, 0xe9e0cc], speed: 1.3, life: 0.5, size: 0.14, grav: -1, drag: 3, up: 0.35 }); }
@@ -189,9 +220,9 @@ export class Fx {
       scale: [2.8, 2.0],
       fps: 14,
       pixelGrid: 32,
-      edgeFadeU: 0.12,
-      edgeFadeV: 0.10,
-      boost: 1.12,
+      edgeFadeU: 0.10,
+      edgeFadeV: 0.08,
+      boost: 1.32,
       maskUrl: useMask ? VFX_ASSETS.slashMask.url : null,
       flipMaskV: true // 让 slash_mask 上方的灼白主刃锋朝向弯月外弧 v=1！
     });
@@ -200,6 +231,20 @@ export class Fx {
     m.rotation.order = "YXZ";
     m.rotation.y = face - dir * 0.42;
     m.rotation.z = tilt * dir;
+    // 同步沿荧光月牙外弧撒出 6 颗高饱和像素刃芒星屑
+    const sparkCols = palette === "fire" || palette === "blood" ? [0xffffff, 0xffc648, 0xff4658]
+      : palette === "gold" ? [0xffffff, 0xffe872, 0xffa82c]
+      : palette === "abyss" || palette === "thunder" ? [0xffffff, 0xd49eff, 0x8a42ff]
+      : [0xffffff, 0x9ef8ff, 0x38d2ff];
+    for (let i = 0; i < 6; i++) {
+      const a = face + (i / 5 - 0.5) * arc * 0.85;
+      const r0 = radius * (0.76 + Math.random() * 0.24);
+      this.add({
+        x: x + Math.sin(a) * r0, y: y + yOff + (Math.random() - 0.5) * 0.22, z: z + Math.cos(a) * r0,
+        vx: Math.sin(a) * 2.2, vy: 0.4 + Math.random() * 0.6, vz: Math.cos(a) * 2.2,
+        life: 0.18 + Math.random() * 0.08, size: 0.095, color: sparkCols[i % sparkCols.length], glow: 1, drag: 4, shrink: true
+      });
+    }
     this.spawnMesh(m, {
       life,
       update: (fx, k) => {
@@ -733,7 +778,7 @@ export class Fx {
     this.rings.push({ m, t: 0, life, tele: 1, edge, r });
   }
 
-  trail(tipObj, rootObj, color = 0xdff3ff, len = 9) {
+  trail(tipObj, rootObj, color = 0xdff3ff, len = 11) {
     const n = len, geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(n * 6), 3));
     geo.setAttribute("color", new THREE.BufferAttribute(new Float32Array(n * 6), 3));
@@ -755,20 +800,23 @@ export class Fx {
       g.add(o.mesh);
       g.userData.sharedGeo = !!o.sharedGeo;
     } else if (o.kind === "crescent") {
-      // 剑修第4段离体半月剑气 / 刀修断岳刀罡：立体弯月刃芒 + 白热锋芯
+      // 剑修第4段离体半月剑气 / 刀修断岳刀罡：深墨外描边衬托 + 高饱和荧光弯月 + 灼白内芯
       const sc = o.scale || 1;
-      const outer = new THREE.Mesh(getCrescentWaveGeo(), glowMat(col, 0.94));
+      const rim = new THREE.Mesh(getCrescentWaveGeo({ radius: 1.38, width: 0.56, thickness: 0.14 }), new THREE.MeshBasicMaterial({ color: 0x18141c, transparent: true, opacity: 0.72, depthWrite: false, side: THREE.DoubleSide }));
+      rim.scale.setScalar(sc * 1.03); rim.position.y = -0.02; rim.layers.set(LAYER_FX); g.add(rim);
+      const outer = new THREE.Mesh(getCrescentWaveGeo(), glowMat(col, 0.96));
       outer.scale.setScalar(sc); outer.layers.set(LAYER_FX); g.add(outer);
-      const inner = new THREE.Mesh(getCrescentWaveGeo({ radius: 1.22, width: 0.34, thickness: 0.08 }), glowMat(0xffffff, 0.9));
+      const inner = new THREE.Mesh(getCrescentWaveGeo({ radius: 1.24, width: 0.36, thickness: 0.09 }), glowMat(0xffffff, 0.96));
       inner.scale.setScalar(sc); inner.layers.set(LAYER_FX); g.add(inner);
       if (o.tilt) g.rotation.z = o.tilt;
       g.userData.sharedGeo = true;
     } else if (o.kind === "starbolt") {
-      // 纯法修第1段太极双星灵弹：晶莹星核 + 双正交旋转阴阳星环
-      const core = new THREE.Mesh(getOrbGeo(0.17), glowMat(0xffffff, 0.96)); core.layers.set(LAYER_FX); g.add(core);
-      const shell = new THREE.Mesh(getOrbGeo(0.25), glowMat(col, 0.72)); shell.layers.set(LAYER_FX); g.add(shell);
-      const ringA = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.032, 5, 14), glowMat(col, 0.9));
-      const ringB = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.025, 5, 14), glowMat(0xfff4c2, 0.85));
+      // 纯法修第1段太极双星灵弹：加粗深墨外框 + 亮荧光壳 + 灼白星核 + 双旋转阴阳环
+      const outline = new THREE.Mesh(getOrbGeo(0.29), new THREE.MeshBasicMaterial({ color: 0x18141c, side: THREE.BackSide })); outline.layers.set(LAYER_FX); g.add(outline);
+      const core = new THREE.Mesh(getOrbGeo(0.18), glowMat(0xffffff, 0.98)); core.layers.set(LAYER_FX); g.add(core);
+      const shell = new THREE.Mesh(getOrbGeo(0.26), glowMat(col, 0.84)); shell.layers.set(LAYER_FX); g.add(shell);
+      const ringA = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.036, 5, 14), glowMat(col, 0.94));
+      const ringB = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.028, 5, 14), glowMat(0xfff4c2, 0.92));
       ringB.rotation.x = Math.PI / 2;
       ringA.layers.set(LAYER_FX); ringB.layers.set(LAYER_FX);
       g.add(ringA, ringB);
@@ -776,14 +824,16 @@ export class Fx {
       g.userData.ownToruses = [ringA, ringB];
       g.userData.sharedGeo = true;
     } else if (o.kind === "gourd_sword") {
-      // 养剑葫芦专属微缩流光灵剑（剑身纤巧锋锐，三剑齐飞时自带鎏金剑环）
+      // 养剑葫芦专属微缩流光灵剑（深墨双描边外衬 + 荧光彩刃 + 灼白剑芯）
       const sc = o.scale || 0.86;
-      const blade = new THREE.Mesh(getSwordBladeGeo(), glowMat(col, 0.96));
-      blade.scale.set(sc * 0.82, sc * 0.82, sc * 1.05); blade.layers.set(LAYER_FX); g.add(blade);
-      const core = new THREE.Mesh(getSwordBladeGeo(), glowMat(0xffffff, 0.92));
-      core.scale.set(sc * 0.38, sc * 0.56, sc * 0.96); core.layers.set(LAYER_FX); g.add(core);
+      const rim = new THREE.Mesh(getSwordBladeGeo(), new THREE.MeshBasicMaterial({ color: 0x18141c, side: THREE.BackSide }));
+      rim.scale.set(sc * 1.02, sc * 1.02, sc * 1.12); rim.layers.set(LAYER_FX); g.add(rim);
+      const blade = new THREE.Mesh(getSwordBladeGeo(), glowMat(col, 0.98));
+      blade.scale.set(sc * 0.86, sc * 0.86, sc * 1.06); blade.layers.set(LAYER_FX); g.add(blade);
+      const core = new THREE.Mesh(getSwordBladeGeo(), glowMat(0xffffff, 0.96));
+      core.scale.set(sc * 0.42, sc * 0.62, sc * 0.98); core.layers.set(LAYER_FX); g.add(core);
       if (o.gilded) {
-        const halo = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.026, 5, 12), glowMat(0xffe678, 0.9));
+        const halo = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.028, 5, 12), glowMat(0xffe678, 0.95));
         halo.position.z = -0.15; halo.layers.set(LAYER_FX); g.add(halo);
         g.userData.halo = halo; g.userData.ownToruses = [halo];
       }
@@ -799,12 +849,16 @@ export class Fx {
       g.userData.wings = [wingL, wingR];
       g.userData.sharedGeo = true;
     } else if (o.kind === "sword") {
-      const blade = new THREE.Mesh(getSwordBladeGeo(), glowMat(col, 0.96)); blade.layers.set(LAYER_FX); g.add(blade);
-      const core = new THREE.Mesh(getSwordBladeGeo(), glowMat(0xffffff, 0.85)); core.scale.set(0.45, 0.65, 0.88); core.layers.set(LAYER_FX); g.add(core);
+      const rim = new THREE.Mesh(getSwordBladeGeo(), new THREE.MeshBasicMaterial({ color: 0x18141c, side: THREE.BackSide }));
+      rim.scale.set(1.18, 1.18, 1.06); rim.layers.set(LAYER_FX); g.add(rim);
+      const blade = new THREE.Mesh(getSwordBladeGeo(), glowMat(col, 0.98)); blade.layers.set(LAYER_FX); g.add(blade);
+      const core = new THREE.Mesh(getSwordBladeGeo(), glowMat(0xffffff, 0.96)); core.scale.set(0.48, 0.68, 0.92); core.layers.set(LAYER_FX); g.add(core);
       g.userData.sharedGeo = true;
     } else if (o.kind === "fireball") {
-      const outer = new THREE.Mesh(getOrbGeo(0.26), new THREE.MeshBasicMaterial({ color: 0xff6218 })); outer.layers.set(LAYER_FX); g.add(outer);
-      const inner = new THREE.Mesh(getOrbGeo(0.16), new THREE.MeshBasicMaterial({ color: 0xfff0a8 })); inner.layers.set(LAYER_FX); g.add(inner);
+      // 双描边元气火球弹幕：深墨外廓 + 炽橙光层 + 纯白亮芯
+      const rim = new THREE.Mesh(getOrbGeo(0.32), new THREE.MeshBasicMaterial({ color: 0x1c1218, side: THREE.BackSide })); rim.layers.set(LAYER_FX); g.add(rim);
+      const outer = new THREE.Mesh(getOrbGeo(0.27), new THREE.MeshBasicMaterial({ color: 0xff5a18 })); outer.layers.set(LAYER_FX); g.add(outer);
+      const inner = new THREE.Mesh(getOrbGeo(0.17), new THREE.MeshBasicMaterial({ color: 0xfff8cc })); inner.layers.set(LAYER_FX); g.add(inner);
       g.userData.sharedGeo = true;
     } else {
       const b = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.7), new THREE.MeshBasicMaterial({ color: 0x5a4028 })); b.layers.set(LAYER_FX); g.add(b);
@@ -1062,9 +1116,16 @@ export class Fx {
       else { tr.m.visible = false; continue; }
       const pos = tr.m.geometry.attributes.position.array, col = tr.m.geometry.attributes.color.array, L = tr.pts.length;
       for (let i = 0; i < tr.n; i++) {
-        const pt = tr.pts[Math.min(i, L - 1)], f = L > 1 && i < L ? 1 - i / L : 0, o = i * 6;
+        const pt = tr.pts[Math.min(i, L - 1)], f = L > 1 && i < L ? Math.pow(1 - i / L, 0.82) : 0, o = i * 6;
         if (pt) { pos[o] = pt[0].x; pos[o + 1] = pt[0].y; pos[o + 2] = pt[0].z; pos[o + 3] = pt[1].x; pos[o + 4] = pt[1].y; pos[o + 5] = pt[1].z; }
-        col[o] = tr.color.r * f; col[o + 1] = tr.color.g * f; col[o + 2] = tr.color.b * f; col[o + 3] = tr.color.r * f * 0.25; col[o + 4] = tr.color.g * f * 0.25; col[o + 5] = tr.color.b * f * 0.25;
+        // 元气骑士风荧光像素刀光：外刃尖灼白亮核 + 刃身内缘高饱和荧光彩边
+        const tipW = Math.min(1, f * 1.15);
+        col[o]     = Math.min(1.4, (tr.color.r * 0.42 + 0.72) * tipW);
+        col[o + 1] = Math.min(1.4, (tr.color.g * 0.42 + 0.72) * tipW);
+        col[o + 2] = Math.min(1.4, (tr.color.b * 0.42 + 0.72) * tipW);
+        col[o + 3] = tr.color.r * f * 0.68;
+        col[o + 4] = tr.color.g * f * 0.68;
+        col[o + 5] = tr.color.b * f * 0.68;
       }
       tr.m.geometry.attributes.position.needsUpdate = tr.m.geometry.attributes.color.needsUpdate = true;
       tr.m.visible = L > 1;
