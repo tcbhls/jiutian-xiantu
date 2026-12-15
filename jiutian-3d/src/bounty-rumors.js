@@ -1,3 +1,4 @@
+import { coinYield } from "./ziwei-bonus.js";
 // 四城告示共用一份揭榜凭据。只存任务种子与进度，换区/读档重造实体，不保存网格和回调。
 import { VB, disposeTree } from "./gfx.js";
 import { ITEMS, bagAdd, bagCount } from "./items.js";
@@ -185,10 +186,10 @@ export function createBounties(G) {
     b.active=null;
     if (a.day===today()) b.done[key(a)]=1;
     if (o.item) bagAdd(G.S,o.item,-o.need);
-    G.S.coin+=o.coin;
+    const coins=coinYield(G.S,o.coin); G.S.coin+=coins;
     G.S.renown+=o.rep;
     G.API.contrib(o.contrib);
-    return save(`兑赏 · 灵石 +${o.coin} · 贡献 +${o.contrib} · 声望 +${o.rep}`);
+    return save(`兑赏 · 灵石 +${coins} · 贡献 +${o.contrib} · 声望 +${o.rep}`);
   }
   function abandon(a=state().active) {
     const b=state();
@@ -215,7 +216,7 @@ export function createBounties(G) {
       return `<button class="op" data-i="${i}">${n}</button>`;
     };
     const row=(title,desc,buttons="")=>`<div class="li"><div><b>${title}</b><br><small>${desc}</small></div>${buttons}</div>`;
-    const reward=o=>`灵石 ${o.coin} · 贡献 ${o.contrib} · 声望 ${o.rep}`;
+    const reward=o=>`灵石 ${coinYield(G.S,o.coin)} · 贡献 ${o.contrib} · 声望 ${o.rep}`;
     let body=`<div class="row"><b>第${w.year}年 · ${w.season}</b><span>江湖声望 ${s.renown}</span></div>`;
     const lecture=w.id==="lecture" ? (b.lecture===w.index ? "已听讲" : button("听讲悟道",listen)) : "";
     body+=row("传闻 · "+w.n,w.line+"<br>"+w.effect,lecture);

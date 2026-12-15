@@ -1,4 +1,7 @@
 // 玩法模块只接收当前会话上下文；切档时不留存旧档引用。
+import { createUpdater } from "./updater.js";
+import { createCutin } from "./ult-cutin.js";
+import { createZiwei } from "./ziwei.js";
 import { createChapter5 } from "./chapter5.js";
 import { createWar } from "./sect-war.js";
 import { createMinimap } from "./minimap.js";
@@ -16,7 +19,8 @@ export function mountExtensions(G) {
   G.WE = createWorldEncounters(G);
   G.radar = createMinimap(G); G.atlas = createCodex(G); G.SLOTS = createSlots(G);
   G.WAR = createWar(G); G.C5 = createChapter5(G);
-  const plugins = [G.WAR,G.C5,G.radar,G.atlas,G.SLOTS,G.RD,G.HOME,G.BOARD,G.WE];
+  G.ZW=createZiwei(G); G.CUT=createCutin(G); G.UPDATER=createUpdater(G);
+  const plugins = [G.ZW,G.WAR,G.C5,G.radar,G.atlas,G.SLOTS,G.RD,G.HOME,G.BOARD,G.WE];
   G.ext = {
     update(dt) { for (const p of plugins) p.update?.(dt); },
     sync() { for (const p of plugins) p.sync?.(); },
@@ -27,7 +31,7 @@ export function mountExtensions(G) {
     menu(name,acts,reopen) {
       const page = name==="洞府" ? G.HOME.page(reopen) : name==="图鉴" ? G.atlas.page(reopen) : null;
       if (page) { acts.push(...page.acts); return page.body; }
-      let body = "";
+      let body = name==="设置" ? G.CUT.settings(acts,reopen)+G.UPDATER.settings(acts) : "";
       for (const p of plugins) body += p.menu?.(name,acts,reopen) || "";
       return body;
     }

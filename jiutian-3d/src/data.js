@@ -1,4 +1,5 @@
 // 游戏数据：境界、敌人、人物、对话、任务。想加内容主要改这里。
+import { DESTINY_QUESTS } from "./ziwei-data.js";
 import { ALTAR, CAMP } from "./world.js";
 import { FOES2, SPAWNS2, CHESTS2, NPCS2, QUESTS2, TALK2, LIKES1 } from "./data-ch2.js";
 import { NPCS5, QUESTS5 } from "./data-ch5.js";
@@ -99,7 +100,7 @@ export const QUESTS = {
     { d: "把青灵草交给柳三娘", at: () => [1.6, -5.2] }
   ] }
 };
-Object.assign(QUESTS, QUESTS2, QUESTS3, QUESTS4, QUESTS5, OPEN_QUESTS);
+Object.assign(QUESTS, QUESTS2, QUESTS3, QUESTS4, QUESTS5, OPEN_QUESTS, DESTINY_QUESTS);
 
 /* ---------- 对话 ----------
  * 每个 NPC 一个函数：收到存档 S 和接口 A，返回 { who, lines:[...], ops:[[文案, 回调]] }。

@@ -1,4 +1,5 @@
 // 云顶洞府：只把种植、住客和每日结算写进存档，实体与面板一律跟随当前地图和当前角色。
+import { fate } from "./ziwei-bonus.js";
 import { homeAccess as open } from "./dev-rules.js";
 import { DAY_LEN, timeOf } from "./daytime.js";
 import { BEDS, SEATS, TOWN_GATE, homeSeal } from "./map-abode.js";
@@ -77,7 +78,7 @@ export function createAbode(G) {
     const span=length(f.crop,f.level), remaining=Math.max(0, f.start + span*(f.wet ? .75 : 1)-G.S.clock);
     const guard=f.watched>=span*.5, pests=f.pest && !guard;
     return { remaining, progress:clamp(1-remaining/span,0,1), ready:!remaining, guard, pests,
-      count:Math.max(1,CROPS[f.crop].yield+f.level-1+(guard?1:pests?-1:0)) };
+      count:Math.max(1,Math.round((CROPS[f.crop].yield+f.level-1+(guard?1:pests?-1:0))*fate(G.S).regen)) };
   }
   // 看护累计真实在岗时间。成熟之后才调来的灵兽不补算，不因切图、读档或开关菜单重掷虫害。
   function grow() {
@@ -312,7 +313,7 @@ export function createAbode(G) {
       s.pets.forEach((p,i)=>{body+=row(SPECIES[p.sp].n,h.guard===p.sp?"守田中":s.petOn===i?"出战中":"歇息中",btn(h.guard===p.sp?"撤回":"看护",()=>guard(p.sp)));});
     }
     if(section===2) {
-      body+=row("随身丹器房","丹术 "+alcLevel(s)+" 级 · 已锻 "+s.frg+" 件",btn("炼丹",()=>G.PANELS.openAlchemy())+btn("锻造",()=>G.EQ.openForge()));
+      body+=row("随身丹器房","丹术 "+alcLevel(s)+" 级 · 已锻 "+s.frg+" 件 · 熟练 "+(s.forgeXp??s.frg*10),btn("炼丹",()=>G.PANELS.openAlchemy())+btn("锻造",()=>G.EQ.openForge()));
       body+=row("寒露凝丹","丹术一阶 · 寒灵花 "+bagCount(s,"coldflower")+"/2 · 必得培元丹一枚",
         btn("凝丹",refine,!free && (bagCount(s,"coldflower")<2 || alcLevel(s)<1)),itemIcon("coldflower"));
       body+=`<p>神兵陈列架 · 气血 +${bonus.hp} · 攻击 +${bonus.atk}<br><small>每柄传世神兵在架上留一道剑印，气血 +12、攻击 +2。佩在身上也不影响共鸣。</small></p>`;

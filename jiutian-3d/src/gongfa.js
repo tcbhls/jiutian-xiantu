@@ -1,3 +1,5 @@
+import { affinity, artCd, artForce, burning, fate, learnRate, manaCost } from "./ziwei-bonus.js";
+import { STAR_ARTS } from "./ziwei-arts.js";
 import { freeUpgrade } from "./dev-rules.js";
 import { CITY_ARTS, createCityArts } from "./gongfa-ch4.js";
 import { SEA_ARTS, createSeaArts } from "./gongfa-sea.js";
@@ -209,11 +211,13 @@ export function gongfaStats(S, id, curSid) {
   const d = GONGFA[id]; if (!d) return null;
   const lv = (S && S.gf && S.gf[id]) || 1;
   const match = d.school === "any" || d.school === curSid;
-  const mp = Math.max(6, Math.round(d.mp * (match && d.school !== "any" ? 0.85 : 1)));
-  const cd = +(d.cd * (lv === 3 ? 0.85 : lv === 2 ? 0.92 : 1)).toFixed(2);
+  const mp = Math.max(6, manaCost(S,curSid,d.mp * (match && d.school !== "any" ? 0.85 : 1)));
+  const cd = +(d.cd * artCd(S,id) * (lv === 3 ? 0.85 : lv === 2 ? 0.92 : 1)).toFixed(2);
   const lvMul = lv === 3 ? 1.34 : lv === 2 ? 1.16 : 1.0;
   const synMul = match && d.school !== "any" ? 1.2 : 1.0;
-  return { d, lv, match, mp, cd, mul: lvMul * synMul };
+  // 命契普通攻击已在命中处乘入；跨道统功法只取自身流派，避免双算。
+  const fitRatio=affinity(S,d.school)/affinity(S,curSid);
+  return { d, lv, match, mp, cd, mul: lvMul * synMul * fitRatio * artForce(S,id) };
 }
 
 /* ---------- 功法的实战释放与持续场域更新 ---------- */
@@ -234,6 +238,7 @@ export function createGongfaRuntime(G, helpers) {
     const t = nearestFoe(12.5); if (t) P.face = Math.atan2(t.x - P.x, t.z - P.z);
     const dx = Math.sin(P.face), dz = Math.cos(P.face);
 
+    if (STAR_ARTS[id]) return G.ZW.arts.cast(id,st,t,dealHit);
     if (id === "gf_misc_meridian") return meridian(G,helpers,st);
     if (CITY_ARTS[id]) return ch4.execute(id, st, t);
     if (SEA_ARTS[id]) return sea.execute(id, st, t);
@@ -425,7 +430,7 @@ export function createGongfaRuntime(G, helpers) {
                 f.brk = 6;
                 G.sfx.boom(); G.gfx.shake = Math.max(G.gfx.shake, 0.4);
                 fxSlaySwordLotusBloom(G, f.x, f.a.root.position.y, f.z, lv);
-                G.damageFoe(f, P.atk * 2.85 * mul * bossMul * 1.72, true, p.dx, p.dz, 7.5);
+                G.damageFoe(f, P.atk * 2.85 * mul * bossMul * (1.72+(fate(S).fire?.16:0)) * affinity(S,sid) * (S.flags.zwRebel?1.05:1) * (burning(S,P)?1.18:1), true, p.dx, p.dz, 7.5);
                 breakWind(f, "斩仙", 1.1);
                 return true;
               }
@@ -614,7 +619,7 @@ export function createGongfaRuntime(G, helpers) {
         if (z.tick <= 0) {
           z.tick = 0.85;
           if (!P.dead && Math.hypot(P.x - z.x, P.z - z.z) <= z.r + 0.4) {
-            const hAdd = Math.round(P.maxHp * (0.045 + z.lv * 0.01));
+            const hAdd = Math.round(P.maxHp * (0.045 + z.lv * 0.01) * (fate(G.S).wood?1.15:1));
             P.hp = Math.min(P.maxHp, P.hp + hAdd);
             P.mp = Math.min(P.maxMp, P.mp + 4 + z.lv);
             G.fx.sparkle(P.x, P.y + 0.9, P.z, 0x7ef2a0, 5);
@@ -668,7 +673,7 @@ export function createGongfaRuntime(G, helpers) {
       if (lockedQE && (sk === "q" || sk === "e")) {
         const rst = G.EQ.curStyle();
         slotLine += `<div class="li"><span class="it-slot"><img class="it-ic" src="${rst[sk].ic}" alt=""></span>`
-          + `<div><b>${sn} · <span class="tag">[神兵器灵]</span> 《${rst[sk].n}》</b> <small>(${rst[sk].mp} 灵 / ${rst[sk].cd}s)</small><br><small>${rst[sk].d}</small></div></div>`;
+          + `<div><b>${sn} · <span class="tag">[神兵器灵]</span> 《${rst[sk].n}》</b> <small>(${manaCost(S,sid,rst[sk].mp)} 灵 / ${rst[sk].cd}s)</small><br><small>${rst[sk].d}</small></div></div>`;
       } else {
         const gid = S.slots[sk], gd = gid && GONGFA[gid];
         const k = acts.length;
@@ -720,7 +725,7 @@ export function createGongfaRuntime(G, helpers) {
       }
       // 升重修炼按钮（即使当前未持对应兵器，依然可静修参悟升重）
       if (lv < 3) {
-        const c = UPGRADE_COSTS[lv], ok = free || (S.xp >= c.xp && S.coin >= c.coin), uIdx = acts.length;
+        const base=UPGRADE_COSTS[lv], c={coin:base.coin,xp:Math.ceil(base.xp/learnRate(S))}, ok = free || (S.xp >= c.xp && S.coin >= c.coin), uIdx = acts.length;
         acts.push(() => {
           if (G.S!==S || S.gf[id]!==lv) return;
           if (!G.DEV?.isFree()) {

@@ -99,7 +99,7 @@ export function createFoeAI(G) {
 
   function rage(f) {
     if (f.phase !== 1) return;
-    const { a, d } = f; f.phase = 2; a.flash = 1;
+    const { a, d } = f; f.phase = 2; a.flash = 1; if (d.boss) G.CUT?.boss(f);
     if (d.moyuanAI) war.rage(f);
     if (d.cityAI) city.rage(f);
     if (f.kind === "tide_avatar") {

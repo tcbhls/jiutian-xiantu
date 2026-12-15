@@ -1,3 +1,4 @@
+import { fate,fit,learnRate } from "./ziwei-bonus.js";
 // 身法与道统、器灵分开保存。未另列的高重参数继承前一重。
 import { clamp, owns, record } from "./runtime.js";
 import { glyph, dist, point, within, live, moveTo, shield, heal } from "./combat-shapes.js";
@@ -57,8 +58,18 @@ export function ensureMovement(S) {
   if (!owns(a,S.moveSlot) || !owns(MOVE_ARTS,S.moveSlot)) S.moveSlot = "ma_wind";
 }
 
+const charts=[new WeakMap(), new WeakMap()];
+export function moveLevel(S,id,lv) {
+  const a=MOVE_ARTS[id]?.levels[lv-1];
+  if(!a || !S.ziwei) return a;
+  const adjusted=charts[S.flags.zwStarDone?1:0];
+  let levels=adjusted.get(S.ziwei);
+  if(!levels) { levels=new Map(); adjusted.set(S.ziwei,levels); }
+  if(!levels.has(a)) levels.set(a,{...a,cd:+(a.cd*fate(S).dash).toFixed(3),xp:Math.ceil((a.xp||0)/learnRate(S))});
+  return levels.get(a);
+}
 export function moveStats(S, id = S.moveSlot) {
-  return MOVE_ARTS[id]?.levels[S.moveArts[id]-1];
+  return moveLevel(S,id,S.moveArts[id]);
 }
 
 // 线段距离：以实际移动轨迹判定，避免低帧率跨过怪物、撞墙后隔墙造成伤害。
@@ -107,11 +118,11 @@ export function createMovement(G) {
     const S = G.S; ensureMovement(S);
     if (dash || !owns(MOVE_ARTS,id)) return false;
     if (!owns(S.moveArts,id) && !G.DEV?.isFree()) return false;
-    const d = MOVE_ARTS[id], next = d.levels[S.moveArts[id]||0];
+    const d = MOVE_ARTS[id], next = moveLevel(S,id,(S.moveArts[id]||0)+1);
     if (!next) return false;
     if (!G.DEV?.isFree()) {
       if (S.xp < next.xp || S.coin < next.coin) { ui.toast("修为或灵石不足"); return false; }
-      if (next.lv === 3 && d.school && !S.flags["art_"+d.school]) {
+      if (next.lv === 3 && d.school && fit(S,d.school)!=="天命极契" && !S.flags["art_"+d.school]) {
         if (!(S.bag.star_iron >= 1)) { ui.toast("化境须有对应真解或一块星陨铁"); return false; }
         S.bag.star_iron--;
       }

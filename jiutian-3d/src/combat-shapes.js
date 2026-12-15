@@ -1,3 +1,4 @@
+import { fate } from "./ziwei-bonus.js";
 // 共用命中几何。延时技只存发招坐标，不把角色引用当作会移动的阵心。
 import { resolveMove } from "./world.js";
 export const live = f => f && !f.dead && !f.removed && !(f.hiddenT > 0);
@@ -39,7 +40,7 @@ export function shield(P, ratio) {
 export function heal(G, hp = 0, mp = 0) {
   const P = G.P;
   if (P.dead) return;
-  P.hp = Math.min(P.maxHp, P.hp + hp); P.mp = Math.min(P.maxMp, P.mp + mp);
+  P.hp = Math.min(P.maxHp, P.hp + hp*fate(G.S).regen); P.mp = Math.min(P.maxMp, P.mp + mp);
   G.refreshHud();
 }
 export function glyph(symbol, color, shape = 0) {

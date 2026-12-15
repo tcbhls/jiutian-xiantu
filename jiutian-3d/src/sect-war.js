@@ -78,7 +78,7 @@ export function createWar(G) {
       for(const sign of [-1,1]) for(let i=0;i<3;i++) spawn(i===2?"blood_mage":"blood_guard",10*sign,-3*i,i!==1);
       // 阵心内应封存至魔君落地才现身，两位首领同时在场。
     } else {
-      spawn("blood_lord",0,-2);
+      spawn("blood_lord",0,-2).storyBoss=true;
       if(flags.c4_han==="bribed") { spawn("hanchong_boss",0,-8); ui.toast("阵钥倒转！韩崇在阵心现身"); }
       for(const x of [-7,7]) spawn("blood_guard",x,-6,true);
     }

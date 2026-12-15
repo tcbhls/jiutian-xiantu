@@ -1,3 +1,4 @@
+import { addForgeXp } from "./ziwei-bonus.js";
 import { LINES } from "./ch3-lines.js";
 // 成长型本命神兵 · 「如意金箍棒」（棍道流派 rod）与原作核心角色【阿萤】【石小锤】第 1、2 章早期游历线。
 // 每次升阶同步蜕变三大维度：① 3D 武器外观（含三阶起脱战缩成金针藏于右耳）；② 分阶普攻连段与出招实时伸长；③ 专属 Q/E 主动神通。
@@ -474,7 +475,7 @@ export function openRuyiPanel(G) {
         for (const [m, n] of c.mats) if (bagCount(S, m) < n) return G.ui.toast(`缺少升级奇物：${ITEMS[m].n}`);
         S.coin -= c.coin; for (const [m, n] of c.mats) bagAdd(S, m, -n);
       }
-      S.ruyi = nx.stage; S.frg = (S.frg || 0) + 1; S.eq.w = "w_ruyi";
+      S.ruyi = nx.stage; addForgeXp(S); S.eq.w = "w_ruyi";
       G.onEquipChange();
       G.sfx.quest(); G.sfx.level(); G.fx.levelUp(G.P.x, G.P.y, G.P.z);
       G.ui.zone(`神兵蜕变 · ${nx.n}`, `外观重塑 · 普攻进化 · 解锁《${nx.q.n}》《${nx.e.n}》`);

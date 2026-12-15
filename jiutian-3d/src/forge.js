@@ -1,3 +1,4 @@
+import { addForgeXp } from "./ziwei-bonus.js";
 // 面板与回调共用配方表。神兵谱也占一个动作位，不能直接使用配方下标。
 import { ITEMS, bagCount, bagAdd, svgSlotIcon, coinIcon } from "./items.js";
 import { RUYI_STAGES, ruyiStage, openRuyiPanel } from "./ruyi.js";
@@ -46,7 +47,7 @@ export function openSmithy(G,EQUIP,styleForWeapon) {
         S.coin-=cost;
         for (const [m,n] of r.mats) bagAdd(S,m,-n);
       }
-      S.frg = (S.frg || 0) + 1;
+      addForgeXp(S);
       G.grantGear(S, r.id, true);
       G.sfx.quest(); G.sfx.level(); G.fx.alchemySuccess(G.P.x, G.P.y, G.P.z);
       G.onEquipChange();

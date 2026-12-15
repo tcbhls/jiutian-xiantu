@@ -265,6 +265,7 @@ export function createDevTools(G) {
     if(free) body+=grid(4,[chip("神兵谱",launch(()=>G.EQ.openRuyi())),chip("锻造",launch(()=>G.EQ.openForge())),
       chip("炼丹",launch(()=>G.PANELS.openAlchemy())),chip("宝库",launch(()=>G.PANELS.openTreasury()))]);
     if (tab === 0) {
+      body+=G.ZW.devPanel(acts,()=>openDev(0));
       addBtn(sandbox[1],sandbox[2],()=>applyPreset(sandbox[0],sandbox[1]),"切入",true);
       body += `<p><small>一键切换到任意章节剧情节点，免去重头跑任务（提示：若想保留当前进度，可先在「快照存档」页存一个快照）。</small></p>`;
       addBtn("🌱 开局 · 初入青云镇", "凡人初始状态，测新手引导与阿萤卦摊", () => applyPreset("ch1_start", "初入青云镇"), "切入");
@@ -403,6 +404,7 @@ export function createDevTools(G) {
           const tx = P.x + Math.sin(P.face) * 3.5, tz = P.z + Math.cos(P.face) * 3.5;
           const spot=G.COMP.followable(tx,tz) ? {x:tx,z:tz} : G.COMP.safeFollowPoint(P,false);
           const f = G.spawnFoe(-1,[fk,spot.x,spot.z]);
+          f.practice=true;
           if (fk === "puppet") { f.hp = f.mhp = 5000; }
           G.ui.toast("已召唤 · " + FOES[fk].n);
         }, "召唤");

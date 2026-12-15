@@ -1,3 +1,4 @@
+import { STAR_ARTS } from "./ziwei-arts.js";
 import { resolveIconUrl } from "./items.js";
 import { CITY_ARTS } from "./gongfa-ch4.js";
 import { ARTS5 } from "./gear-ch5.js";
@@ -159,7 +160,7 @@ export const GONGFA = {
   }
 };
 
-Object.assign(GONGFA, SEA_ARTS, CITY_ARTS, ARTS5);
+Object.assign(GONGFA, SEA_ARTS, CITY_ARTS, ARTS5, STAR_ARTS);
 // 仅用于历史角色保底，购买白板武器不传功。
 export const DEFAULT_STYLE_GF = {
   sword: "gf_sword_bolt",

@@ -39,12 +39,12 @@ export function createSlots(G) {
     if (!validSlot(n) || (activeSlot()===n && !flush())) return "";
     return readSlot(n)||"";
   }
-  async function select(n,action="load",raw="") {
+  async function select(n,action="load",raw="",created=null) {
     if(!validSlot(n) || !["load","new","import"].includes(action) || G.busy()) return false;
     const input=action==="import" ? decode(raw) : null;
     if(action==="import" && !input) return fail("存档码无效，原卷未改动");
     if(!flush()) return fail("当前卷未能保存，请检查空间");
-    const next=action==="new"?newSave():input||preview(()=>load(n));
+    const next=action==="new"?(created||newSave()):input||preview(()=>load(n));
     if(!next) return fail("此卷无法读取，请导入备份");
     if(action!=="load" && readSlot(n) && !confirm("将覆盖"+names[n]+"，是否继续？")) return false;
     if(!writeSlot(n,next,true)) return fail("没有足够的存储空间，切换已取消");
@@ -86,7 +86,7 @@ export function createSlots(G) {
       body+='<div class="li"><div><b>'+names[n]+(n===activeSlot()?" · 当前":"")+'</b><div class="sub">'+
         (s?describe(s):readSlot(n)?"数据异常 · 可导出备份":"尚无记录")+
         '</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">'+
-        (s?btn("进入",()=>select(n)):"")+btn("新建",()=>select(n,"new"))+
+        (s?btn("进入",()=>select(n)):"")+btn("新建",()=>G.ZW.newGame(s=>select(n,"new","",s)))+
         (readSlot(n)?btn("导出",()=>transfer(n,true)):"")+btn("导入",()=>transfer(n,false))+"</div></div></div>";
     }
     ui.openPanel("仙途三卷",body,[["返回",()=>{ui.closePanel(); if(G.isPlay()) G.openMenu("设置");}]],null,acts);

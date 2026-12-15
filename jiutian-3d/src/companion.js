@@ -108,8 +108,8 @@ function createUnit(G,reinforcement) {
         G.sfx.fly(); st.cast = 0.5;
       }
       if (!jointCd && ready(id)) {
-        jointCd = 18;
-        ent.bond = beginBond(G,ent,tgt,moveName(id));
+        jointCd = S().eq.b==="b_red_luan"?13.5:18;
+        ent.bond = beginBond(G,ent,tgt,moveName(id)); G.CUT?.bond(id,moveName(id));
       }
     }
     if (ent.bond) st.cast = .5;

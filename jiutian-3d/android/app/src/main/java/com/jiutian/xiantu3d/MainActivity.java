@@ -22,7 +22,7 @@ import java.nio.charset.StandardCharsets;
 /**
  * 九天仙途 安卓壳：一个全屏 WebView，加载打包在 assets 里的单文件游戏。
  * 存档在 WebView 的 localStorage 里（应用私有目录），覆盖安装（同一签名）不会丢。
- * 页面侧桥接见 src/js/ext/jt22-android.js。
+ * 启动健康检查与更新界面由 src/updater.js 驱动。
  */
 public class MainActivity extends Activity {
     private static final int REQ_PICK = 1;
@@ -30,6 +30,8 @@ public class MainActivity extends Activity {
     private static final String HOME = "file:///android_asset/index.html";
 
     private WebView web;
+    private NativeUpdates updates;
+    private String entry;
     private ValueCallback<Uri[]> fileCallback;
     private String pendingSaveText;
     private long lastBackAt;
@@ -54,14 +56,21 @@ public class MainActivity extends Activity {
         s.setSupportZoom(false);
         s.setBuiltInZoomControls(false);
 
+        s.setAllowUniversalAccessFromFileURLs(false);
+        s.setAllowContentAccess(false);
+        updates = new NativeUpdates(this, web);
+        entry = updates.startUrl(HOME);
         web.addJavascriptInterface(new Bridge(), "JTNative");
 
         web.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, String url) {
-                if (url != null && url.startsWith("file:///android_asset/")) return false;
-                try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); } catch (Exception ignored) { }
-                return true;                   // 外链一律交给系统浏览器，游戏页面不离开
+                if (entry.equals(url)) return false;
+                // 原生桥只给本地游戏页，网页外链交由浏览器处理。
+                if (url != null && url.startsWith("https://")) {
+                    try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); } catch (Exception ignored) {}
+                }
+                return true;
             }
         });
 
@@ -83,8 +92,8 @@ public class MainActivity extends Activity {
             }
         });
 
-        if (savedInstanceState != null) web.restoreState(savedInstanceState);
-        else web.loadUrl(HOME);
+        // 不恢复旧 WebView 的历史页面，以免重启时绕开健康检查或回滚。
+        web.loadUrl(entry);
     }
 
     /** 返回键：先问页面要不要自己处理（关浮层 / 回上一页），页面不处理时两秒内再按一次才退出。 */
@@ -106,7 +115,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         // 切后台前强制落盘一次
-        web.evaluateJavascript("(function(){try{if(typeof G!=='undefined'&&G&&typeof sv==='function')sv()}catch(e){}})()", null);
+        web.evaluateJavascript("(function(){try{var g=window.__jt&&window.__jt.G;if(g&&g.isPlay()&&!g.busy())g.save()}catch(e){}})()", null);
         web.onPause();
         super.onPause();
     }
@@ -118,20 +127,21 @@ public class MainActivity extends Activity {
     }
 
     @Override
-    protected void onSaveInstanceState(Bundle out) {
-        super.onSaveInstanceState(out);
-        web.saveState(out);
-    }
-
-    @Override
     protected void onDestroy() {
-        if (web != null) { web.loadUrl("about:blank"); web.destroy(); web = null; }
+        if (updates != null) updates.close();
+        if (web != null) {
+            web.removeJavascriptInterface("JTNative");
+            web.stopLoading();
+            web.destroy();
+            web = null;
+        }
         super.onDestroy();
     }
 
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if (req == NativeUpdates.INSTALL_SETTINGS) { updates.permissionResult(); return; }
         if (req == REQ_PICK) {
             if (fileCallback != null) {
                 fileCallback.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(res, data));
@@ -153,6 +163,34 @@ public class MainActivity extends Activity {
 
     /** 页面可调用的原生能力：window.JTNative.xxx(...) */
     private class Bridge {
+        @JavascriptInterface public String getNativeInfo() { return updates.info(); }
+        @JavascriptInterface public void checkVersion(int id) { updates.query(id); }
+        @JavascriptInterface public boolean applyOta(String zipUrl,String sha256,String otaVersion) {
+            return updates.apply(zipUrl,sha256,otaVersion);
+        }
+        @JavascriptInterface public void markBootOk() { updates.markBootOk(); }
+        @JavascriptInterface public boolean resetOta() { return updates.reset(); }
+        @JavascriptInterface public boolean downloadAndInstallApk(String apkUrl) { return updates.install(apkUrl); }
+        @JavascriptInterface public void restart() { runOnUiThread(() -> recreate()); }
+
+        // 按入口路径隔离存储的系统，在跨来源时逐卷合并；写入前额外保留最近一次冲突的两方原件。
+        @JavascriptInterface public boolean keepSlots(String slots) {
+            if (slots == null || slots.length() > 8388608) return false;
+            return getSharedPreferences("slotTransfer", MODE_PRIVATE)
+                .edit().putString("slots",slots).putString("source",entry).commit();
+        }
+        @JavascriptInterface public boolean backupSlots(String raw) {
+            return raw!=null && raw.length()<=16777216 && getSharedPreferences("slotRecovery", MODE_PRIVATE)
+                .edit().putString("conflict",raw).commit();
+        }
+        @JavascriptInterface public String recoverySlots() {
+            return getSharedPreferences("slotRecovery", MODE_PRIVATE).getString("conflict","");
+        }
+        @JavascriptInterface public String previousSlots() {
+            android.content.SharedPreferences saved = getSharedPreferences("slotTransfer", MODE_PRIVATE);
+            return entry.equals(saved.getString("source","")) ? "" : saved.getString("slots","");
+        }
+
         @JavascriptInterface
         public void copy(final String text) {
             runOnUiThread(new Runnable() {

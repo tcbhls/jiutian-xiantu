@@ -1,3 +1,5 @@
+import { affinity, applyFateStats, burning, fate, manaCost } from "./ziwei-bonus.js";
+import { STAR_RELICS } from "./ziwei-arts.js";
 import { BOSS_SCALE } from "./balance-table.js";
 import { ensureMovement } from "./movement-arts.js";
 import { syncSkills } from "./combat-hud.js";
@@ -144,7 +146,7 @@ export const EQUIP = {
   b_taiji_mirror:{ slot: "b", tier: 2, ic: "mirror", n: "名宝·护心古镜", hp: 70, atk: 10, def: 0.08, proc: "revive", d: "脑后悬浮镇魔古铜镜，受致命伤时古镜护主免死并回血（冷却90秒）。", look: { relic: "mirror" } }
 };
 
-Object.assign(EQUIP,RELICS4,RELICS5);
+Object.assign(EQUIP,RELICS4,RELICS5,STAR_RELICS);
 for (const w of Object.values(SPECIAL_WEAPONS)) EQUIP[w.id] = w.gear;
 
 export { FORGE_RECIPES } from "./forge.js";
@@ -241,7 +243,7 @@ export function calcEquipStats(S) {
   if (!S.eq || !S.flags || EQUIP[S.eq.w]?.slot !== "w") ensureEquip(S);
   const w = EQUIP[S.eq.w], a = EQUIP[S.eq.a], b = EQUIP[S.eq.b];
   const trained = !!S.flags["art_" + w.style], old = lastStats;
-  if (old && old.w === w && old.a === a && old.b === b && old.trained === trained &&
+  if (old && old.chart===S.ziwei && old.rebel===S.flags.zwRebel && old.w === w && old.a === a && old.b === b && old.trained === trained &&
       old.cuiti === S.cuiti && old.hp === S.bonusHp && old.atk === S.bonusAtk && old.crit === S.bonusCrit) return old.st;
   const st = { atk: clamp(S.bonusAtk, 0, 1e7), hp: clamp(S.cuiti, 0, 1e6) * 12 + clamp(S.bonusHp, 0, 1e8), mp: 0, def: 0, crit: clamp(S.bonusCrit, 0, 1), spd: 0, cult: 0, procs: {} };
   for (const k of ["w", "a", "b"]) {
@@ -250,10 +252,10 @@ export function calcEquipStats(S) {
     st.def += finite(it.def); st.crit += finite(it.crit); st.spd += finite(it.spd); st.cult += finite(it.cult);
     if (it.proc) st.procs[it.proc] = 1;
   }
-  st.def = Math.min(0.55, st.def);
-  st.styleMul = trained ? 1.12 : 1;
+  applyFateStats(S,st);
+  st.styleMul = (trained ? 1.12 : 1)*affinity(S,w.style)*(S.flags.zwRebel?1.05:1);
   st.skillMul = (st.procs.qingyun ? 1.15 : st.procs.seal ? 1.14 : 1.0) * st.styleMul;
-  lastStats = { w, a, b, trained, cuiti: S.cuiti, hp: S.bonusHp, atk: S.bonusAtk, crit: S.bonusCrit, st };
+  lastStats = { w, a, b, chart:S.ziwei, rebel:S.flags.zwRebel, trained, cuiti: S.cuiti, hp: S.bonusHp, atk: S.bonusAtk, crit: S.bonusCrit, st };
   return st;
 }
 
@@ -291,9 +293,9 @@ export function createEquipRuntime(G) {
 
   function dealHit(f, rawMul, kx, kz, kb, isSkill = false, extraCrit = 0, options) {
     const S = G.S, P = G.P, eq = calcEquipStats(S);
-    const critRate = (isSkill ? 0.22 : 0.15) + eq.crit + special.crit() + extraCrit + (f.weakT > 0 ? .15 : 0);
+    const critRate = (isSkill ? 0.22 : 0.15) + eq.crit + (G.ZW?.arts.crit()||0) + special.crit() + extraCrit + (f.weakT > 0 ? .15 : 0);
     const crit = (!isSkill && G.MA.takeCrit()) || Math.random() < critRate;
-    let dmg = P.atk * rawMul * (isSkill ? eq.skillMul : eq.styleMul) * (crit ? (eq.procs.firefly ? 1.92 : 1.72) : 1) * rnd(0.92, 1.08);
+    let dmg = P.atk * rawMul * (isSkill ? eq.skillMul : eq.styleMul) * (crit ? eq.critDamage : 1) * (burning(S,P)?1.18:1) * rnd(0.92, 1.08);
     if (f.d.boss && !f.duel) dmg *= BOSS_SCALE[S.eq.w==="w_ruyi" ? "w_ruyi:"+S.ruyi : S.eq.w] ?? 1;
     G.damageFoe(f, dmg, crit, kx, kz, kb, options);
     if (!f.dead && !f.removed && eq.procs.fireorb) {
@@ -461,7 +463,7 @@ export function createEquipRuntime(G) {
     if (any) {
       P.combat = 4; P.mp = Math.min(P.maxMp, P.mp + 2.6);
       if (sid === "body") {
-        P.hp = Math.min(P.maxHp, P.hp + Math.max(2, P.maxHp * (a.fin ? 0.035 : 0.015)));
+        P.hp = Math.min(P.maxHp, P.hp + Math.max(2, P.maxHp * (a.fin ? 0.035 : 0.015)*fate(S).regen));
         // 拳脚命中爆出气血震波环
         G.fx.ring(P.x + dx0 * 1.05, P.y + 0.9, P.z + dz0 * 1.05, a.fin ? 2.1 : 1.25, 0xffc852, 0.22, true);
       }
@@ -541,8 +543,10 @@ export function createEquipRuntime(G) {
       const sk = curStyle(S)[slotKey], cdKey = slotKey === "q" ? "cd1" : "cd2";
       if (sid === "rod" && slotKey === "e" && S.realm < 2 && !G.DEV?.isFree()) return G.ui.toast("需炼气中期方能催动此神兵绝技");
       if (P[cdKey] > 0) return;
-      if (P.mp < sk.mp) return G.ui.toast("灵力不足");
-      G.interruptAttack(); P.mp -= sk.mp; P[cdKey] = sk.cd; P.medT = 0;
+      const cost=manaCost(S,sid,sk.mp);
+      if (P.mp < cost) return G.ui.toast("灵力不足");
+      G.interruptAttack(); P.mp -= cost; P[cdKey] = sk.cd; P.medT = 0;
+      if (slotKey==="e") G.CUT?.weapon(sk.n);
       if (specialOf(S)) special.cast(slotKey);
       else if (slotKey === "q") { P.castT = 0.3; castRodQ(G, { dealHit, breakWind }); }
       else castRodE(G, { dealHit, breakWind, startSpin: (dur, pal) => { spinT = dur; spinHitT = 0.02; spinPal = pal || "gold"; spinMul = 0.96; } });
@@ -628,7 +632,7 @@ export function createEquipRuntime(G) {
     const eq = calcEquipStats(S);
     if (eq.procs.starchart) for (const k of ["cd1","cd2","cd3"]) P[k] = Math.max(0,P[k]-dt*.12);
     if (eq.procs.furnace && P.hp < P.maxHp) {
-      const hp = P.hp; P.hp = Math.min(P.maxHp,hp+dt*P.maxHp*.01);
+      const hp = P.hp; P.hp = Math.min(P.maxHp,hp+dt*P.maxHp*.01*fate(S).regen);
       if (Math.floor(hp) !== Math.floor(P.hp)) G.refreshHud();
     }
     if (eq.procs.autoshield) {
@@ -729,7 +733,7 @@ export function createEquipRuntime(G) {
     syncSkillBar, onAttackHit, castQ, castE, castU, update, modifyHurt, menuPage, openForge,
     gongfaPage: (reopen) => GF.menuPage(reopen),
     learnGongfa: (id, quiet) => learnGongfa(G, id, quiet),
-    nearestFoe, special, get intent() { return gourdIntent; }, armored: () => G.MA.armored() || special.armored() || GF.sea.armored() || (G.P.atkI >= 0 && curStyleId(G.S) === "saber" && !specialOf(G.S)),
+    nearestFoe, special, get intent() { return gourdIntent; }, armored: () => (fate(G.S).earth && G.P.atkI>=0 && G.P.atkHit) || G.MA.armored() || special.armored() || GF.sea.armored() || (G.P.atkI >= 0 && curStyleId(G.S) === "saber" && !specialOf(G.S)),
     reset(full = false) {
       clearOrbit(); GF.clearZones(); special.reset();
       spinT = spinHitT = orbitHitT = bodyBuffT = gourdIntentT = gourdIntent = fanMpT = 0;

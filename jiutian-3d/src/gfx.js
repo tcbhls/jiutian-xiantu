@@ -90,7 +90,10 @@ export class Gfx {
     this.cam.layers.enable(LAYER_FX);
     this.target = new THREE.Vector3();
     this.viewHalf = 4.9;                 // 屏幕短边一半对应的世界长度
-    this.shake = 0; this.zoom = 1;
+    this.shake = 0; this.zoom = 1; this.focus = 1;
+    // 正交相机离目标恒为六十米。雾以目标平面为起点，在现有深度合成里计算，
+    // 避免全场景雾化冲淡主角、模板剪影和近身的命中特效。
+    this.mist = new THREE.FogExp2(0,0);
     this.sub = new THREE.Vector2();      // 亚像素平滑滚动偏移
     this.normalMat = new THREE.MeshNormalMaterial();
     this.fsScene = new THREE.Scene();
@@ -99,12 +102,14 @@ export class Gfx {
       uniforms: {
         tDiffuse: { value: null }, tDepth: { value: null }, tNormal: { value: null },
         res: { value: new THREE.Vector4() }, sub: { value: this.sub }, scl: { value: new THREE.Vector2(1, 1) },
+        air: { value: new THREE.Vector4(0,0,0,0) },
         normalEdge: { value: 0.32 }, depthEdge: { value: 0.42 },
         tint: { value: new THREE.Vector3(1, 1, 1) }, fade: { value: 0 }, vig: { value: 0.22 }
       },
       vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
       fragmentShader: `
         uniform sampler2D tDiffuse, tDepth, tNormal; uniform vec4 res; uniform vec2 sub, scl;
+        uniform vec4 air;
         uniform float normalEdge, depthEdge, fade, vig; uniform vec3 tint; varying vec2 vUv;
         float getDepth(vec2 uv, int x, int y){ return texture2D(tDepth, uv + vec2(x, y) * res.zw).r; }
         vec3 getNormal(vec2 uv, int x, int y){ return texture2D(tNormal, uv + vec2(x, y) * res.zw).rgb * 2.0 - 1.0; }
@@ -142,7 +147,9 @@ export class Gfx {
           float dei = depthEdge > 0.0 ? depthEdgeIndicator(uv, depth) : 0.0;
           float nei = normalEdge > 0.0 ? normalEdgeIndicator(uv, depth, normal) : 0.0;
           float strength = dei > 0.0 ? (1.0 - depthEdge * dei) : (1.0 + normalEdge * nei);
-          vec3 col = texel.rgb * strength * tint;
+          float distanceToPlane = max(0., depth * 199.9 + .1 - 62.) * air.w;
+          float mist = 1. - exp(-distanceToPlane * distanceToPlane);
+          vec3 col = mix(texel.rgb * strength, air.rgb, mist) * tint;
           vec2 q = vUv - 0.5; col *= 1.0 - vig * dot(q, q) * 1.6;   // 暗角
           col = mix(col, vec3(0.0), fade);
           gl_FragColor = vec4(col, 1.0);
@@ -177,13 +184,19 @@ export class Gfx {
     this._frustum();
   }
   _frustum() {
-    const half = this.viewHalf / this.zoom, a = this.rw / this.rh;
+    const half = this.viewHalf / (this.zoom*this.focus), a = this.rw / this.rh;
     let hw, hh;
     if (a < 1) { hw = half; hh = half / a; } else { hh = half; hw = half * a; }
     const c = this.cam; c.left = -hw; c.right = hw; c.top = hh; c.bottom = -hh; c.updateProjectionMatrix();
     this.texel = (2 * hh) / this.rh;      // 一个纹素对应的世界长度
     this.halfW = hw; this.halfH = hh;
   }
+  setMist(density) {
+    const fog=this.mist;
+    fog.color.copy(this.scene.background);fog.density=density;
+    this.fsMat.uniforms.air.value.set(fog.color.r,fog.color.g,fog.color.b,fog.density);
+  }
+  setFocus(v) { if(this.focus!==v) { this.focus=v;this._frustum(); } }
   setZoom(z) { if (Math.abs(z - this.zoom) > 1e-4) { this.zoom = z; this._frustum(); } }
   /** 让相机对准 target，并把相机位置吸附到像素网格（余数交给全屏着色器做亚像素平移，画面既稳又顺） */
   updateCamera(dt) {

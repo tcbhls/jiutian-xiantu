@@ -6,6 +6,7 @@
 //       以后每次更新都用它签名，手机上才能覆盖安装并保留存档；换了签名就只能卸载重装。
 // 3D 版与文字版是两个独立的应用（包名不同），可以同时装在手机上。
 import fs from "node:fs";
+import { releasePaths } from "../scripts/release-files.mjs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -38,13 +39,17 @@ function walk(dir, ext, out = []) {
   return out;
 }
 
-/* 1. 构建网页，并把 dist/ 整个复制进 android/app/src/main/assets/ */
+/* 1. 构建网页，并按热更同一份发布文件清单复制进 android/app/src/main/assets/ */
 run(process.execPath, [path.join(root, "build.mjs")]);
 {
   const assets = path.join(root, "android", "app", "src", "main", "assets");
   fs.rmSync(assets, { recursive: true, force: true });
   fs.mkdirSync(assets, { recursive: true });
-  for (const f of fs.readdirSync(path.join(root, "dist"))) if (!f.endsWith(".apk")) fs.cpSync(path.join(root, "dist", f), path.join(assets, f), { recursive: true, force: true });
+  for (const f of releasePaths(root)) {
+    const dst = path.join(assets, f);
+    fs.mkdirSync(path.dirname(dst), { recursive: true });
+    fs.copyFileSync(path.join(root, "dist", f), dst);
+  }
 }
 
 const main = path.join(root, "android", "app", "src", "main");
@@ -64,7 +69,9 @@ run(path.join(bt, "aapt2.exe"), ["link", "-o", path.join(out, "base.apk"), "-I",
 /* 3. Java → class → dex */
 console.log("· 编译 Java");
 const sources = [...walk(path.join(main, "java"), ".java"), ...walk(path.join(out, "gen"), ".java")];
-run(javac, ["-encoding", "UTF-8", "-source", "8", "-target", "8", "-Xlint:-options", "-bootclasspath", androidJar, "-d", path.join(out, "classes"), ...sources]);
+// SDK 自带的编译期占位类供 Java 8 使用，实际转换由 D8 完成，不打入安装包。
+const bootClassPath = [path.join(bt, "core-lambda-stubs.jar"), androidJar].join(path.delimiter);
+run(javac, ["-encoding", "UTF-8", "-source", "8", "-target", "8", "-Xlint:-options", "-bootclasspath", bootClassPath, "-d", path.join(out, "classes"), ...sources]);
 run(java, ["-cp", path.join(bt, "lib", "d8.jar"), "com.android.tools.r8.D8", "--release", "--lib", androidJar, "--min-api", String(app.minSdk),
   "--output", path.join(out, "dex"), ...walk(path.join(out, "classes"), ".class")]);
 
@@ -141,6 +148,7 @@ function assertApkEntriesClean(zipPath) {
   }
   if (bad.length > 0) throw new Error(`APK 仍含反斜杠路径（${bad.length} 条），首条：${bad[0]}`);
   const required = [
+    "res/xml/file_paths.xml",
     "assets/index.html",
     "assets/game.js",
     "assets/icons/items/coin.png",
@@ -172,6 +180,8 @@ run(java, ["-jar", path.join(bt, "lib", "apksigner.jar"), "sign", "--ks", ks, "-
 const verify = run(java, ["-jar", path.join(bt, "lib", "apksigner.jar"), "verify", "--verbose", apk]);
 fs.rmSync(apk + ".idsig", { force: true });
 const entryCount = assertApkEntriesClean(apk);
+// 保留既有中文包名，同时提供可直接上传至发布页的稳定文件名。
+fs.copyFileSync(apk, path.join(root,"dist","jiutian-3d-v"+app.versionName+".apk"));
 
 console.log(`✓ ${path.relative(root, apk)}  ${(fs.statSync(apk).size / 1024).toFixed(0)} KB  版本 ${app.versionName} (${app.versionCode})  ZIP条目 ${entryCount}（0 反斜杠）`);
 console.log("  " + verify.split(/\r?\n/).filter((l) => /Verified using v[123]/.test(l)).join(" | "));

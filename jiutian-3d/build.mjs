@@ -34,12 +34,32 @@ function collectIcons(dir, relPrefix) {
 }
 collectIcons(path.join(root, "assets", "icons"), "icons");
 
+// 只登记包内实际存在的演出片段。按需请求，空目录不触发 file:// 或网络探测。
+const clips = {}, cutinDir = path.join(root, "assets", "cutin");
+if (fs.existsSync(cutinDir)) {
+  for (const entry of fs.readdirSync(cutinDir, { withFileTypes:true })) {
+    if (!entry.isFile()) continue;
+    const m = /^([\p{L}\p{N}_-]+)\.(mp4|webm)$/iu.exec(entry.name);
+    if (!m || m[1]==="__proto__") continue;
+    if (!clips[m[1]] || m[2].toLowerCase()==="mp4") clips[m[1]]="cutin/"+entry.name;
+  }
+}
+
 await build({
   entryPoints: [path.join(root, "src", "main.js")],
   bundle: true, format: "iife", target: "es2019", minify: !process.argv.includes("--dev"),
   outfile: path.join(dist, "game.js"), legalComments: "none",
+  // 台词润色模块可独立交付；缺席时走内置原稿。
+  plugins: [{name:"optional-ziwei-lines", setup(ctx) {
+    ctx.onResolve({filter:/^\.\/ziwei-lines\.js$/},({resolveDir})=>{
+      if(!fs.existsSync(path.join(resolveDir,"ziwei-lines.js"))) return {path:path.join(resolveDir,"ziwei-defaults.js")};
+    });
+  }}],
   define: {
     __APP_VERSION__: JSON.stringify(app.versionName),
+    __OTA_VERSION__: JSON.stringify(app.otaVersion || `${app.versionName}-ota.1`),
+    __MIN_NATIVE__: String(app.minNativeCode || app.versionCode),
+    __CUTIN_CLIPS__: JSON.stringify(clips),
     __VFX_INLINE__: JSON.stringify(vfxInline),
     __ICON_INLINE__: JSON.stringify(iconInline)
   }

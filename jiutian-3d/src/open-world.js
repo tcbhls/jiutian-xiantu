@@ -1,3 +1,4 @@
+import { fate } from "./ziwei-bonus.js";
 // 开放世界扩展模块：跨章暗线（地底龙吟 / 暗账迷云）、NPC 衍生关系线（韩山×柳三娘夫妻与酒剑仙、赵大川武道、王屠户×苏婉娘、林远遗札、演武与论道）及野外自由奇遇点。
 import { bagCount, bagAdd } from "./items.js";
 import { EQUIP, STYLES, grantGear, hasGear, curStyleId, ensureEquip } from "./equip.js";
@@ -169,7 +170,7 @@ export function buildOpenTalk(G) {
         }],
         ["赌石盲盒 · 摸一件蒙尘古物（" + cost(90) + " 灵石）", () => {
           if (S.coin < cost(90)) return A.say(who, ["小赌怡情，凑够再来。"]);
-          S.flags.ghostBought = 1; S.coin -= cost(90); const r = Math.random();
+          S.flags.ghostBought = 1; S.coin -= cost(90); const r = Math.random()*(fate(S).lu?.82:1);
           if (r < 0.28 && !hasGear(S, "w_chitong_saber")) { rewardGear(G, "w_chitong_saber", false); A.say(who, ["（石壳剥落，竟露出一口赤光凛凛的【赤铜战刀】！货郎眼角直抽）……客官好毒的眼力！"]); }
           else if (r < 0.55) { bagAdd(S, "iceiron", 2); G.ui.toast("切出 寒冰铁 ×2"); A.say(who, ["寒气森森——竟是两块青云山才有的二阶【寒冰铁】，赚大了！"]); }
           else if (r < 0.8) { bagAdd(S, "cuiti", 1); bagAdd(S, "copper", 2); G.ui.toast("获得 淬体丹×1 · 赤铜矿×2"); A.say(who, ["一枚淬体宝丹加两块赤铜，不算亏！"]); }

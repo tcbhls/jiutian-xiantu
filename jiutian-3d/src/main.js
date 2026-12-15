@@ -1,3 +1,5 @@
+import { awardKill } from "./combat-rewards.js";
+import { adjustFoeDamage, burning, fate, relationGain } from "./ziwei-bonus.js";
 import { mountExtensions } from "./extensions.js";
 import { wakeDialogue } from "./wake-dialogue.js";
 import { mountCityGear } from "./gear-visuals.js";
@@ -97,8 +99,8 @@ function setHeroLook(kind, force) {
 setHeroLook("hero");
 function applyRealm(full) {
   const r = REALMS[S.realm], eq = calcEquipStats(S), home = G.HOME.stats();
-  P.maxHp = r.hp + eq.hp + home.hp; P.maxMp = r.mp + eq.mp;
-  P.atk = Math.round((r.atk + eq.atk + home.atk) * (typeof PETS !== "undefined" && PETS.active() ? 1.08 : 1));
+  P.maxHp = Math.round((r.hp + eq.hp + home.hp)*eq.hpMul); P.maxMp = Math.round((r.mp + eq.mp)*eq.mpMul);
+  P.atk = Math.round((r.atk + eq.atk + home.atk) * eq.atkMul * (typeof PETS !== "undefined" && PETS.active() ? 1.08 : 1));
   if (full) { P.hp = P.maxHp; P.mp = P.maxMp; }
   P.hp = clamp(finite(P.hp, P.maxHp), 0, P.maxHp); P.mp = clamp(P.mp, 0, P.maxMp); P.shield = clamp(P.shield, 0, P.maxHp);
 }
@@ -137,7 +139,7 @@ function defer(fn, ms = 0) {
   setTimeout(() => { if (epoch === combatEpoch && !G.busy()) fn(); }, ms);
 }
 function resetCombat(full = false) {
-  combatEpoch++;
+  combatEpoch++; G.CUT?.reset(); G.ZW?.reset();
   clearTimeout(deathTimer);
   resetPlayer(P, full); EQ.reset(full); MA.reset(full); fx.reset(); AI.hazards.length = 0;
   flySword.visible = false; hero.flash = 0; gfx.shake = hitStop = 0;
@@ -259,7 +261,7 @@ const API = {
     if (o.xp) gainXp(o.xp); refreshHud();
   },
   flag(k) { S.flags[k] = 1; if (k === "gotS2") EQ.learnGongfa("gf_sword_rain"); checkQuests(); },
-  fav(id, n) { S.fav[id] = clamp((S.fav[id] || 0) + n, -20, 200); },
+  fav(id, n) { S.fav[id] = clamp((S.fav[id] || 0) + relationGain(S,id,n), -20, 200); },
   heal(k = 1) { P.hp = Math.min(P.maxHp, P.hp + P.maxHp * k); P.mp = Math.min(P.maxMp, P.mp + P.maxMp * k); sfx.heal(); fx.sparkle(P.x, P.y + 0.9, P.z, 0x8be0a8, 10); refreshHud(); },
   say(who, lines, ops) { defer(() => ui.talk(who, lines, ops, endTalk), 0); },
   // —— 第二章 ——
@@ -304,6 +306,7 @@ function openTalk(n) {
   // 分身的剧情对话若本就允许告辞，保留同游入口；强制抉择仍只有原剧情选项。
   if (r.story && !r.end && n.d.relId && ops?.length && ops[ops.length-1][1]==null)
     ops=[...ops.slice(0,-1),...COMP.talkOps(n),ops[ops.length-1]];
+  ops=G.ZW.dialog(n,r,ops);
   if (ops && (r.chapter5 || r.chapter4 || mapId === "penglai" || mapId === "sea")) {
     ops = ops.map(([label,fn]) => [label,fn && (() => { talkNpc = null; fn(); save(); })]);
   }
@@ -380,7 +383,9 @@ function damageFoe(f, dmg, crit, kx, kz, kb = 3, options = {}) {
   const armor = !!(f.d.boss || f.d.elite), heavy = kb >= 4;
   if (f.hiddenT > 0) return;
   if (!options.pure) {
-    const armorMul = 1 - .2 * (1 - clamp(options.ignoreDef,0,1));
+    dmg=adjustFoeDamage(S,f,heavy,dmg);
+    if (heavy && S.flags.zwWolfDone) f.brk=Math.max(f.brk||0,1.2);
+    const armorMul = 1 - .2 * (1 - clamp((options.ignoreDef||0)+(S.flags.zwWolfDone?.15:0),0,1));
     if (f.frostT > 0) dmg *= 1.15;
     if (f.kind === "lava_puppet" && !options.pierce && !(f.brk > 0)) dmg *= armorMul;
     if (f.kind === "sand_corpse" && options.element === "fire") dmg *= 1.25;
@@ -412,25 +417,7 @@ function damageFoe(f, dmg, crit, kx, kz, kb = 3, options = {}) {
 function killFoe(f) {
   if (f.dead || f.removed || f.duel) return;
   f.dead = true; f.deadT = 0; f.state = "dead"; f.label.on = false; if (f.trail) f.trail.on = false; sfx.die();
-  S.kills++; const key = f.d.countAs || f.kind; S.count[key] = (S.count[key] || 0) + 1;
-  const coin = Math.round(rnd(f.d.coin[0], f.d.coin[1])); if (coin) { S.coin += coin; ui.float("+" + coin + " 灵石", { x: f.x, y: f.a.root.position.y + 1.4, z: f.z }, "info"); sfx.coin(); }
-  gainXp(f.d.xp);
-  if (Math.random() < (f.d.elite || f.d.boss ? 1 : 0.14)) { S.pot++; ui.toast("拾得回春丹"); }
-  for (const [id, p] of f.d.drop || []) if (Math.random() < p * G.BOARD.dropMul()) { bagAdd(S, id, 1); ui.toast("拾得 " + ITEMS[id].n); }
-  if (f.kind === "boss") {
-    if (grantGear(S, "w_likun_saber", false)) ui.toast("夺得神兵 · 【凶兵·黑鳞断岳刀】（菜单「装备」可换刀修）");
-    EQ.learnGongfa("gf_saber_blood");
-    if (!S.flags.gotRuyiMat1 && !bagCount(S, "ruyi_mat1")) { S.flags.gotRuyiMat1 = 1; bagAdd(S, "ruyi_mat1", 1); ui.toast("夺得奇物 · 【赤阳地火精】（可找石小锤升阶如意神棒）"); }
-  }
-  if (f.kind === "ironpuppet") {
-    if (grantGear(S, "w_iron_fist", false)) ui.toast("拾得重兵 · 【玄铁重拳套】（菜单「装备」可换体修）");
-    if (!S.flags.gotRuyiMat2 && !bagCount(S, "ruyi_mat2")) { S.flags.gotRuyiMat2 = 1; bagAdd(S, "ruyi_mat2", 1); ui.toast("核心析出 · 【剑冢龙煞金髓】（可找石小锤觉醒三阶如意金箍棒！）"); }
-  }
-  if (f.kind === "shenmo") {
-    bagAdd(S, "iceiron", 2); ui.toast("拾得 寒冰铁 ×2");
-    if (!S.flags.gotRuyiMat2 && !bagCount(S, "ruyi_mat2")) { S.flags.gotRuyiMat2 = 1; bagAdd(S, "ruyi_mat2", 1); ui.toast("获奇物 · 【剑冢龙煞金髓】"); }
-  }
-  if (f.d.once) S.flags[f.d.once] = 1;
+  awardKill(G,f);
   C3.onKill(f); C4.onKill(f); G.ext.onKill(f);
   if (f.d.boss) { hitStop = 0.35; gfx.shake = 0.6; fx.levelUp(f.x, f.a.root.position.y, f.z); sfx.boom(); if (f.d.slain) ui.zone(...f.d.slain); ui.boss(null); for (const o of foes) if (o.summoned && !o.dead) killFoe(o); }
   if (f.d.respawn && f.i >= 0) respawns.push({ i: f.i, t: f.d.respawn });
@@ -445,13 +432,13 @@ function hurtPlayer(dmg, fromX, fromZ, melee = null, element = null) {
   if (DEV.isGod()) { ui.float("无敌", { x: P.x, y: P.y + 1.8, z: P.z }, "info"); return; }
   if (P.dead || P.inv > 0) { if (P.inv > 0 && P.dashT > 0) ui.float("闪", { x: P.x, y: P.y + 1.8, z: P.z }, "info"); return; }
   if (P.fly) setFly(false);
-  dmg *= DG.hurtMul();
+  dmg *= DG.hurtMul() * (fate(S).ji?1.05:1);
   const epoch = combatEpoch;
   dmg = EQ.modifyHurt(dmg, fromX, fromZ, element);
   if (epoch !== combatEpoch || !Number.isFinite(dmg) || dmg <= 0) return;
   if (P.shield > 0) { const a = Math.min(P.shield, dmg); P.shield -= a; dmg -= a; fx.sparkle(P.x, P.y + 1, P.z, 0x9ad8a8, 6); if (dmg <= 0.5) { ui.float("挡", { x: P.x, y: P.y + 1.8, z: P.z }, "info"); P.inv = 0.3; return; } }
   if (duel && P.hp - dmg <= P.maxHp * 0.08) { P.hp = Math.max(1, P.hp - dmg); endDuel(false); return; }
-  P.hp -= dmg; P.hurtT = EQ.armored() ? 0 : 0.3; P.inv = 0.5; hero.flash = 1; P.medT = 0; P.combat = 4;
+  P.hp -= dmg; P.hurtT = EQ.armored() ? 0 : fate(S).earth ? .18 : .3; P.inv = 0.5; hero.flash = 1; P.medT = 0; P.combat = 4;
   if (P.hurtT > 0) {
     interruptAttack();
     const d = Math.hypot(P.x - fromX, P.z - fromZ) || 1;
@@ -620,7 +607,7 @@ function updatePlayer(dt) {
   if (P.medT > 0) meditate(dt,mag,eq,mpRegenMul);
   // 攻击（六大修行路线各自独立段数、骨骼动作与路线被动）
   if (P.atkI >= 0) {
-    const a = atkArr[P.atkI] || atkArr[0]; P.atkT += dt * EQ.special.attackRate() * MA.attackRate();
+    const a = atkArr[P.atkI] || atkArr[0]; P.atkT += dt * EQ.special.attackRate() * MA.attackRate() * (burning(S,P)?1.18:1);
     if (!P.atkHit && P.atkT >= a.hit) { P.atkHit = true; EQ.onAttackHit(P.atkI); }
     if (P.atkT > a.hit + 0.1) heroTrail.on = false;
     if (P.atkI >= 0 && P.atkT >= a.dur * (P.atkQueued ? 0.78 : 1)) {
@@ -653,7 +640,7 @@ function updatePlayer(dt) {
   if (P.dashT <= 0) for (const f of foes) { if (f.dead) continue; const dx = pos.x - f.x, dz = pos.z - f.z, d = Math.hypot(dx, dz), m = f.d.r + 0.32; if (d < m && d > 1e-3) { pos.x = f.x + dx / d * m; pos.z = f.z + dz / d * m; } }
   const gy = P.fly ? Math.max(groundH(P.x, P.z), -0.38) + 0.7 + Math.sin(T * 2.2) * 0.06 : groundH(P.x, P.z);
   P.y += (gy - P.y) * Math.min(1, dt * (P.fly ? 6 : 18));
-  if (P.combat <= 0 && P.medT <= 0) { P.regenT += dt; if (P.regenT > 0.25) { P.regenT = 0; const h0 = P.hp, m0 = P.mp; P.mp = Math.min(P.maxMp, P.mp + P.maxMp * 0.012 * mpRegenMul); P.hp = Math.min(P.maxHp, P.hp + P.maxHp * 0.004); if (h0 !== P.hp || m0 !== P.mp) refreshHud(); } }
+  if (P.combat <= 0 && P.medT <= 0) { P.regenT += dt; if (P.regenT > 0.25) { P.regenT = 0; const h0 = P.hp, m0 = P.mp; P.mp = Math.min(P.maxMp, P.mp + P.maxMp * 0.012 * mpRegenMul); P.hp = Math.min(P.maxHp, P.hp + P.maxHp * 0.004 * fate(S).regen); if (h0 !== P.hp || m0 !== P.mp) refreshHud(); } }
   hero.root.position.set(P.x, P.y, P.z); if (!EQ.isSpinning()) hero.root.rotation.y = P.face;
   if (P.fly) { flySword.rotation.z = Math.sin(T * 1.7) * 0.05 - angDiff(Math.atan2(P.vx, P.vz), P.face) * 0.2 * speed; flySword.userData.glow.material.opacity = 0.3 + 0.2 * speed; }
   // 连招缓冲可能刚刚切到下一式；动画与命中共用当前帧表，朝向只写到角色根节点。
@@ -672,7 +659,7 @@ function updatePlayer(dt) {
 
 /* ---------- 敌人 AI（foe-ai.js） ---------- */
 const AI = createFoeAI({
-  P, foes, fx, sfx, ui, gfx, hurtPlayer, spawnFoe, removeFoe,
+  P, foes, fx, sfx, ui, gfx, hurtPlayer, spawnFoe, removeFoe, get CUT(){return G.CUT;},
   get MA() { return MA; }, get EQ() { return EQ; }, get S() { return S; },
   busy: () => traveling, safe: (m) => !G.WAR?.active() && nearAltar(m), dlgOpen: () => ui.dlgOpen,
   onAggro(f) { if (f.d.quad && f.d.quad !== "rat" && Math.random() < 0.4) sfx.howl(); if (f.d.intro) { sfx.warn(); ui.zone(...f.d.intro); } }
@@ -689,7 +676,8 @@ function toTitle() {
   if (S) switchMap("town");
   mode = "title"; ui.hud(false); ui.closePanel(); ui.boss(null); setMood("town"); hero.root.visible = false; guide.visible = false; PETS.despawn(); COMP.despawn();
   const has = !!load();
-  ui.title([...(has ? [["继续仙途", () => begin(load())]] : []), [has ? "重新开始" : "踏入仙途", () => { if (has && !confirm("重新开始会覆盖现有进度，确定？")) return; begin(newSave()); }], ["存档管理", () => G.SLOTS.open()], ["⚡ 调试选关直入", () => DEV.openTitlePresets()]]);
+  ui.title([...(has ? [["继续仙途", () => begin(load())]] : []), [has ? "重新开始" : "踏入仙途", () => { if (has && !confirm("重新开始会覆盖现有进度，确定？")) return; G.ZW.newGame(); }], ["存档管理", () => G.SLOTS.open()], ["⚡ 调试选关直入", () => DEV.openTitlePresets()]]);
+  G.UPDATER.title();
 }
 async function begin(s) {
   const ticket = ++transition;
@@ -726,7 +714,8 @@ function frame(now) {
 /** 推进一帧。draw=false 时只跑逻辑不渲染（自动化测试用） */
 function tick(dt, draw) {
   dt = clamp(dt, 0, 0.25);
-  if (traveling || DG.transitioning()) { input.endFrame(); return; }
+  if (G.ziweiOpen || traveling || DG.transitioning()) { input.endFrame(); return; }
+  dt=G.CUT.frame(dt,draw);
   T += dt;
   for (const f of W.anim) f(T);
   if (mode === "title") {
@@ -777,14 +766,14 @@ function tick(dt, draw) {
     input.endFrame();
   }
   W.sun.target.position.copy(gfx.target); W.sun.position.copy(gfx.target).addScaledVector(W.sunDir, 50);
-  gfx.updateCamera(dt); if (draw) { gfx.render(); ui.updateLabels(); }
+  gfx.updateCamera(dt); G.CUT.draw(dt,draw); if (draw) { gfx.render(); ui.updateLabels(); G.UPDATER.bootOk(); }
 }
 addEventListener("pagehide", save); document.addEventListener("visibilitychange", () => { if (document.hidden) save(); });
-window.JT_BACK = function () { if (mode !== "play") return false; if (ui.panelOpen) { ui.closePanel(); return true; } if (ui.dlgOpen) { ui.advance(); return true; } openMenu(0); return true; };
+window.JT_BACK = function () { if(G.ziweiOpen){G.ziweiClose?.();return true;} if (mode !== "play") return false; if (ui.panelOpen) { ui.closePanel(); return true; } if (ui.dlgOpen) { ui.advance(); return true; } openMenu(0); return true; };
 window.__jt = { get S() { return S; }, P, foes, npcs, gfx, ui, fx, input, begin, newSave, damageFoe, API, tick, startAttack, castS1, castS2, castS3, flyRibbon, get hero() { return hero; }, openTalk, travel, switchMap, openMenu, startDuel, setFly, AI, TALK, QUESTS, FOES, EQUIP, STYLES, grantGear, onEquipChange, timeOf,
   get mapId() { return mapId; }, get W() { return W; }, paused: false, actors: { makeHumanoid, animateHumanoid, makeWolf, animateWolf, makeHerb, addSilhouette }, THREE, sim(sec, step = 1 / 60) { for (let t = 0; t < sec; t += step) tick(step, false); tick(0.0001, true); } };
 /* ---------- 子系统装配：装备与六流派 / 开放剧情 / 面板 / 灵兽 / 同游 / 成就 / 秘境 ---------- */
-const G = { get S() { return S; }, P, foes, fx, sfx, ui, gfx, API, get hero() { return hero; }, get mapId() { return mapId; }, get W() { return W; }, AI,
+const G = { input, get S() { return S; }, P, foes, fx, sfx, ui, gfx, API, get hero() { return hero; }, get mapId() { return mapId; }, get W() { return W; }, AI,
   begin, newSave, openMenu, startDuel, setFly, findUse, doUse, isPlay: () => mode === "play", enterDungeon: (id) => { if (P.fly) setFly(false); DG.enter(id); },
   endTalk, grantGear, interruptAttack, defer, resetCombat, get combatEpoch() { return combatEpoch; }, busy: () => traveling || DG.transitioning() || breaking || P.dead,
   groundH, damageFoe, killFoe, spawnFoe, removeFoe, hurtPlayer, gainXp, refreshHud, save, travel, today, checkQuests, onEquipChange,

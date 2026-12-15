@@ -1,3 +1,4 @@
+import { fate } from "./ziwei-bonus.js";
 // 天机竞拍与黄沙黑市。报价不动账，落槌时再次核验钱与物，防止撤牌或旧面板重复结算。
 import { LINES as L } from "./ch4-lines.js";
 import { bagAdd, bagCount } from "./items.js";
@@ -42,7 +43,7 @@ export function createMarket4(G,{commit,show,teach,move,fight,dialog}) {
     show(qgs,[...(price === first ? L.bid : L.outbid),name + "　现价 " + price + " 灵石 · 持有 " + s.coin],[
       ["举牌 " + next + " 灵石",() => {
         if (s.coin < next) return show(qgs,L.poor);
-        if (price === first) return bid(s,lot,next + step);
+        if (price === first && (!fate(s).lu || Math.random()>=.18)) return bid(s,lot,next + step);
         if (s.gf[id] || !pay(s,next)) return;
         award(lot);
       }],["撤牌",null]
@@ -80,7 +81,7 @@ export function createMarket4(G,{commit,show,teach,move,fight,dialog}) {
     }]);
     ops.push(["黑市原石赌石 · " + price(80) + " 灵石",() => {
       if (!pay(s,price(80))) return;
-      const roll = Math.random(), id = roll < .18 ? "star_iron" : roll < .55 ? "iceiron" : "iron";
+      const roll = Math.random()*(fate(s).lu?.82:1), id = roll < .18 ? "star_iron" : roll < .55 ? "iceiron" : "iron";
       A.give({bag:{[id]:1}}); commit();
     }]);
     return dialog(dyq,f.c4_dyq ? L.broker : f.ghostBought ? L.familiar : L.black,ops);

@@ -1,3 +1,4 @@
+import { restoreChart } from "./ziwei-save.js";
 import { normalizeDev, unlocked } from "./dev-rules.js";
 import { readSlot, writeSlot } from "./slot-storage.js";
 import { DAY_LEN } from "./daytime.js";
@@ -31,7 +32,7 @@ export function migrateSave(input) {
     if (typeof def === "number") S[key] = ["x", "z"].includes(key) ? finite(S[key], NaN) : number(S[key], def);
     else if (record(def) && !record(S[key])) S[key] = def;
   }
-  normalizeDev(S);
+  normalizeDev(S); restoreChart(S);
   S.v = 1; S.duelOn = false;
   S.name = typeof S.name === "string" && S.name ? S.name.slice(0, 32).replace(/[<>]/g, "") : fresh.name;
   S.realm = Math.floor(clamp(S.realm, 0, REALMS.length - 1));

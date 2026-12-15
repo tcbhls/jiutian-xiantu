@@ -1,3 +1,4 @@
+import { fate,learnRate } from "./ziwei-bonus.js";
 import { DEFAULT_STYLE_GF } from "./gongfa-data.js";
 import { REALMS, GATES } from "./data.js";
 import { majorOf, RANKS } from "./sect.js";
@@ -48,7 +49,7 @@ export function createTribulation(G, setBreaking, breakthrough) {
       onBolt: () => { sfx.boom(); sfx.hit(true); },
       onFinish: (win) => {
         setBreaking(false);
-        if (win) { S.flags["gate_" + R.gate] = 1; S.flags.capToast = 0;
+        if (win) { G.CUT?.tribulation(R.gate); S.flags["gate_" + R.gate] = 1; S.flags.capToast = 0;
           if (free) { S.realm++; P.xp=S.xp; breakthrough(); }
           else gainXp(0, true);
           sfx.level(); ui.zone(`${R.gate}已成`, "大道可期"); }
@@ -61,7 +62,7 @@ export function createTribulation(G, setBreaking, breakthrough) {
   function meditate(dt,mag,eq,mpRegenMul) { const S = G.S;
     if (P.medT > 0) {
       P.medT += dt; if (mag > 0.3) P.medT = 0;
-      P.hp = Math.min(P.maxHp, P.hp + P.maxHp * 0.12 * dt); P.mp = Math.min(P.maxMp, P.mp + P.maxMp * 0.2 * mpRegenMul * dt);
+      P.hp = Math.min(P.maxHp, P.hp + P.maxHp * 0.12 * dt * fate(S).regen); P.mp = Math.min(P.maxMp, P.mp + P.maxMp * 0.2 * mpRegenMul * dt);
       if (Math.random() < dt * 14) { const a = Math.random() * 6.283, r = 2.2; fx.add({ x: P.x + Math.cos(a) * r, y: P.y + 0.3 + Math.random() * 1.4, z: P.z + Math.sin(a) * r, vx: -Math.cos(a) * 2.2, vy: 0.2, vz: -Math.sin(a) * 2.2, life: 0.9, size: 0.08, color: 0x9ff2ff, glow: 1, shrink: true }); }
       if (S.realm === 0 && P.medT > 3.2) {
         S.realm = 1; S.xp = 0; P.xp = 0; breakthrough(); S.flags.ycs = 1; P.medT = 0;
@@ -73,7 +74,7 @@ export function createTribulation(G, setBreaking, breakthrough) {
       }
       else if (S.realm > 0 && P.medT > 1) {
         const R = REALMS[S.realm], need = R.need || 1000, lm = curMap().id === "sect" ? 1.6 : 1, rk = S.sect ? 1 + RANKS[S.sect.rank].bonus : 1, dl = S.flags.daolv ? 1.1 : 1;
-        P.medXp += need / (30 + 14 * S.realm) / 16 * 3 * lm * rk * dl * (1 + eq.cult + (S.dust?.cult||0)) * (1+G.HOME.stats().cult) * G.BOARD.trainMul() * dt;
+        P.medXp += need / (30 + 14 * S.realm) / 16 * 3 * lm * rk * dl * (1 + eq.cult + (S.dust?.cult||0)) * (1+G.HOME.stats().cult) * G.BOARD.trainMul() * learnRate(S) * dt;
         if (P.medXp >= 5) { const n = Math.floor(P.medXp); P.medXp -= n; gainXp(n, true); ui.float("+" + n + " 修为", { x: P.x, y: P.y + 2.0, z: P.z }, "info"); }
       }
       refreshHud();

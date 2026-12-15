@@ -1,3 +1,4 @@
+import { fate } from "./ziwei-bonus.js";
 import { shield } from "./combat-shapes.js";
 import { disposeTree } from "./gfx.js";
 // 灵兽（对照文字版 PET_SPECIES）：六种灵兽，各有一门技能；跟随主人，入战自动出手。
@@ -44,7 +45,7 @@ export function createPets(G) {
           hitTest(x, z) { for (const o of G.foes) { if (o.dead || o.duel || Math.hypot(o.x - x, o.z - z) > o.d.r + 0.45) continue; G.damageFoe(o, base, false, ax, az, 1); o.burn = { t: 3, dps: base * 0.25 }; G.fx.petFoxHit(o.x, o.a.root.position.y, o.z); return true; } return false; } });
         G.sfx.fly(); break;
       }
-      case "luan": if (P.hp < P.maxHp * 0.9) { const h = P.maxHp * 0.06 * pw; P.hp = Math.min(P.maxHp, P.hp + h); G.fx.petLuanHeal(P.x, P.y, P.z); G.ui.float("+" + Math.round(h), { x: P.x, y: P.y + 1.9, z: P.z }, "heal"); G.sfx.heal(); G.refreshHud(); } break;
+      case "luan": if (P.hp < P.maxHp * 0.9) { const h = P.maxHp * 0.06 * pw*(fate(G.S).wood?1.15:1); P.hp = Math.min(P.maxHp, P.hp + h); G.fx.petLuanHeal(P.x, P.y, P.z); G.ui.float("+" + Math.round(h), { x: P.x, y: P.y + 1.9, z: P.z }, "heal"); G.sfx.heal(); G.refreshHud(); } break;
       case "turtle": P.shield = Math.max(P.shield || 0, P.maxHp * 0.15 * pw); P.shieldT = 6; G.fx.petTurtleShield(P.x, P.y, P.z, () => P); G.ui.float("灵甲", { x: P.x, y: P.y + 2, z: P.z }, "info"); break;
       case "tiger": G.damageFoe(f, base * 1.2, false, 0, 0, 2); f.brk = 4; G.fx.petTigerSlash(f.x, f.a.root.position.y, f.z, ent.face); G.ui.float("破甲", { x: f.x, y: f.a.root.position.y + 1.8, z: f.z }, "info"); break;
       case "leopard": G.damageFoe(f, base, false, 0, 0, 2); if (!f.dead) f.stun = Math.max(f.stun, f.d.boss ? 0.35 : 0.8); G.fx.petLeopardZap(f.x, f.a.root.position.y, f.z); break;

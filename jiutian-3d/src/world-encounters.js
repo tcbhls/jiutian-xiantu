@@ -1,3 +1,4 @@
+import { fate } from "./ziwei-bonus.js";
 // 行路事件按距离掷签，不按帧数掷签。只把已选结果和因果期限记入存档。
 import { bagCount, bagAdd } from "./items.js";
 import { REALMS } from "./data.js";
@@ -116,7 +117,7 @@ export function createWorldEncounters(G) {
       case "shield": P.shield=Math.min(P.maxHp,P.shield+P.maxHp*.35); P.shieldT=25; break;
       case "hurt": P.hp=Math.max(1,P.hp-P.maxHp*n/100); break;
       case "gamble": {
-        const win=Math.random()<(n===1 ? .32 : .7);
+        const win=Math.random()<(n===1 ? .32 : .7)+(fate(G.S).lu?.1:0);
         items[win?(n===1?"star_iron":"iceiron"):"iron"]=1; e.pity+=win?0:1;
         if (e.pity>=3) { items.star_iron=1;e.pity=0; }
         break;
@@ -211,7 +212,7 @@ export function createWorldEncounters(G) {
     if (dx>.02 && dx<7) steps+=dx;
     if (wait>0 || target || steps<35) return;
     steps=0; wait=15;
-    const can = id => rates[id] && e.last[id]!==today() && Math.random()<(rates[id]===2 ? .75 : .25);
+    const can = id => rates[id] && e.last[id]!==today() && Math.random()<(rates[id]===2 ? .75 : .25)*(id==="love"?(fate(G.S).love?1.2:1):(fate(G.S).travel?1.25:1));
     if (can("love") && dates.tryOpen()) e.last.love=today();
     else if (can("story")) {
       const pool=keys.filter(k=>!(e.last[k]>today()-6));
