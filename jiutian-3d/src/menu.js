@@ -96,9 +96,17 @@ export function showMenu(G, tab = 0, movement = false) {
   }
   if (name === "灵兽") { const pg = PETS.menuPage(reopen); body = pg.body; acts.push(...pg.acts); }
   if (name === "成就") { const pg = ACH.menuPage(reopen); body = pg.body; acts.push(...pg.acts); }
-  if (name === "设置") body = `<p>进度会自动保存在本机。在菜单「装备」页切换不同兵器可体验<b>剑修(4段)、刀修(4段破军)、棍修(如意棒随阶位从2段进化至4段、5段)、养剑葫芦(4段剑指)、纯法修(灵杖2段、拂尘4段)、体修(5段武道)</b>六种截然不同的普攻路线；在菜单<b>「功法」</b>页可装配已学功法并修炼升重。如意棒与传世神兵由器灵接管 Q / E，仍可给 U 装配通用功法。</p><p><b>触屏</b>：左半屏摇杆移动；右下普攻与 Q / E / U 三槽功法，身法按钮位移避险，「丹」服回春丹。</p><p><b>键盘</b>：WASD 移动 · J 普攻 · 空格/K 闪身 · Q / E / U 三槽功法神通 · V 御剑飞行 · R 服丹 · F 交互 · Esc 菜单。</p>`;
+  if (name === "设置") body = `<p>进度会自动保存在本机。在菜单「装备」页切换不同兵器可体验<b>剑修(4段)、刀修(4段破军)、棍修(如意棒随阶位从2段进化至4段、5段)、养剑葫芦(4段剑指)、纯法修(灵杖2段、拂尘4段)、体修(5段武道)</b>六种截然不同的普攻路线；在菜单<b>「功法」</b>页可装配已学功法并修炼升重。如意棒与传世神兵由器灵接管 Q / E，仍可给 U 装配通用功法。</p><p><b>手机横屏</b>：安卓端默认双向横屏沉浸全屏；网页端可点下方「全屏横屏」一键锁定横屏视野。左半屏摇杆移动，右下弧形键位施展普攻、身法与功法神通。</p><p><b>键盘</b>：WASD 移动 · J 普攻 · 空格/K 闪身 · Q / E / U 三槽功法神通 · V 御剑飞行 · R 服丹 · F 交互 · Esc 菜单。</p>`;
   const btn = [["继续", () => ui.closePanel()]];
-  if (name === "设置") { btn.unshift([`音效：${au.sfx ? "开" : "关"}`, () => { setAudio({ sfx: !au.sfx }); saveOpt(); openMenu(tab); }], [`配乐：${au.bgm ? "开" : "关"}`, () => { setAudio({ bgm: !au.bgm }); saveOpt(); openMenu(tab); }]); btn.push(["回标题", async () => { save(); ui.closePanel(); await ui.fade(true); toTitle(); ui.fade(false); }]); }
+  if (name === "设置") {
+    const fsOn = !!(document.fullscreenElement || document.webkitFullscreenElement);
+    btn.unshift(
+      [`音效：${au.sfx ? "开" : "关"}`, () => { setAudio({ sfx: !au.sfx }); saveOpt(); openMenu(tab); }],
+      [`配乐：${au.bgm ? "开" : "关"}`, () => { setAudio({ bgm: !au.bgm }); saveOpt(); openMenu(tab); }],
+      ...(window.JTNative ? [] : [[fsOn ? "退出全屏" : "全屏横屏", async () => { await ui.requestLandscape(true); openMenu(tab); }]])
+    );
+    btn.push(["回标题", async () => { save(); ui.closePanel(); await ui.fade(true); toTitle(); ui.fade(false); }]);
+  }
   body = G.ext.menu(name,acts,reopen) + body;
   ui.openPanel("九天仙途 · 青云篇", body, btn, tabs, acts);
 }

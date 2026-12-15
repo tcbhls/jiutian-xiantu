@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#14120f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="screen-orientation" content="landscape">
+<meta name="x5-orientation" content="landscape">
+<meta name="x5-fullscreen" content="true">
+<link rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22%E4%B9%9D%E5%A4%A9%E4%BB%99%E9%80%94%C2%B7%E9%9D%92%E4%BA%91%E7%AF%87%22%2C%22short_name%22%3A%22%E4%B9%9D%E5%A4%A9%E4%BB%99%E9%80%94%22%2C%22display%22%3A%22fullscreen%22%2C%22orientation%22%3A%22landscape%22%2C%22background_color%22%3A%22%2314120f%22%2C%22theme_color%22%3A%22%2314120f%22%7D">
 <title>九天仙途 · 青云篇</title>
 <style>
 @font-face{font-family:"Fusion Pixel";src:url("fusion-pixel-12.woff2") format("woff2");font-display:block}
@@ -59,7 +66,7 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;margin:0;cu
 .wl.dmg.crit{font-size:calc(var(--u)*7);color:var(--gold)}.wl.dmg.hurt{color:#ff7a66}.wl.dmg.heal{color:#8be0a8}.wl.dmg.info{color:#9ff2ff;font-size:calc(var(--u)*4)}
 @keyframes dmg{0%{margin-top:0;opacity:0}15%{opacity:1;margin-top:calc(var(--u)*-6)}100%{opacity:0;margin-top:calc(var(--u)*-16)}}
 /* —— 触控 —— */
-#pad{position:absolute;left:0;bottom:0;width:50%;height:62%;pointer-events:auto}
+#pad{position:absolute;left:0;bottom:0;width:50%;height:68%;pointer-events:auto}
 #stick{position:absolute;width:calc(var(--u)*36);height:calc(var(--u)*36);margin:calc(var(--u)*-18) 0 0 calc(var(--u)*-18);border:var(--u) solid rgba(255,245,230,.45);background:rgba(13,11,9,.28);opacity:.75;left:calc(var(--sl) + var(--u)*27);bottom:auto;top:calc(100% - var(--sb) - var(--u)*27)}
 #knob{position:absolute;left:50%;top:50%;width:calc(var(--u)*14);height:calc(var(--u)*14);margin:calc(var(--u)*-7);background:rgba(255,245,230,.8);border:var(--u) solid #0d0b09}
 #acts{position:absolute;right:calc(var(--sr) + var(--u)*4);bottom:calc(var(--sb) + var(--u)*5);width:calc(var(--u)*62);height:calc(var(--u)*56)}
@@ -84,7 +91,7 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;margin:0;cu
 #b-s2{right:calc(var(--u)*8);bottom:calc(var(--u)*28);box-shadow:inset 0 0 0 var(--u) var(--gold)}
 #b-pot{right:calc(var(--u)*46);bottom:calc(var(--u)*4);width:calc(var(--u)*14);height:calc(var(--u)*14);font-size:calc(var(--u)*2.8)}
 #b-pot .sk-ic{width:calc(var(--u)*7);height:calc(var(--u)*7)}
-#b-use{right:calc(var(--u)*0);bottom:calc(var(--u)*28);width:auto;min-width:calc(var(--u)*25);height:calc(var(--u)*13);padding:0 calc(var(--u)*3);font-size:calc(var(--u)*4.4);background:var(--gold);color:#2b2620;box-shadow:inset 0 0 0 var(--u) #fff0b8;white-space:nowrap;right:0;bottom:calc(var(--u)*50)}
+#b-use{width:auto;min-width:calc(var(--u)*25);height:calc(var(--u)*13);padding:0 calc(var(--u)*3);font-size:calc(var(--u)*4.4);background:var(--gold);color:#2b2620;box-shadow:inset 0 0 0 var(--u) #fff0b8;white-space:nowrap;right:0;bottom:calc(var(--u)*50)}
 /* —— 对话 —— */
 #dlg{position:absolute;z-index:25;left:50%;transform:translateX(-50%);bottom:calc(var(--sb) + var(--u)*5);width:min(96vw,calc(var(--u)*150));pointer-events:auto;padding:calc(var(--u)*3) calc(var(--u)*4) calc(var(--u)*4)}
 #dlg .who{position:absolute;left:calc(var(--u)*3);top:calc(var(--u)*-6.5);padding:0 calc(var(--u)*3);background:var(--ac);color:#fff5e6;border:var(--u) solid var(--ink);font-size:calc(var(--u)*4.2)}
@@ -107,7 +114,7 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;margin:0;cu
 .op{pointer-events:auto;text-align:left;padding:calc(var(--u)*1.6) calc(var(--u)*3);background:var(--paper2);border:var(--u) solid var(--ink);font-size:calc(var(--u)*4.2);color:var(--ink)}
 .op:active{background:var(--gold)}.op.dis{color:var(--mu);border-color:var(--mu)}
 /* —— 全屏面板 —— */
-#mask{position:absolute;z-index:45;inset:0;background:rgba(13,11,9,.72);pointer-events:auto;display:flex;align-items:center;justify-content:center;padding:calc(var(--st) + var(--u)*4) calc(var(--u)*4) calc(var(--sb) + var(--u)*4)}
+#mask{position:absolute;z-index:45;inset:0;background:rgba(13,11,9,.72);pointer-events:auto;display:flex;align-items:center;justify-content:center;padding:calc(var(--st) + var(--u)*4) calc(var(--sr) + var(--u)*4) calc(var(--sb) + var(--u)*4) calc(var(--sl) + var(--u)*4)}
 #panel{width:min(100%,calc(var(--u)*130));max-height:100%;display:flex;flex-direction:column;padding:calc(var(--u)*3)}
 #panel h2{margin:0 0 calc(var(--u)*2);font-size:calc(var(--u)*6);font-weight:normal;color:var(--ac);display:flex;justify-content:space-between;align-items:center}
 #panel .body{overflow:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;font-size:calc(var(--u)*4.2);line-height:1.6}
@@ -142,6 +149,59 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;margin:0;cu
 #boss{position:absolute;left:50%;transform:translateX(-50%);top:calc(var(--st) + var(--u)*24);width:min(72vw,calc(var(--u)*110));text-align:center;font-size:calc(var(--u)*4.2);color:#ffb3a0;text-shadow:var(--u) var(--u) 0 #0d0b09}
 #boss .bar{height:calc(var(--u)*4)}
 #load{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#14120f;color:#b8ab93;font-size:16px;font-family:sans-serif}
+/* —— 移动端竖屏握持时的轻量横屏引导条（不遮挡操作） —— */
+#land-tip{display:none;position:absolute;z-index:60;left:50%;top:calc(var(--st) + 8px);transform:translateX(-50%);pointer-events:auto;
+  align-items:center;gap:8px;padding:5px 10px;background:rgba(24,20,16,.92);border:1.5px solid #d4a656;color:#ffe7ad;
+  box-shadow:0 4px 16px rgba(0,0,0,.55);font-size:13px;white-space:nowrap}
+#land-tip .lt-go{color:#23160a;background:linear-gradient(180deg,#ffe4a0,#d49c46);border:1px solid #fff2c6;padding:2px 9px;font-weight:bold}
+#land-tip .lt-x{color:#cbb997;padding:0 4px;font-size:15px}
+@media (orientation:portrait) and (pointer:coarse){
+  #land-tip:not(.off){display:inline-flex}
+}
+/* —— 手机横屏专属人体工学与宽屏面板适配 —— */
+@media (orientation:landscape) and (max-height:520px){
+  #title{padding-bottom:calc(var(--sb) + 7vh)}
+  #title .logo{top:calc(var(--st) + 6.5vh)}
+  #title h1{font-size:clamp(30px,10.5vh,48px)}
+  #title .sub{margin-top:calc(var(--u)*1.2);font-size:clamp(12px,3.6vh,17px)}
+  #title .ops,#title .ops:has(:nth-child(4)){display:grid;grid-template-columns:1fr 1fr;width:min(82vw,380px);gap:8px 12px}
+  #title .ops>:last-child:nth-child(odd){grid-column:1 / -1}
+  #title .op{font-size:clamp(13px,3.8vh,16px);padding:7px 12px}
+  #mask{padding:calc(var(--st) + 6px) calc(var(--sr) + 12px) calc(var(--sb) + 6px) calc(var(--sl) + 12px)}
+  #panel{width:min(94vw,680px);padding:8px 12px}
+  #panel h2{margin:0 0 6px;font-size:16px}
+  #panel .tabs{gap:4px;margin-bottom:6px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  #panel .tabs::-webkit-scrollbar{display:none}
+  #panel .tabs .op{flex:1 0 auto;padding:4px 8px;font-size:12.5px;white-space:nowrap}
+  #panel .body{font-size:13px;line-height:1.5}
+  #panel .foot{gap:6px;margin-top:7px}
+  #panel .foot .op{padding:5px 10px;font-size:13px}
+  #dlg{width:min(90vw,580px);bottom:calc(var(--sb) + 8px);padding:8px 12px 10px}
+  #dlg .tx{max-height:30vh;font-size:13.5px;line-height:1.52}
+  #dlg:not(.f) .tx{min-height:44px}
+  #dlg .ops{max-height:34vh;display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:6px;margin-top:6px}
+  #dlg .ops .op{font-size:13px;padding:5px 10px}
+  #quest{max-width:min(240px,42vw);top:calc(var(--st) + var(--u)*22)}
+}
+@media (orientation:landscape) and (max-height:520px) and (pointer:coarse){
+  #stick{width:92px;height:92px;margin:-46px 0 0 -46px;left:calc(var(--sl) + 74px);top:calc(100% - var(--sb) - 66px)}
+  #knob{width:36px;height:36px;margin:-18px}
+  #acts{right:calc(var(--sr) + 12px);bottom:calc(var(--sb) + 10px);width:168px;height:152px}
+  .ab{width:44px;height:44px;font-size:11px}
+  .ab .sk-ic{width:22px;height:22px}
+  .ab .sk-lb{font-size:10.5px}
+  .ab small.mp{font-size:9px}
+  #b-atk{width:64px;height:64px;right:0;bottom:0}
+  #b-atk .sk-ic{width:34px;height:34px}
+  #b-atk .sk-lb{font-size:12px}
+  #b-dash{right:72px;bottom:0}
+  #b-s1{right:68px;bottom:50px}
+  #b-s2{right:18px;bottom:70px}
+  #b-s3{right:118px;bottom:52px}
+  #b-pot{width:38px;height:38px;right:122px;bottom:6px}
+  #b-pot .sk-ic{width:19px;height:19px}
+  #b-use{min-width:76px;height:32px;font-size:13px;padding:0 10px;right:0;bottom:120px}
+}
 @media (pointer:fine) and (hover:hover){#pad{display:none}.ab small.key{display:block}}
 .ab small.key{display:none;position:absolute;left:calc(var(--u)*1.5);top:var(--u);color:var(--gold)}
 </style>
@@ -150,6 +210,7 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;margin:0;cu
 <canvas id="gl"></canvas>
 <div id="ui">
   <div id="world"></div>
+  <div id="land-tip" class="off"><span>⟳ 横屏视野更佳</span><button type="button" class="lt-go" id="land-go">全屏横屏</button><button type="button" class="lt-x" id="land-x" aria-label="关闭提示">×</button></div>
   <div id="hud" class="hide">
     <div id="face">仙</div>
     <div id="bars" class="pn dark">

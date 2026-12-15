@@ -10,11 +10,46 @@ export class UI {
     this.world = $("#world"); this.dlg = $("#dlg"); this.mask = $("#mask"); this.panel = $("#panel");
     this.dlgOpen = false; this.panelOpen = false; this._zoneT = null;
     this.rescale(); addEventListener("resize", () => this.rescale());
+    this._initLandscape();
     this.dlg.addEventListener("click", (e) => { if (e.target.closest(".op")) return; this.advance(); e.preventDefault(); });
     // 对话头像：portraitFor(说话人) → 高清立绘 { sprite, img, ... } 或 3D 三帧 { idle, talk, blink }
     this.portraitFor = null; this._face = null; this._faceK = ""; this._heroFace = null;
     this.faceBox = this.dlg.querySelector(".face"); this.faceCv = this.faceBox.querySelector("canvas");
     setInterval(() => { if (!this.dlgOpen || !this._face || this._face.sprite || this._typing) return; if (this._faceK === "blink") this._drawFace("idle"); else if (Math.random() < 0.04) this._drawFace("blink"); }, 130);
+  }
+  _initLandscape() {
+    try { window.JTNative?.setOrientation?.("landscape"); } catch (_) {}
+    if (navigator.webdriver) return;
+    const tip = $("#land-tip");
+    if (!tip) return;
+    let dismissed = false;
+    const syncTip = () => {
+      const show = !dismissed && !window.JTNative && innerHeight > innerWidth && matchMedia?.("(pointer:coarse)")?.matches;
+      tip.classList.toggle("off", !show);
+    };
+    $("#land-go")?.addEventListener("click", (e) => { e.stopPropagation(); this.requestLandscape(true); });
+    $("#land-x")?.addEventListener("click", (e) => { e.stopPropagation(); dismissed = true; syncTip(); });
+    addEventListener("resize", syncTip);
+    addEventListener("orientationchange", syncTip);
+    syncTip();
+  }
+  async requestLandscape(toggleFs = false) {
+    try { window.JTNative?.setOrientation?.("landscape"); } catch (_) {}
+    const doc = document, root = doc.documentElement;
+    try {
+      if (toggleFs) {
+        if (doc.fullscreenElement || doc.webkitFullscreenElement) {
+          await (doc.exitFullscreen?.() || doc.webkitExitFullscreen?.());
+          return false;
+        }
+        await (root.requestFullscreen?.({ navigationUI: "hide" }) || root.webkitRequestFullscreen?.());
+      } else if (!doc.fullscreenElement && !doc.webkitFullscreenElement && !window.JTNative) {
+        await (root.requestFullscreen?.({ navigationUI: "hide" }) || root.webkitRequestFullscreen?.());
+      }
+    } catch (_) {}
+    try { await screen.orientation?.lock?.("landscape"); } catch (_) {}
+    this.rescale();
+    return !!(doc.fullscreenElement || doc.webkitFullscreenElement);
   }
   _drawFace(k) {
     const f = this._face;

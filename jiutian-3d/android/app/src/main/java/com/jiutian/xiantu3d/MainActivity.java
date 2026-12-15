@@ -5,9 +5,13 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.ActivityInfo;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
+import android.view.Window;
+import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -20,7 +24,7 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 
 /**
- * 九天仙途 安卓壳：一个全屏 WebView，加载打包在 assets 里的单文件游戏。
+ * 九天仙途 安卓壳：全屏横屏 WebView，加载打包在 assets 里的单文件游戏。
  * 存档在 WebView 的 localStorage 里（应用私有目录），覆盖安装（同一签名）不会丢。
  * 启动健康检查与更新界面由 src/updater.js 驱动。
  */
@@ -36,10 +40,38 @@ public class MainActivity extends Activity {
     private String pendingSaveText;
     private long lastBackAt;
 
+    @SuppressWarnings("deprecation")
+    private void applyImmersive() {
+        Window win = getWindow();
+        if (win == null) return;
+        win.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if (Build.VERSION.SDK_INT >= 28) {
+            WindowManager.LayoutParams lp = win.getAttributes();
+            if (lp.layoutInDisplayCutoutMode != WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES) {
+                lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+                win.setAttributes(lp);
+            }
+        }
+        View decor = win.getDecorView();
+        if (decor != null) {
+            decor.setSystemUiVisibility(
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                | View.SYSTEM_UI_FLAG_FULLSCREEN
+                | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+            );
+        }
+    }
+
     @Override
     @SuppressWarnings("deprecation")
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+        applyImmersive();
+
         web = new WebView(this);
         web.setBackgroundColor(0xFF14120F);
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
@@ -96,6 +128,12 @@ public class MainActivity extends Activity {
         web.loadUrl(entry);
     }
 
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) applyImmersive();
+    }
+
     /** 返回键：先问页面要不要自己处理（关浮层 / 回上一页），页面不处理时两秒内再按一次才退出。 */
     @Override
     public void onBackPressed() {
@@ -123,6 +161,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        applyImmersive();
         web.onResume();
     }
 
@@ -172,6 +211,20 @@ public class MainActivity extends Activity {
         @JavascriptInterface public boolean resetOta() { return updates.reset(); }
         @JavascriptInterface public boolean downloadAndInstallApk(String apkUrl) { return updates.install(apkUrl); }
         @JavascriptInterface public void restart() { runOnUiThread(() -> recreate()); }
+
+        @JavascriptInterface
+        public void setOrientation(final String mode) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    int ori = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE;
+                    if ("portrait".equals(mode)) ori = ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT;
+                    else if ("auto".equals(mode)) ori = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;
+                    setRequestedOrientation(ori);
+                    applyImmersive();
+                }
+            });
+        }
 
         // 按入口路径隔离存储的系统，在跨来源时逐卷合并；写入前额外保留最近一次冲突的两方原件。
         @JavascriptInterface public boolean keepSlots(String slots) {
