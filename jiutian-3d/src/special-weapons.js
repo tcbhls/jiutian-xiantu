@@ -7,6 +7,7 @@ import { stepCityGear } from "./gear-visuals.js";
 import { bloodLotus, createLotus, stepFinalGear } from "./gear-ch5.js";
 import { angDiff } from "./runtime.js";
 import { SPECIAL_ICONS, DEFAULT_SPECIAL_VFX, spawnWuyaSwordFormation, spawnGuixuGiantDrop } from "./special-weapon-vfx.js";
+import { isSetFull, ALL_ARMOR, SET_OF_WEAPON } from "./armor-sets.js";
 
 function weapon(id, special, style, n, name, color, stats, look, frames, q, e, desc) {
   const icon = (word, i) => glyph(word[0], color, i);
@@ -136,6 +137,20 @@ export const SPECIAL_WEAPONS = {
 const byId = new Map(Object.values(SPECIAL_WEAPONS).map(w => [w.id, w]));
 export const specialOf = S => byId.get(S?.eq?.w);
 export const spiritSlots = S => !!specialOf(S) || S?.eq?.w === "w_ruyi";
+/** 如意金箍棒 · 齐天锁子黄金套齐套解放的第三绝技（占 U 槽） */
+export const RUYI_U = { n: "法天象地·真身降世", lb: "法天", mp: 30, cd: 16, d: "现出万丈法相 8 秒：体型暴涨、霸体、伤害 +40%，落地震荡八方", ic: glyph("天", "#ffd25a", 3) };
+/** v2.0 神器阶梯解放：单持神兵仅器灵接管 Q（基础技），集齐联动主题套装后 E 槽解放隐藏第二绝技；
+ *  如意金箍棒保留 Q/E 双技，齐天套齐套再解放 U 槽「法天象地」。未被接管的槽位可自由装配通用功法。 */
+export function spiritLocked(S, k) {
+  const w = specialOf(S);
+  if (w) {
+    if (k === "q") return true;
+    if (k === "e") { const set = SET_OF_WEAPON[w.id]; return !set || isSetFull(S, ALL_ARMOR, set); }
+    return false;
+  }
+  if (S?.eq?.w === "w_ruyi") return k === "q" || k === "e" || (k === "u" && isSetFull(S, ALL_ARMOR, "set_dasheng"));
+  return false;
+}
 
 // 美术接入点：委托至 special-weapon-vfx.js 中的 Blender 5.3 + Google Flow 高精 3D 器灵演出模块。
 function swords(G, c, count, life, mode) {

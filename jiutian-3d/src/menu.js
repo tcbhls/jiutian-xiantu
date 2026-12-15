@@ -2,7 +2,7 @@
 import { homeAccess, routeOpen } from "./dev-rules.js";
 import { REALMS, NPCS, QUESTS } from "./data.js";
 import { EQUIP, ensureEquip, curStyle, calcEquipStats } from "./equip.js";
-import { spiritSlots } from "./special-weapons.js";
+import { spiritSlots, spiritLocked } from "./special-weapons.js";
 import { ITEMS, bagAdd, bagList, bagCount, alcLevel, itemIcon, coinIcon } from "./items.js";
 import { RANKS, rankOf, taskProgress } from "./sect.js";
 import { tierOf, STAGES } from "./relation.js";
@@ -53,10 +53,10 @@ export function showMenu(G, tab = 0, movement = false) {
     ensureEquip(S); const st = curStyle(S), eq = calcEquipStats(S);
     const lockedQE = spiritSlots(S);
     const gfCnt = S.gf ? Object.keys(S.gf).length : 1;
-    const gearLine = [EQUIP[S.eq.w]?.n, EQUIP[S.eq.a]?.n, S.eq.b ? EQUIP[S.eq.b]?.n : "无法器"].join(" · ");
+    const gearLine = [EQUIP[S.eq.w]?.n, EQUIP[S.eq.head]?.n, EQUIP[S.eq.a]?.n, EQUIP[S.eq.legs]?.n, EQUIP[S.eq.feet]?.n, S.eq.b ? EQUIP[S.eq.b]?.n : "无法器"].filter(Boolean).join(" · ");
     body = row("道号 / 路线", `${S.name} · ${st.n}`) + row("境界", r.n) + row("修为", r.need ? `${S.xp} / ${r.need}${r.gate && S.xp >= r.need ? "（瓶颈）" : ""}` : "已至上限")
       + row("气血 / 灵力", `${Math.ceil(P.hp)}/${P.maxHp} · ${Math.ceil(P.mp)}/${P.maxMp}`) + row("攻击 / 减伤", `${P.atk} · ${Math.round(eq.def * 100)}%`)
-      + row("披挂", gearLine) + row("已修功法", `${gfCnt} 门（见「功法」页自由配招）` + (lockedQE ? ` · 奇兵技:${st.q.n}/${st.e.n}` : "")) + row("宗门", S.sect && S.sect.joined ? `青云宗 · ${rankOf(S).n}` : "散修")
+      + row("披挂", gearLine) + row("已修功法", `${gfCnt} 门（见「功法」页自由配招）` + (lockedQE ? ` · 奇兵技:${st.q.n}` + (spiritLocked(S, "e") ? `/${st.e.n}` : "（E 槽待齐套解放）") : "")) + row("宗门", S.sect && S.sect.joined ? `青云宗 · ${rankOf(S).n}` : "散修")
       + (S.flags.master ? row("师承", `清虚真人 · 师父好感 ${S.af || 0}`) : "") + row("丹术 / 锻造", `${alcLevel(S)} 级 / ${S.frg || 0} 件`)
       + row("斩敌", S.kills) + row("时日", `第 ${dt.year} 年 · ${dt.season} · ${dt.phase}`);
   }

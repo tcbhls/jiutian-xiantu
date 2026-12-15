@@ -39,7 +39,7 @@ export async function silhouettes({ j, G, start, wear, ok }) {
     for (const robe of ["a_sect_robe", "a_zixiao_robe"]) {
       wear(robe);
       for (const w of ["w_wuya_box", "w_zhu_gourd", "w_zijin_gourd", "w_likun_saber"]) {
-        wear(w);
+        wear(w, true);
         const h = j.hero, proxies = [], solids = [];
         h.root.traverse(o => {
           if (!o.isMesh) return;
@@ -165,7 +165,7 @@ export async function comboHits({j, G, P, EQ, fx, start, wear, go, ok}) {
   function setup(id, stage) {
     G.resetCombat(true); go(0, 3);
     if (stage) s.ruyi = stage;
-    wear(id); log.length = 0;
+    wear(id, true); log.length = 0; // 基础倍率只测神兵本体（单持），不含套装增伤
     for (const f of [target, other]) Object.assign(f, { x:0, z:f === target ? 5 : 13,
       face:Math.PI, hp:1e6, mhp:1e6, stun:0, brk:0, wet:0, shock:0, rootT:0, eclipse:0 });
   }

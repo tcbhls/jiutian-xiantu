@@ -4,7 +4,9 @@ import { BOSS_SCALE } from "./balance-table.js";
 import { ensureMovement } from "./movement-arts.js";
 import { syncSkills } from "./combat-hud.js";
 import { live, within, strip } from "./combat-shapes.js";
-import { RELICS4, SPECIAL_WEAPONS, specialOf, spiritSlots, createSpecialRuntime } from "./special-weapons.js";
+import { RELICS4, SPECIAL_WEAPONS, specialOf, spiritSlots, spiritLocked, RUYI_U, createSpecialRuntime } from "./special-weapons.js";
+import { ALL_ARMOR, DEFAULT_GEAR, GEAR_SLOTS, armorEffects, createArmorRuntime, grantChapterArmor } from "./armor-sets.js";
+import { renderEquipPage } from "./armor-panel.js";
 import { RELICS5 } from "./gear-ch5.js";
 // 装备与六大修行路线普攻系统：剑修(4段) / 刀修(4段破军) / 棍修(如意金箍棒进化) / 养剑葫芦(4段剑意齐射) / 纯法修(灵杖2段/拂尘4段) / 体修(5段拳肘腿肉搏)。
 // 主动神通解耦准则：普通武器仅决定「修行路线与普攻形态」，Q/E/U 三槽技能由【功法系统】(gongfa.js) 自由修炼与装配；唯【如意金箍棒】等特殊奇兵自带器灵专属 Q/E 神通。
@@ -146,7 +148,7 @@ export const EQUIP = {
   b_taiji_mirror:{ slot: "b", tier: 2, ic: "mirror", n: "名宝·护心古镜", hp: 70, atk: 10, def: 0.08, proc: "revive", d: "脑后悬浮镇魔古铜镜，受致命伤时古镜护主免死并回血（冷却90秒）。", look: { relic: "mirror" } }
 };
 
-Object.assign(EQUIP,RELICS4,RELICS5,STAR_RELICS);
+Object.assign(EQUIP,RELICS4,RELICS5,STAR_RELICS,ALL_ARMOR);
 for (const w of Object.values(SPECIAL_WEAPONS)) EQUIP[w.id] = w.gear;
 
 export { FORGE_RECIPES } from "./forge.js";
@@ -172,6 +174,12 @@ export function ensureEquip(S) {
   if (EQUIP[S.eq.w]?.slot !== "w") S.eq.w = "w_old_sword";
   if (EQUIP[S.eq.a]?.slot !== "a") S.eq.a = S.sect && S.sect.joined ? "a_sect_robe" : "a_cloth";
   if (EQUIP[S.eq.b]?.slot !== "b") S.eq.b = null;
+  // v2.0 六槽：旧存档自动补齐散修默认头饰 / 长裤 / 布履，并按章节进度补发已投放的套装部件
+  for (const k in DEFAULT_GEAR) {
+    if (!S.gear.includes(DEFAULT_GEAR[k])) S.gear.push(DEFAULT_GEAR[k]);
+    if (EQUIP[S.eq[k]]?.slot !== k) S.eq[k] = DEFAULT_GEAR[k];
+  }
+  grantChapterArmor(S, (id) => S.gear.push(id));
   for (const id of Object.values(S.eq)) if (typeof id === "string" && EQUIP[id]?.slot && !S.gear.includes(id)) S.gear.push(id);
   const sid = (EQUIP[S.eq.w] && EQUIP[S.eq.w].style) || "sword";
   ensureGongfa(S, sid);
@@ -230,7 +238,15 @@ export function heroLookOver(S) {
   ensureEquip(S);
   const w = EQUIP[S.eq.w], a = EQUIP[S.eq.a], b = S.eq.b ? EQUIP[S.eq.b] : null;
   const over = {};
+  // 下裳 → 鞋履 → 头冠 → 衣甲 → 兵器 → 法宝：后写覆盖前写；meshKey 映射为真 3D 换装部件
+  const MESH = { head: "meshHead", a: "meshA", legs: "meshLegs", feet: "meshFeet" };
+  for (const k of ["legs", "feet", "head"]) {
+    const it = EQUIP[S.eq[k]];
+    if (it?.look) Object.assign(over, it.look);
+    if (it?.meshKey) over[MESH[k]] = it.meshKey;
+  }
   if (a && a.look) Object.assign(over, a.look);
+  if (a?.meshKey) over.meshA = a.meshKey;
   if (w && w.look) Object.assign(over, w.look);
   if (b && b.look) Object.assign(over, b.look);
   return over;
@@ -240,27 +256,35 @@ export function heroLookOver(S) {
 let lastStats;
 export function calcEquipStats(S) {
   if (!record(S)) S = {};
-  if (!S.eq || !S.flags || EQUIP[S.eq.w]?.slot !== "w") ensureEquip(S);
+  if (!S.eq || !S.flags || EQUIP[S.eq.w]?.slot !== "w" || !S.eq.head) ensureEquip(S);
   const w = EQUIP[S.eq.w], a = EQUIP[S.eq.a], b = EQUIP[S.eq.b];
+  const h = EQUIP[S.eq.head], l = EQUIP[S.eq.legs], ft = EQUIP[S.eq.feet];
   const trained = !!S.flags["art_" + w.style], old = lastStats;
-  if (old && old.chart===S.ziwei && old.rebel===S.flags.zwRebel && old.w === w && old.a === a && old.b === b && old.trained === trained &&
+  if (old && old.chart===S.ziwei && old.rebel===S.flags.zwRebel && old.w === w && old.a === a && old.b === b && old.h === h && old.l === l && old.ft === ft && old.trained === trained &&
       old.cuiti === S.cuiti && old.hp === S.bonusHp && old.atk === S.bonusAtk && old.crit === S.bonusCrit) return old.st;
   const st = { atk: clamp(S.bonusAtk, 0, 1e7), hp: clamp(S.cuiti, 0, 1e6) * 12 + clamp(S.bonusHp, 0, 1e8), mp: 0, def: 0, crit: clamp(S.bonusCrit, 0, 1), spd: 0, cult: 0, procs: {} };
-  for (const k of ["w", "a", "b"]) {
+  for (const k of GEAR_SLOTS) {
     const it = S.eq[k] && EQUIP[S.eq[k]]; if (it?.slot !== k) continue;
     st.atk += finite(it.atk); st.hp += finite(it.hp); st.mp += finite(it.mp);
     st.def += finite(it.def); st.crit += finite(it.crit); st.spd += finite(it.spd); st.cult += finite(it.cult);
     if (it.proc) st.procs[it.proc] = 1;
   }
   applyFateStats(S,st);
+  // 独门妙用 + 套装阶梯中的属性类效果并入面板数值（触发类效果由 createArmorRuntime 接入战斗管线）
+  const afx = armorEffects(S, EQUIP).fx;
+  st.crit += finite(afx.critPct); st.spd += finite(afx.spdPct);
+  st.def = Math.min(0.75, st.def + finite(afx.defPct));
+  if (afx.critDmg) st.critDamage = (st.critDamage || 1.72) + afx.critDmg;
+  st.armorFx = afx;
   st.styleMul = (trained ? 1.12 : 1)*affinity(S,w.style)*(S.flags.zwRebel?1.05:1);
   st.skillMul = (st.procs.qingyun ? 1.15 : st.procs.seal ? 1.14 : 1.0) * st.styleMul;
-  lastStats = { w, a, b, chart:S.ziwei, rebel:S.flags.zwRebel, trained, cuiti: S.cuiti, hp: S.bonusHp, atk: S.bonusAtk, crit: S.bonusCrit, st };
+  lastStats = { w, a, b, h, l, ft, chart:S.ziwei, rebel:S.flags.zwRebel, trained, cuiti: S.cuiti, hp: S.bonusHp, atk: S.bonusAtk, crit: S.bonusCrit, st };
   return st;
 }
 
 /* ---------- 实战运行时控制器（六大路线差异化普攻 + 功法/奇兵三槽调度） ---------- */
 export function createEquipRuntime(G) {
+  const AR = createArmorRuntime(G, EQUIP); // v2.0 六槽披挂：独门妙用与套装阶梯效果运行时
   let spinT = 0, spinHitT = 0, spinPal = "fire", spinMul = 0.9, bodyBuffT = 0, shieldAutoT = 4, fanMpT = 0, mirrorCd = 0;
   let orbitGroup = null, orbitT = 0, orbitHitT = 0, orbitMul = 0.55;
   let gourdIntent = 0, gourdIntentT = 0; // 养剑葫芦剑意层数（满 4 层齐射三柄破空剑）
@@ -293,11 +317,12 @@ export function createEquipRuntime(G) {
 
   function dealHit(f, rawMul, kx, kz, kb, isSkill = false, extraCrit = 0, options) {
     const S = G.S, P = G.P, eq = calcEquipStats(S);
-    const critRate = (isSkill ? 0.22 : 0.15) + eq.crit + (G.ZW?.arts.crit()||0) + special.crit() + extraCrit + (f.weakT > 0 ? .15 : 0);
+    const critRate = (isSkill ? 0.22 : 0.15) + eq.crit + (G.ZW?.arts.crit()||0) + special.crit() + extraCrit + (f.weakT > 0 ? .15 : 0) + AR.extraCrit(f);
     const crit = (!isSkill && G.MA.takeCrit()) || Math.random() < critRate;
-    let dmg = P.atk * rawMul * (isSkill ? eq.skillMul : eq.styleMul) * (crit ? eq.critDamage : 1) * (burning(S,P)?1.18:1) * rnd(0.92, 1.08);
+    let dmg = P.atk * rawMul * (isSkill ? eq.skillMul : eq.styleMul) * (crit ? eq.critDamage : 1) * (burning(S,P)?1.18:1) * rnd(0.92, 1.08) * AR.hitMul(f, isSkill) * faTianMul();
     if (f.d.boss && !f.duel) dmg *= BOSS_SCALE[S.eq.w==="w_ruyi" ? "w_ruyi:"+S.ruyi : S.eq.w] ?? 1;
     G.damageFoe(f, dmg, crit, kx, kz, kb, options);
+    AR.afterHit(f, dmg, crit, isSkill, rawMul);
     if (!f.dead && !f.removed && eq.procs.fireorb) {
       G.damageFoe(f, Math.max(2, P.atk * 0.16), false, 0, 0, 0.5, { element: "fire" });
       G.fx.sparkle(f.x, f.a.root.position.y + 0.9, f.z, 0xff7a28, 4);
@@ -534,18 +559,19 @@ export function createEquipRuntime(G) {
 
   /** 统一释放 Q / E / U 三槽技能（如意金箍棒接管 Q/E，其余按 S.slots 释放对应功法） */
   function castSlot(slotKey) {
-    const S = G.S, P = G.P, sid = curStyleId(S), lockedQE = spiritSlots(S);
+    const S = G.S, P = G.P, sid = curStyleId(S), locked = spiritLocked(S, slotKey);
     ensureGongfa(S, sid);
     if (P.dead || G.busy()) return;
     if (S.realm < 1 && !G.DEV?.isFree()) return G.ui.toast("尚未引气入体，无法催动功法神通");
 
-    if (lockedQE && (slotKey === "q" || slotKey === "e")) {
+    if (locked && slotKey === "u") return castFaTian();
+    if (locked) {
       const sk = curStyle(S)[slotKey], cdKey = slotKey === "q" ? "cd1" : "cd2";
       if (sid === "rod" && slotKey === "e" && S.realm < 2 && !G.DEV?.isFree()) return G.ui.toast("需炼气中期方能催动此神兵绝技");
       if (P[cdKey] > 0) return;
-      const cost=manaCost(S,sid,sk.mp);
+      const cost=Math.round(manaCost(S,sid,sk.mp)*AR.mpCostMul());
       if (P.mp < cost) return G.ui.toast("灵力不足");
-      G.interruptAttack(); P.mp -= cost; P[cdKey] = sk.cd; P.medT = 0;
+      G.interruptAttack(); P.mp -= cost; P[cdKey] = sk.cd * AR.cdMul(); P.medT = 0;
       if (slotKey==="e") G.CUT?.weapon(sk.n);
       if (specialOf(S)) special.cast(slotKey);
       else if (slotKey === "q") { P.castT = 0.3; castRodQ(G, { dealHit, breakWind }); }
@@ -564,9 +590,9 @@ export function createEquipRuntime(G) {
     }
     const cdKey = slotKey === "q" ? "cd1" : slotKey === "e" ? "cd2" : "cd3";
     if (P[cdKey] > 0) return;
-    const st = gongfaStats(S, gid, sid);
-    if (P.mp < st.mp) return G.ui.toast("灵力不足");
-    G.interruptAttack(); P.mp -= st.mp; P[cdKey] = st.cd; P.medT = 0;
+    const st = gongfaStats(S, gid, sid), cost = Math.round(st.mp * AR.mpCostMul());
+    if (P.mp < cost) return G.ui.toast("灵力不足");
+    G.interruptAttack(); P.mp -= cost; P[cdKey] = st.cd * AR.cdMul(); P.medT = 0;
     GF.execute(gid);
     G.refreshHud();
   }
@@ -577,17 +603,42 @@ export function createEquipRuntime(G) {
 
   function slotCd(slotKey) {
     const S = G.S; if (!S) return 1;
-    if (spiritSlots(S) && slotKey !== "u") return curStyle(S)[slotKey].cd;
+    if (spiritLocked(S, slotKey)) return (slotKey === "u" ? RUYI_U.cd : curStyle(S)[slotKey].cd) * AR.cdMul();
     const gid = S.slots && S.slots[slotKey];
     const st = gid && gongfaStats(S, gid, curStyleId(S));
-    return (st && st.cd) || 1;
+    return ((st && st.cd) || 1) * AR.cdMul();
+  }
+
+  /* 齐天锁子黄金套齐套解放：法天象地·真身降世（体型暴涨、霸体、增伤、落地震荡） */
+  let faTianT = 0;
+  const faTianMul = () => (faTianT > 0 ? 1.4 : 1);
+  function castFaTian() {
+    const S = G.S, P = G.P, sk = RUYI_U;
+    if (P.cd3 > 0) return;
+    const cost = Math.round(manaCost(S, curStyleId(S), sk.mp) * AR.mpCostMul());
+    if (P.mp < cost) return G.ui.toast("灵力不足");
+    G.interruptAttack(); P.mp -= cost; P.cd3 = sk.cd * AR.cdMul(); P.medT = 0;
+    faTianT = 8; G.CUT?.weapon(sk.n);
+    G.fx.ring(P.x, P.y + 0.1, P.z, 4.2, 0xffd25a, 0.6, true);
+    G.gfx.shake = Math.max(G.gfx.shake, 0.35);
+    for (const f of [...G.foes]) {
+      if (f.dead) continue;
+      const dx = f.x - P.x, dz = f.z - P.z, d = Math.hypot(dx, dz);
+      if (d < 4.2 + f.d.r) { dealHit(f, 2.2, dx / (d || 1), dz / (d || 1), 4, true); breakWind(f, "法相", 0.8); }
+    }
+    G.refreshHud();
   }
 
   function update(dt) {
     const S = G.S, P = G.P; if (!S || P.dead) return;
     if (mirrorCd > 0) mirrorCd = Math.max(0, mirrorCd - dt);
     if (bodyBuffT > 0) bodyBuffT = Math.max(0, bodyBuffT - dt);
-    special.update(dt); GF.update(dt);
+    special.update(dt); GF.update(dt); AR.update(dt);
+    if (faTianT > 0) {
+      faTianT = Math.max(0, faTianT - dt);
+      const k = faTianT > 0 ? Math.min(1, (8 - faTianT) * 4, faTianT * 2) : 0;
+      if (G.hero) G.hero.root.scale.setScalar(1 + 0.6 * k);
+    }
     if (gourdIntentT > 0 && (gourdIntentT -= dt) <= 1e-8) gourdIntentT = gourdIntent = 0;
 
     if (spinT > 0) {
@@ -651,8 +702,8 @@ export function createEquipRuntime(G) {
 
   function modifyHurt(dmg, fromX, fromZ, element) {
     const S = G.S, P = G.P, eq = calcEquipStats(S), sid = curStyleId(S);
-    let mul = 1 - eq.def;
-    if (special.armored()) mul *= .65;
+    let mul = (1 - eq.def) * AR.hurtMul();
+    if (special.armored() || faTianT > 0) mul *= .65;
     else if (sid === "saber" && !specialOf(S) && P.atkI >= 0) mul *= 0.7; // 刀修挥刀霸体减伤 30%
     if (spinT > 0) mul *= 0.45;
     if (bodyBuffT > 0) mul *= 0.72;
@@ -668,6 +719,7 @@ export function createEquipRuntime(G) {
       }
     }
     if (special.immortal()) return Math.min(out,Math.max(0,P.hp+P.shield-1));
+    if (AR.onHurt(out, fromX, fromZ) === 0) return 0;
     if (eq.procs.revive && mirrorCd <= 0 && P.hp + (P.shield || 0) - out <= 0.5 && !G.inDuel()) {
       mirrorCd = 90; P.hp = Math.round(P.maxHp * 0.35); P.inv = 1.6;
       G.sfx.level(); G.fx.petTurtleShield(P.x, P.y, P.z, () => P);
@@ -679,63 +731,21 @@ export function createEquipRuntime(G) {
   }
 
   function menuPage(reopen) {
-    const S = G.S, acts = []; ensureEquip(S);
-    const st = curStyle(S), sid = curStyleId(S), eq = calcEquipStats(S);
-    let body = `<div class="row"><span>当前修行路线</span><span><b>${st.n}</b>（普攻 ${st.atk.length} 段 · 主动技能见「功法」页）</span></div>`
-      + `<p><small>${st.desc}${S.flags["art_" + sid] ? " · 已悟本流派真解（伤害+12%）" : ""}</small></p>`
-      + `<div class="row"><span>装备总加成</span><span>攻+${eq.atk} · 血+${eq.hp} · 灵+${eq.mp} · 减伤${Math.round(eq.def * 100)}%</span></div>`;
-    if (S.ruyi >= 1 || G.DEV?.isFree()) {
-      const curR = RUYI_STAGES[ruyiStage(S)], rk = acts.length;
-      acts.push(() => openRuyiPanel(G));
-      body += `<div class="li">${svgSlotIcon("rod")}<div><b>成长奇兵 · ${curR.n}（第 ${curR.stage} 阶）</b><br><small>自带器灵专属 Q/E 神通 · 每次升阶蜕变建模、动作与招式</small></div><button class="op" data-i="${rk}">神兵谱</button></div>`;
-    }
-    const groups = [["w", "兵器 · 决定修行路线与普攻形态"], ["a", "护具 · 改变衣甲造型"], ["b", "法器 · 周身悬浮护主"]];
-    for (const [slot, title] of groups) {
-      body += `<p style="margin-top:.7em"><b class="tag">${title}</b></p>`;
-      const list = (G.DEV?.isFree()?Object.keys(EQUIP):S.gear).filter((id) => EQUIP[id] && EQUIP[id].slot === slot);
-      if (!list.length) { body += `<p><small>尚无法器（可通过支线奇遇、铁匠铺或宗门获得）。</small></p>`; continue; }
-      for (const id of list) {
-        const it = EQUIP[id], on = S.eq[slot] === id, k = acts.length;
-        acts.push(() => {
-          if (G.S!==S || (on && slot !== "b")) return;
-          if (!S.gear.includes(id)) {
-            if (!G.DEV?.isFree()) return;
-            if (id==="w_ruyi") S.ruyi ||= 1;
-            grantGear(S,id,false);
-          }
-          const prevSid = curStyleId(S);
-          S.eq[slot] = on && slot === "b" ? null : id;
-          if (slot === "w" && it.style) {
-            S._lastSlotSid = it.style;
-            switchWeaponSlots(S, prevSid, it.style);
-          }
-          clearOrbit(); spinT = 0; gourdIntentT = gourdIntent = 0;
-          G.onEquipChange();
-          if (S.eq[slot]) {
-            const hasSchoolGf = !it.style || it.special || it.style === "rod" || Object.keys(GONGFA).some((gk) => S.gf && S.gf[gk] && GONGFA[gk].school === it.style);
-            const hint = !hasSchoolGf && STYLE_LEARN_HINTS[it.style] ? ` · 尚未习本系功法（${STYLE_LEARN_HINTS[it.style]}）` : "";
-            G.ui.toast(`装备 · ${it.n}${it.style ? `（普攻切换为${styleForWeapon(id).n}${hint}）` : ""}`);
-          } else {
-            G.ui.toast(`卸下 · ${it.n}`);
-          }
-          reopen();
-        });
-        const tag = it.style ? ` <span class="tag">[${styleForWeapon(id).n}]</span>` : "";
-        body += `<div class="li">${svgSlotIcon(it.ic)}<div><b>${it.n}</b>${tag}<br><small>${it.d}</small></div><button class="op${on ? " on" : ""}" data-i="${k}">${on ? (slot === "b" ? "卸下" : "已佩") : S.gear.includes(id)?"装备":"调试领取"}</button></div>`;
-      }
-    }
-    return { body, acts };
+    return renderEquipPage(G, { reopen, EQUIP, curStyle, curStyleId, styleForWeapon, grantGear, switchWeaponSlots, STYLE_LEARN_HINTS, GONGFA,
+      resetRuntime: () => { clearOrbit(); spinT = 0; gourdIntentT = gourdIntent = 0; }, openRuyi: () => openRuyiPanel(G), RUYI_STAGES, ruyiStage });
   }
-
   const openForge=()=>openSmithy(G,EQUIP,styleForWeapon);
 
   return {
     syncSkillBar, onAttackHit, castQ, castE, castU, update, modifyHurt, menuPage, openForge,
     gongfaPage: (reopen) => GF.menuPage(reopen),
     learnGongfa: (id, quiet) => learnGongfa(G, id, quiet),
-    nearestFoe, special, get intent() { return gourdIntent; }, armored: () => (fate(G.S).earth && G.P.atkI>=0 && G.P.atkHit) || G.MA.armored() || special.armored() || GF.sea.armored() || (G.P.atkI >= 0 && curStyleId(G.S) === "saber" && !specialOf(G.S)),
+    nearestFoe, special, armor: AR, get intent() { return gourdIntent; }, armored: () => AR.armored() || faTianT > 0 || (fate(G.S).earth && G.P.atkI>=0 && G.P.atkHit) || G.MA.armored() || special.armored() || GF.sea.armored() || (G.P.atkI >= 0 && curStyleId(G.S) === "saber" && !specialOf(G.S)),
+    faTian: () => faTianT,
     reset(full = false) {
-      clearOrbit(); GF.clearZones(); special.reset();
+      clearOrbit(); GF.clearZones(); special.reset(); AR.reset();
+      if (faTianT > 0 && G.hero) G.hero.root.scale.setScalar(1);
+      faTianT = 0;
       spinT = spinHitT = orbitHitT = bodyBuffT = gourdIntentT = gourdIntent = fanMpT = 0;
       shieldAutoT = 4;
       if (full) mirrorCd = 0;

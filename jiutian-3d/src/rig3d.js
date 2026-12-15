@@ -105,16 +105,19 @@ export function roleColor(role, L) {
     case "armor": return L.armor ?? 0x6f7780;
     case "cape": return L.cape ?? 0x2f3a6a;
     case "sole": return 0xf2ede0;
-    default: return 0xffffff;
+    default: return role.startsWith("fix_") ? parseInt(role.slice(4), 16) : 0xffffff;
   }
 }
 
-/** 由外观推导 5 部位换装部件（M2/M3 起由 6 槽装备 meshKey 直接指定） */
-export function partsForLook(L) {
+/** 由外观推导 5 部位换装部件（6 槽装备 meshKey 优先；模板尚无该部件时回落到同槽默认件，永不光身） */
+export function partsForLook(L, has = null) {
+  const ok = (k) => !!k && (!has || has.has(k));
   const long = L.skirt !== "mid" && L.skirt !== "none";
-  const a = L.meshA || (L.armor ? (long ? "P_a_long_armor" : "P_a_mid_armor") : (long ? (L.sleeve === "narrow" ? "P_a_long_armor" : "P_a_long_wide") : "P_a_mid_narrow"));
-  const parts = ["P_body_base", L.meshHair || "P_hair_bun", L.meshHead || "P_head_h_cloth", a, L.meshLegs || "P_legs_l_cloth", L.meshFeet || "P_feet_f_cloth"];
-  if (L.cape) parts.push(L.meshCape || "P_cape_default");
+  const autoA = L.armor ? (long ? "P_a_long_armor" : "P_a_mid_armor") : (long ? (L.sleeve === "narrow" ? "P_a_long_armor" : "P_a_long_wide") : "P_a_mid_narrow");
+  const a = ok(L.meshA) ? L.meshA : autoA;
+  const pick = (k, def) => (ok(k) ? k : def);
+  const parts = ["P_body_base", pick(L.meshHair, "P_hair_bun"), pick(L.meshHead, "P_head_h_cloth"), a, pick(L.meshLegs, "P_legs_l_cloth"), pick(L.meshFeet, "P_feet_f_cloth")];
+  if (L.cape) parts.push(pick(L.meshCape, "P_cape_default"));
   return { parts, long, armorless: !L.armor && L.sleeve === "narrow" && long };
 }
 
@@ -146,16 +149,24 @@ export function attachRig3D(A, L, bodyMeshes) {
 
 function buildRig(rig) {
   const { A, L, bodyMeshes } = rig;
-  const root = SkeletonUtils.clone(tpl.gltf.scene);
+  // 只克隆当前换装选中的部件：模板上暂时摘下其余 40+ 套装件，克隆后原样挂回（换装重建零冗余克隆）
+  const scene = tpl.gltf.scene;
+  if (!tpl.partMap) {
+    tpl.partMap = {};
+    scene.traverse((o) => { if (/^P_[a-z]+_/.test(o.name) && !/_\d+$/.test(o.name)) tpl.partMap[o.name] = o; });
+  }
+  const sel = partsForLook(L, new Set(Object.keys(tpl.partMap)));
+  rig.sel = sel;
+  const detached = [];
+  for (const k in tpl.partMap) if (!sel.parts.includes(k)) { const o = tpl.partMap[k]; detached.push([o, o.parent]); o.parent.remove(o); }
+  const root = SkeletonUtils.clone(scene);
+  for (const [o, p] of detached) p.add(o);
   root.name = "rig3d";
   root.userData.isRig3D = true;
   const bones = {};
   root.traverse((o) => { if (o.isBone) bones[o.name] = o; });
-  // 部件收集：P_<槽位>_<ID>，多材质部件为 Group，子 SkinnedMesh 一材质一个
   const parts = {};
   root.traverse((o) => { if (/^P_[a-z]+_/.test(o.name) && !/_\d+$/.test(o.name)) parts[o.name] = o; });
-  const sel = partsForLook(L);
-  for (const k in parts) if (!sel.parts.includes(k)) { parts[k].removeFromParent(); delete parts[k]; }
   // 统一母骨架：所有部件重绑到同一 Skeleton（单骨骼纹理 + 单次矩阵更新）
   let master = null;
   const mats = {};

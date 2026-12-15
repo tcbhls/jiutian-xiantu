@@ -3,6 +3,7 @@ import { MAPS } from "./world.js";
 import { MOYUAN } from "./map-moyuan.js";
 import { MOVE_ARTS } from "./movement-arts.js";
 import { SPECIAL_WEAPONS } from "./special-weapons.js";
+import { ARMOR_SETS, isSetFull, DEFAULT_GEAR } from "./armor-sets.js";
 // 开发期内置可视化【天道调试台（GM 面板）】：一键跳章节节点、六流派与如意棒 1~6 阶秒切、全地标瞬移、无敌/零CD/昼夜切换、召唤 Boss 木桩与三槽快照。
 // 呼出方式：① 右上角「调试」按钮；② 键盘 `~`（反引号）或 `F2`；③ 连点左上角主角头像 3 次（即使隐藏了按钮也可随时唤出）。
 import { REALMS, FOES } from "./data.js";
@@ -301,7 +302,23 @@ export function createDevTools(G) {
           G.ui.toast("器灵觉醒 · " + w.n); openDev(1);
         }, on ? "当前" : "试招", on);
       }
-      body += '<p><b class="tag">其余五大流派毕业武器秒切</b></p>';
+      // v2.0《黑神话》式主题套装：一键穿齐 + 联动神兵（齐套觉醒试招）；上方神兵按钮保持原套装 = 单持试招
+      body += '<p><b class="tag">八大主题套装 · 一键穿齐觉醒试招</b> <small>（齐套解放神兵隐藏绝技）</small></p>';
+      for (const [setId, set] of Object.entries(ARMOR_SETS)) {
+        const full = isSetFull(S, EQUIP, setId) && S.eq.w === set.weapon;
+        addBtn(`${set.n}（${set.pieces.length} 件）`, `联动 ${EQUIP[set.weapon]?.n || set.weapon} · 齐套解放 ${set.unlock.toUpperCase()}《${set.unlockName}》`, () => {
+          if (set.weapon === "w_ruyi") { S.ruyi = Math.max(S.ruyi || 0, 3); S.flags.art_rod = 1; }
+          for (const id of set.pieces) { grantGear(S, id, false); S.eq[EQUIP[id].slot] = id; }
+          grantGear(S, set.weapon, true);
+          P.cd1 = P.cd2 = P.cd3 = 0; G.onEquipChange(); P.mp = P.maxMp; G.refreshHud();
+          G.ui.toast("齐套觉醒 · " + set.n); openDev(1);
+        }, full ? "已穿齐" : "穿齐", full);
+      }
+      addBtn("卸下全部套装 · 回到散修三件", "头冠/下裳/鞋履回到默认，衣甲回到粗布道袍，法宝卸下", () => {
+        for (const k in DEFAULT_GEAR) S.eq[k] = DEFAULT_GEAR[k];
+        S.eq.a = S.sect?.joined ? "a_sect_robe" : "a_cloth"; S.eq.b = null;
+        G.onEquipChange(); G.refreshHud(); G.ui.toast("已卸下套装"); openDev(1);
+      }, "卸下");      body += '<p><b class="tag">其余五大流派毕业武器秒切</b></p>';
       for (const [wid, title] of [
         ["w_hanyu", "剑修(四段剑诀) · 二阶【寒玉剑】"],
         ["w_chitong_saber", "刀修(四段破军重刀) · 二阶【赤铜战刀】"],

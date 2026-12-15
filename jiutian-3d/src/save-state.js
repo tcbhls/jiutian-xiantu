@@ -15,7 +15,7 @@ import { migrateChapter4 } from "./data-ch4.js";
 import { ensureEquip } from "./equip.js";
 import { owns, finite, clamp, record } from "./runtime.js";
 
-export function newSave() { return { v: 1, moveArts: { ma_wind: 1 }, moveSlot: "ma_wind", name: "无名子", realm: 0, xp: 0, hp: 100, mp: 40, coin: 30, pot: 2, herb: 0, map: "town", x: 0, z: 2.5, q: { m1: 0 }, flags: {}, fav: {}, count: {}, herbs: {}, chest: {}, time: 0, kills: 0, clock: DAY_LEN * 0.15, bag: {}, rel: {}, af: 0, alc: 0, frg: 0, sect: null, eq: { w: "w_old_sword", a: "a_cloth", b: null }, gear: ["w_old_sword", "a_cloth"] }; }
+export function newSave() { return { v: 1, moveArts: { ma_wind: 1 }, moveSlot: "ma_wind", name: "无名子", realm: 0, xp: 0, hp: 100, mp: 40, coin: 30, pot: 2, herb: 0, map: "town", x: 0, z: 2.5, q: { m1: 0 }, flags: {}, fav: {}, count: {}, herbs: {}, chest: {}, time: 0, kills: 0, clock: DAY_LEN * 0.15, bag: {}, rel: {}, af: 0, alc: 0, frg: 0, sect: null, eq: { w: "w_old_sword", head: "h_cloth", a: "a_cloth", legs: "l_cloth", feet: "f_cloth", b: null }, gear: ["w_old_sword", "h_cloth", "a_cloth", "l_cloth", "f_cloth"] }; }
 
 // 不把秘境临时房间、失效地图或水面飞行坐标作为下次出生点。
 export function landing(map, at, fallback = map.spawn) {

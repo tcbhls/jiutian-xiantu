@@ -15,8 +15,8 @@ export async function gear5({j,G,EQ,fx,ui,P,wear,start,go,ok}) {
   const f=G.spawnFoe(-1,["wolf",0,5]);
   const hit=G.damageFoe,log=[];
   const step=n=>{for (let i=0;i<n;i++) { EQ.update(.05); fx.update(.05,j.gfx.cam); }};
-  function setup(id) {
-    G.resetCombat(true); go(0,3); wear(id); P.hp=P.maxHp/2;
+  function setup(id, single) {
+    G.resetCombat(true); go(0,3); wear(id, single); P.hp=P.maxHp/2;
     Object.assign(f,{hp:1e6,mhp:1e6,shield:0,brk:0,weakT:0,state:"chase",stun:0,x:0,z:5});
     log.length=0; step(1);
   }
@@ -37,16 +37,17 @@ export async function gear5({j,G,EQ,fx,ui,P,wear,start,go,ok}) {
     ok(fx.meshFx.some(e=>e.m.name==="hongmeng_avatar"),"法天象地显化真身");
     step(62);
     ok(log.length===5 && !fx.timers.length && !fx.meshFx.length,"九环镇海五次判定与法相释放");
-    setup("w_xuelian");
+    setup("w_xuelian", true); // 单持：只开 Q 血莲初技，汲血数值不含套装吸血
     ok(EQ.curStyle().atkStyle==="sb_xuelian" && j.hero.finalGear?.name==="xuelian_guard","血玉莲萼与器灵接管");
     for (let i=0;i<3;i++) EQ.onAttackHit(i);
     ok(f.lotus===3 && log.length===3,"前三式叠三瓣");
     j.castS1();
     ok(!f.lotus && P.cd1>0 && Math.abs(P.hp/P.maxHp-.53)<.0001 && log[3].opts.pierce,"分莲耗瓣、穿盾与汲血");
     setup("w_xuelian"); j.castS2(); step(26);
-    ok(log.length===4 && P.hp>P.maxHp/2 && !f.lotus,"涅槃三次落瓣、一次引爆");
+    const core=()=>log.filter(h=>!h.opts?.setProc); // 剔除血莲套装领域等套装触发伤害，只核验器灵绝技本身
+    ok(core().length===4 && P.hp>P.maxHp/2 && !f.lotus,"涅槃三次落瓣、一次引爆");
     setup("w_xuelian"); j.castS2(); step(5); wear("w_old_sword"); log.length=0; step(26);
-    ok(!log.length && !f.lotus && !fx.timers.length,"换装清除莲瓣并阻止延迟结算");
+    ok(!core().length && !f.lotus && !fx.timers.length,"换装清除莲瓣并阻止延迟结算");
     EQ.learnGongfa("gf_misc_meridian",true);
     for (const id of ["w_xuelian","w_ruyi","w_wraps"]) {
       // 初次换拳套会把唯一已学的通用术补到 Q；模拟面板将其移至 U，不能重复装配两次。

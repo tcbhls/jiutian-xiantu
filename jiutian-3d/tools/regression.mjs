@@ -24,11 +24,12 @@ import { cities } from "./regression-cities.mjs";
 import { linkWindows, movement, artsCombat, gates4 } from "./regression-movement.mjs";
 import { gear4 } from "./regression-gear4.mjs";
 import { silhouettes, combos, comboHits } from "./regression-combos.mjs";
+import { sets } from "./regression-sets.mjs";
 import { withGame } from "./browser-harness.mjs";
 
 async function main() {
   return withGame(async ({evalJS,errors,mobile,cdp})=>{
-    const suites = [foundation, linkWindows, movement, artsCombat, gates4, cities, comboHits, combos, silhouettes, spirits, seaStory, alternate, seaArts, combatAI, stability, gear4, story4, dust, bond, abode, bounty, events, encounterDates, minimap, music, slots, gear5, foes5, story5, war, fuzz, follow, upgrades, gm, ziwei, ziweiStats, cutin, updater, layout];
+    const suites = [foundation, linkWindows, movement, artsCombat, gates4, cities, comboHits, combos, silhouettes, spirits, seaStory, alternate, seaArts, combatAI, stability, gear4, story4, dust, bond, abode, bounty, events, encounterDates, minimap, music, slots, gear5, foes5, story5, war, fuzz, follow, upgrades, gm, ziwei, ziweiStats, cutin, updater, sets, layout];
     const run = suite => evalJS("(" + runner + ")(" + suite + ")");
     const selected = process.argv.find(s => s.startsWith("--suite="))?.slice(8).split(",");
     if (selected?.some(name => !suites.some(f => f.name === name))) throw Error("未找到指定回归组：" + selected);
@@ -61,8 +62,12 @@ async function runner(suite) {
     await j.begin(Object.assign(j.newSave(), { time: 12, realm: 9, hp: 999, mp: 999, q: {}, flags: { fly: 1 } }, extra));
     return j.S;
   };
-  function wear(id) {
-    j.grantGear(j.S, id, true); j.onEquipChange();
+  // v2.0：试招默认「齐套觉醒」——穿联动神兵时同时穿齐其主题套装（解放 E 绝技）；wear(id, true) 为「单持试招」
+  function wear(id, single = false) {
+    j.grantGear(j.S, id, true);
+    const A = j.ARMOR, setId = !single && A && id !== "w_ruyi" && Object.keys(A.ARMOR_SETS).find(k => A.ARMOR_SETS[k].weapon === id);
+    if (setId) for (const p of A.ARMOR_SETS[setId].pieces) j.grantGear(j.S, p, true);
+    j.onEquipChange();
     P.mp = P.maxMp; P.cd1 = P.cd2 = P.cd3 = 0;
   }
   const go = (x,z) => Object.assign(P,{ x,z,y:G.groundH(x,z),vx:0,vz:0,face:0,combat:0,fly:false });
@@ -163,8 +168,14 @@ async function spirits({ j, P, G, ui, fx, EQ, tick, start, wear, ok }) {
     ["w_bihai","bihai",4,16,4.2,32,10.5], ["w_wuya_box","wuya",4,18,5,34,11],
     ["w_longhun_staff","longhun",4,18,4.6,35,11.5], ["w_zhenhai_gauntlet","zhenhai",5,14,4,26,9]
   ]) {
-    wear(id); place(); const st = EQ.curStyle();
+    wear(id, true); place(); const st = EQ.curStyle();
     ok(j.EQUIP[id].special === key && st.atk.length === n && st.atkStyle === "sb_" + key, key + " 连段表");
+    // v2.0 神器阶梯双态：单持只开 Q（E 槽空出可配通用功法），穿齐联动主题套装解放 E
+    const A = j.ARMOR, setId = Object.keys(A.ARMOR_SETS).find(k => A.ARMOR_SETS[k].weapon === id);
+    ok(!s.slots.q && A.spiritLocked(s, "q") && !A.spiritLocked(s, "e") && !document.querySelector("#b-s2").classList.contains("spirit"), key + " 单持仅开 Q");
+    for (const pid of A.ARMOR_SETS[setId].pieces) wear(pid);
+    place();
+    ok(A.spiritLocked(s, "e") && A.isSetFull(s, j.EQUIP, setId), key + " 齐套解放 E");
     ok(!s.slots.q && !s.slots.e && s.slots.u === old.u, key + " 接管");
     const menu = EQ.gongfaPage(() => {}).body;
     ok(["q","e"].every((k,i) => menu.includes(st[k].n) && document.querySelector("#b-s" + (i+1)).title.includes(st[k].n)), key + " 菜单与技能栏");
@@ -189,14 +200,16 @@ async function spirits({ j, P, G, ui, fx, EQ, tick, start, wear, ok }) {
     }
     place(); P.cd1 = 0; f.shield = key === "duanyue" ? 100 : 0;
     const m1 = P.mp; j.castS1();
-    ok(m1 - P.mp === mp1 && P.cd1 === cd1, key + " Q 资源");
+    const q1 = Math.round(mp1 * EQ.armor.mpCostMul()); // 套装背刺回灵等妙用可在出手瞬间返还少量灵力
+    ok(m1 - P.mp <= q1 && m1 - P.mp >= q1 - 4 && Math.abs(P.cd1 - cd1 * EQ.armor.cdMul()) < 1e-9, key + " Q 资源");
     if (key === "wuya") ok(f.rootT > 0 && f.brk > 0, "天罡锁龙网");
     if (key === "duanyue") ok(!f.shield && P.hp > P.maxHp * .92 && P.hp < P.maxHp, "噬血破盾回血");
     tick(3.6); ok(f.hp < 100000, key + " Q 命中");
     if (key === "qingming") { place(); f.hp = 1; P.cd1 = 0; j.castS1(); ok(f.dead && P.cd1 === 0, "斩杀刷新"); }
     if (f.dead) { G.removeFoe(f); f = G.spawnFoe(-1, ["wolf", 0, 4]); }
     place(); const m2 = P.mp; j.castS2();
-    ok(m2 - P.mp === mp2 && P.cd2 === cd2, key + " E 资源");
+    const q2 = Math.round(mp2 * EQ.armor.mpCostMul());
+    ok(m2 - P.mp <= q2 && m2 - P.mp >= q2 - 4 && Math.abs(P.cd2 - cd2 * EQ.armor.cdMul()) < 1e-9, key + " E 资源");
     if (key === "duanyue") ok(EQ.special.attackRate() === 1.3, "凶煞攻速");
     if (key === "bihai") { ok(EQ.special.speed() > 1, "月域移速"); EQ.onAttackHit(0); }
     tick(3.2); ok(f.hp < 100000, key + " E 命中");
@@ -528,18 +541,21 @@ async function combatAI({j,G,P,fx,EQ,ui,ok,tick,go,wear,use,close,kill,settle}) 
   const seen=[];
   for (const id of ["w_likun_saber","w_qingming","w_bihai","w_wuya_box","w_longhun_staff","w_zhenhai_gauntlet"]) {
     G.resetCombat(true); go(0,10); wear(id);
+    // v2.0 神器阶梯：穿齐联动主题套装后才解放 E 绝技
+    const setId=Object.keys(j.ARMOR.ARMOR_SETS).find(k=>j.ARMOR.ARMOR_SETS[k].weapon===id); for (const p of j.ARMOR.ARMOR_SETS[setId].pieces) wear(p);
     const style=EQ.curStyle().atkStyle;
     fx.specialVfx[style]=info=>seen.push([info.look.special,info.action,info.index,info.origin.x]);
     EQ.onAttackHit(0); j.castS1(); j.castS2();
     ok(seen.slice(-3).map(r=>r[1]).join(",")==="attack,q,e" && seen.at(-1)[0]===j.EQUIP[id].special,"美术表现钩子 "+style);
     delete fx.specialVfx[style];
   }
-  G.resetCombat(true); wear("w_likun_saber"); go(0,10);
+  for (const id of ["h_cloth","l_cloth","f_cloth","a_cloth"]) wear(id); s.eq.b = null; j.onEquipChange(); // 卸下套装回散修三件再测神兵本体减伤
+  G.resetCombat(true); wear("w_likun_saber", true); go(0,10);
   for(let i=0;i<2;i++) {
     j.startAttack(i); const base=EQ.modifyHurt(100,0,10);
     ok(Math.abs(base-100*(1-.08-(j.EQUIP[s.eq.a].def || 0))*.65)<.01 && EQ.armored(),"断岳两式减伤 "+i);
   }
-  G.resetCombat(true); wear("w_bihai"); go(0,10); j.castS2(); tick(.25);
+  G.resetCombat(true); wear("w_bihai"); for (const p of j.ARMOR.ARMOR_SETS.set_bihai.pieces) wear(p); go(0,10); j.castS2(); tick(.25);
   ok(EQ.special.speed()>1,"月域生效"); go(12,0); ok(EQ.special.speed()===1,"离开月域取消加速");
   G.resetCombat(true); wear("w_wuya_box"); go(0,10);
   for (let i=0;i<4;++i) {

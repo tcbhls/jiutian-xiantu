@@ -25,8 +25,13 @@ export async function linkWindows({j,G,ui,P,EQ,fx,start,wear,go,ok,tick}) {
   ok(P.comboT === .95 && P.comboMax === .95 && P.lastAtk === 0,"出伤后垫步");
   tick(.35); input("atk"); ok(P.atkI === 1,"垫步接二式"); idle();
   P.inv = 0; G.hurtPlayer(9,0,0); ok(P.hurtT > 0 && clear(),"受硬直断连");
-  tick(.7); input("atk"); idle(); wear("w_qingming"); ok(clear(),"换武器立即断连");
-  EQ.learnGongfa("gf_mage_thunder"); s.slots.u = "gf_mage_thunder";
+  tick(.7); input("atk"); idle(); wear("w_qingming", true); ok(clear(),"换武器立即断连");
+  EQ.learnGongfa("gf_mage_thunder");
+  // v2.0 神器阶梯：单持青冥仅器灵接管 Q，穿齐青冥幽影刺客套后 E 槽解放第二绝技
+  ok(j.ARMOR.spiritLocked(s,"q") && !j.ARMOR.spiritLocked(s,"e"),"单持神兵仅开 Q");
+  for (const id of j.ARMOR.ARMOR_SETS.set_qingming.pieces) wear(id);
+  ok(j.ARMOR.spiritLocked(s,"e"),"齐套解放 E");
+  s.slots.u = "gf_mage_thunder";
   for (const key of ["s1","s2","s3"]) {
     go(0,2); P.mp = P.maxMp; input("atk"); idle(); input(key);
     ok(clear() && P["cd"+key[1]] > 0,key+" 释放断连"); tick(.85);

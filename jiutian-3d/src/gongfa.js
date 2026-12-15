@@ -3,7 +3,7 @@ import { STAR_ARTS } from "./ziwei-arts.js";
 import { freeUpgrade } from "./dev-rules.js";
 import { CITY_ARTS, createCityArts } from "./gongfa-ch4.js";
 import { SEA_ARTS, createSeaArts } from "./gongfa-sea.js";
-import { specialOf, spiritSlots } from "./special-weapons.js";
+import { specialOf, spiritSlots, spiritLocked, RUYI_U } from "./special-weapons.js";
 // 功法修炼与 Q / E / U 三槽自由配招系统
 // 核心设计理念：
 // 1. 普通兵器只决定「修行路线与普攻形态」，主动技能由主角自主修习、升重并装配到 Q / E / U 三槽的【功法】决定；
@@ -37,7 +37,7 @@ export function checkGongfaEquip(S, id, curSid) {
   if (!d) return { ok: false, tag: "未知", reason: "未知功法" };
   if (!S || !S.gf || !S.gf[id]) return { ok: false, tag: "未习得", reason: `尚未修习《${d.n}》` };
   if (d.realm && !freeUpgrade(S) && !(S.realm >= d.realm)) return { ok: false, tag: "需元婴", reason: `《${d.n}》须凝成元婴方能施展` };
-  if (d.reqWeapon && spiritSlots(S)) return { ok: false, tag: "器灵占槽", reason: "神兵器灵接管 Q/E，U 槽仅可使用通用功法" };
+  if (d.reqWeapon && spiritSlots(S)) return { ok: false, tag: "器灵占槽", reason: "神兵器灵在身，空出的技能槽仅可装配通用功法" };
   if (d.reqWeapon) {
     const tag = WEAPON_REQ_NAMES[d.reqWeapon] || "专器专用";
     if (curSid !== d.reqWeapon) {
@@ -75,10 +75,10 @@ export function listUsableGongfa(S, curSid) {
 export function sanitizeSlots(S, curSid = "sword", autoFill = false) {
   if (!S) return;
   if (!record(S.slots)) S.slots = { q: null, e: null, u: null };
-  const lockedQE = spiritSlots(S);
+  const lockedQE = spiritSlots(S), lk = (k) => spiritLocked(S, k);
   const used = new Set();
   for (const k of ["q", "e", "u"]) {
-    if (lockedQE && k !== "u") { S.slots[k] = null; continue; }
+    if (lk(k)) { S.slots[k] = null; continue; }
     const gid = S.slots[k];
     if (!gid || used.has(gid) || !checkGongfaEquip(S, gid, curSid).ok) {
       S.slots[k] = null;
@@ -88,7 +88,7 @@ export function sanitizeSlots(S, curSid = "sword", autoFill = false) {
   }
   if (autoFill) {
     const usable = listUsableGongfa(S, curSid);
-    const targetKeys = lockedQE ? ["u"] : ["q", "e", "u"];
+    const targetKeys = ["q", "e", "u"].filter((k) => !lk(k));
     for (const k of targetKeys) {
       if (S.slots[k]) continue;
       // U 槽默认只在已拥有至少 3 门可用功法或已学通用大招时自动补入，保持前期简洁
@@ -185,9 +185,9 @@ export function learnGongfa(G, id, quiet = false) {
     const lockedQE = spiritSlots(S);
     if (chk.ok) {
       S._manualEmpty = 0;
-      if (!lockedQE && !S.slots.q) S.slots.q = id;
-      else if (!lockedQE && !S.slots.e && S.slots.q !== id) S.slots.e = id;
-      else if (!S.slots.u && S.slots.q !== id && S.slots.e !== id) S.slots.u = id;
+      if (!spiritLocked(S, "q") && !S.slots.q) S.slots.q = id;
+      else if (!spiritLocked(S, "e") && !S.slots.e && S.slots.q !== id) S.slots.e = id;
+      else if (!spiritLocked(S, "u") && !S.slots.u && S.slots.q !== id && S.slots.e !== id) S.slots.u = id;
       S.slotPresets[S._slotKey || sid] = { q: S.slots.q, e: S.slots.e, u: S.slots.u };
     }
     if (!quiet) {
@@ -663,15 +663,15 @@ export function createGongfaRuntime(G, helpers) {
     const curWeaponName = G.EQ.curWeaponName ? G.EQ.curWeaponName() : (SCHOOL_NAMES[sid] || "当前兵刃");
     let body = `<div class="row"><span>当前手持兵刃</span><span><b>${curWeaponName}</b> · <b>${SCHOOL_NAMES[sid] || "棍道·本命奇兵"}</b></span></div>`
       + `<p><small>${lockedQE
-        ? "神兵自带器灵专属 Q/E 神通；U 槽可装配任意【通用体术/雷咒/医阵/身法】。"
+        ? "神器阶梯：单持神兵器灵只接管 Q，集齐联动套装解放 E（如意金箍棒解放 U）；空出的槽位可装配任意【通用体术/雷咒/医阵/身法】。"
         : "规则：兵刃专精技（剑法/刀法/剑葫/御杖术）须持对应武器方能施展；通用体术、拳法、掐诀雷咒与奇门身法可跨兵刃兼修（每个流派自动记忆独立配招）。"}</small></p>`;
 
     // 当前三槽总览
     const slotLabels = [["q", "一式 (Q)"], ["e", "二式 (E)"], ["u", "三式 (U)"]];
     let slotLine = "";
     for (const [sk, sn] of slotLabels) {
-      if (lockedQE && (sk === "q" || sk === "e")) {
-        const rst = G.EQ.curStyle();
+      if (spiritLocked(S, sk)) {
+        const rst = sk === "u" ? { u: RUYI_U } : G.EQ.curStyle();
         slotLine += `<div class="li"><span class="it-slot"><img class="it-ic" src="${rst[sk].ic}" alt=""></span>`
           + `<div><b>${sn} · <span class="tag">[神兵器灵]</span> 《${rst[sk].n}》</b> <small>(${manaCost(S,sid,rst[sk].mp)} 灵 / ${rst[sk].cd}s)</small><br><small>${rst[sk].d}</small></div></div>`;
       } else {
@@ -697,12 +697,12 @@ export function createGongfaRuntime(G, helpers) {
     const renderGfRow = (id, usable) => {
       const st = gongfaStats(S, id, sid), { d, lv, match, mp, cd } = st;
       const chk = checkGongfaEquip(S, id, sid);
-      const eqSlot = ["q", "e", "u"].find((k) => !(lockedQE && (k === "q" || k === "e")) && S.slots[k] === id);
+      const eqSlot = ["q", "e", "u"].find((k) => !spiritLocked(S, k) && S.slots[k] === id);
       let btns = `<div style="display:flex;flex-direction:column;gap:4px;align-items:flex-end">`;
       if (usable) {
         btns += `<div style="display:flex;gap:4px">`;
         for (const [sk, lb] of [["q", "Q"], ["e", "E"], ["u", "U"]]) {
-          if (lockedQE && (sk === "q" || sk === "e")) continue;
+          if (spiritLocked(S, sk)) continue;
           const on = S.slots[sk] === id, idx = acts.length;
           acts.push(() => {
             const recheck = checkGongfaEquip(S, id, G.EQ.curStyleId());

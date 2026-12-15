@@ -75,7 +75,20 @@ assert 26 <= len(BONES) <= 30, len(BONES)
 
 MATS = ["skin", "hair", "robe", "robe2", "sash", "pants", "boots", "inner", "eye", "white", "gold", "blush",
         "mouth", "ribbon", "armor", "trim", "cape", "pants_hi", "sole"]
-MI = {n: i for i, n in enumerate(MATS)}
+class _MatIndex(dict):
+    """材质槽索引：未登记的 fix_RRGGBB 固定色材质按需自动创建（运行时不随 LOOKS 重着色）。"""
+
+    def __missing__(self, key):
+        if not key.startswith("fix_"):
+            raise KeyError(key)
+        MATS.append(key)
+        MAT_PREVIEW[key] = int(key[4:], 16)
+        MATERIALS[key] = make_mat(key)
+        self[key] = len(MATS) - 1
+        return self[key]
+
+
+MI = _MatIndex({n: i for i, n in enumerate(MATS)})
 MAT_PREVIEW = {
     "skin": 0xf3cfa8, "hair": 0x23201e, "robe": 0xf2f0ea, "robe2": 0x4a7fb5, "sash": 0x2f5f8f, "pants": 0x3b4a5c,
     "boots": 0x2a2420, "inner": 0xfbf7ee, "eye": 0x1c1816, "white": 0xffffff, "gold": 0xcaa23a, "blush": 0xf2a08e,
@@ -296,22 +309,24 @@ def hex_rgba(h):
 
 
 MATERIALS = {}
-for mname in MATS:
+
+
+def make_mat(mname):
     m = bpy.data.materials.new(mname)
     col = hex_rgba(MAT_PREVIEW[mname])
     m.diffuse_color = col
     try:
-        m.use_nodes = True
-    except Exception:
-        pass
-    try:
-        bsdf = m.node_tree.nodes.get("Principled BSDF")
+        bsdf = m.node_tree.nodes.get("Principled BSDF") if m.node_tree else None
         if bsdf:
             bsdf.inputs["Base Color"].default_value = col
             bsdf.inputs["Roughness"].default_value = 0.8
     except Exception:
         pass
-    MATERIALS[mname] = m
+    return m
+
+
+for mname in MATS:
+    MATERIALS[mname] = make_mat(mname)
 
 arm_data = bpy.data.armatures.new("MasterRig")
 arm_obj = bpy.data.objects.new("MasterRig", arm_data)
@@ -613,6 +628,9 @@ parts = [build_body(), build_hair_bun(), build_head_cloth(),
          build_a("P_a_long_wide", True, True), build_a("P_a_mid_narrow", False, False),
          build_a("P_a_long_armor", True, False, armor=True), build_a("P_a_mid_armor", False, False, armor=True),
          build_cape(), build_legs(), build_feet()]
+objs_src = os.path.join(os.path.dirname(os.path.abspath(__file__)), "rig3d_armor_parts.py")
+exec(compile(open(objs_src, encoding="utf-8").read(), objs_src, "exec"), globals())
+parts += [fn() for fn in ARMOR_PARTS]
 objs = [p.finalize(arm_obj) for p in parts]
 tri_total = {}
 for o in objs:

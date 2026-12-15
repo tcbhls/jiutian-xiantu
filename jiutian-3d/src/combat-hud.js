@@ -1,5 +1,5 @@
 import { resolveIconUrl } from "./items.js";
-import { spiritSlots } from "./special-weapons.js";
+import { spiritSlots, spiritLocked, RUYI_U } from "./special-weapons.js";
 import { ensureGongfa, gongfaStats, checkGongfaEquip } from "./gongfa.js";
 import { manaCost } from "./ziwei-bonus.js";
 import { MOVE_ARTS } from "./movement-arts.js";
@@ -43,7 +43,7 @@ export function syncSkills(G,st,sid,ATK_ICONS) {
     if (img && img.getAttribute("src") !== resolvedIc) img.setAttribute("src", resolvedIc);
     if (sp && sp.textContent !== lb) sp.textContent = lb;
     if (sel === "#b-s1" || sel === "#b-s2") {
-      const sk = lockedQE && st[sel === "#b-s1" ? "q" : "e"];
+      const key = sel === "#b-s1" ? "q" : "e", sk = spiritLocked(S, key) && st[key];
       b.title = sk ? "[神兵器灵] " + sk.n + " · " + sk.d : lb;
       b.setAttribute("aria-label", b.title);
       b.classList.toggle("spirit", !!sk);
@@ -54,26 +54,25 @@ export function syncSkills(G,st,sid,ATK_ICONS) {
   atkName = st.short;
   setBtn("#b-atk", st.atkIc, G.P.comboT > 0 ? names[G.P.lastAtk+1] || st.short : st.short, null, false);
 
-  if (lockedQE) {
-    setBtn("#b-s1", st.q.ic, st.q.lb, manaCost(S,sid,st.q.mp), level < 1);
-    setBtn("#b-s2", st.e.ic, st.e.lb, manaCost(S,sid,st.e.mp), sid === "rod" ? level < 2 : level < 1);
-  } else {
-    const qOk = S.slots.q && checkGongfaEquip(S, S.slots.q, sid).ok;
-    const eOk = S.slots.e && checkGongfaEquip(S, S.slots.e, sid).ok;
-    const qSt = qOk && gongfaStats(S, S.slots.q, sid);
-    const eSt = eOk && gongfaStats(S, S.slots.e, sid);
-    if (qSt) setBtn("#b-s1", qSt.d.ic, qSt.d.lb, qSt.mp, level < 1);
-    else setBtn("#b-s1", ATK_ICONS.empty, "未配", "", true);
-    if (eSt) setBtn("#b-s2", eSt.d.ic, eSt.d.lb, eSt.mp, level < 1);
-    else setBtn("#b-s2", ATK_ICONS.empty, "未配", "", true);
-  }
-  const uOk = S.slots.u && checkGongfaEquip(S, S.slots.u, sid).ok;
-  const uSt = uOk && gongfaStats(S, S.slots.u, sid);
+  // v2.0 神器阶梯：逐槽判定器灵接管（单持仅 Q，齐套解放 E；如意齐天套解放 U），其余槽读取玩家功法配招
+  const slotBtn = (sel, k) => {
+    if (spiritLocked(S, k)) {
+      const sk = k === "u" ? RUYI_U : st[k];
+      return setBtn(sel, sk.ic, sk.lb, manaCost(S,sid,sk.mp), sid === "rod" && k === "e" ? level < 2 : level < 1);
+    }
+    const ok = S.slots[k] && checkGongfaEquip(S, S.slots[k], sid).ok;
+    const gs = ok && gongfaStats(S, S.slots[k], sid);
+    if (gs) setBtn(sel, gs.d.ic, gs.d.lb, gs.mp, level < 1);
+    else setBtn(sel, ATK_ICONS.empty, "未配", "", true);
+    return !!gs;
+  };
+  slotBtn("#b-s1", "q"); slotBtn("#b-s2", "e");
   const b3 = document.getElementById("b-s3");
   if (b3) {
-    b3.classList.toggle("hide", !uSt && !lockedQE);
-    if (lockedQE && !uSt) setBtn("#b-s3", ATK_ICONS.empty, "未配", "", true);
-    if (uSt) setBtn("#b-s3", uSt.d.ic, uSt.d.lb, uSt.mp, level < 1);
+    const uLocked = spiritLocked(S, "u");
+    const uOk = !uLocked && S.slots.u && checkGongfaEquip(S, S.slots.u, sid).ok;
+    b3.classList.toggle("hide", !uLocked && !uOk && !lockedQE);
+    slotBtn("#b-s3", "u");
   }
 }
 

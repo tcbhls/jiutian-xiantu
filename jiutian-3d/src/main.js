@@ -38,6 +38,8 @@ import { buildOpenTalk, injectNpcOps, openWorldSpots } from "./open-world.js";
 import { createPanels } from "./panels.js";
 import { createDevTools } from "./dev-panel.js";
 import { disposeRig, rigStats, loadRigTemplate } from "./rig3d.js";
+import { ARMOR_SETS, ALL_ARMOR, armorEffects, setProgress, isSetFull } from "./armor-sets.js";
+import { spiritLocked } from "./special-weapons.js";
 
 import { owns, rnd, angDiff, finite, clamp, resetPlayer, stepPlayer, clearCombo, finishCombo, nextAttack } from "./runtime.js";
 const gfx = new Gfx(document.getElementById("gl"));
@@ -843,7 +845,7 @@ mountExtensions(G);
 const trib = createTribulation(G, value => { breaking = value; }, breakthrough);
 const { canBreak, openBreak, meditate } = trib;
 const OPEN_TALK = buildOpenTalk(G);
-Object.assign(window.__jt, { rigStats, loadRigTemplate, refreshHeroLook: G.refreshHeroLook, curMap, updatePlayer, MA, C4, trib, REALMS, GATES, C3, EQ, PANELS, OPEN_TALK, DEV, openDev: DEV.openDev, openBoard: PANELS.openBoard, openTreasury: PANELS.openTreasury, openAlchemy: PANELS.openAlchemy, PETS, COMP, ACH, DG, G });
+Object.assign(window.__jt, { ARMOR: { ARMOR_SETS, ALL_ARMOR, armorEffects, setProgress, isSetFull, spiritLocked }, rigStats, loadRigTemplate, refreshHeroLook: G.refreshHeroLook, curMap, updatePlayer, MA, C4, trib, REALMS, GATES, C3, EQ, PANELS, OPEN_TALK, DEV, openDev: DEV.openDev, openBoard: PANELS.openBoard, openTreasury: PANELS.openTreasury, openAlchemy: PANELS.openAlchemy, PETS, COMP, ACH, DG, G });
 switchMap("town");
 toTitle();
 requestAnimationFrame(frame);
