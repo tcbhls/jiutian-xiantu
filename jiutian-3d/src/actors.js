@@ -3,7 +3,7 @@
 //       交领右衽、宽袖、长裙下摆随腿摆动；剑客佩剑鞘，脱战收剑、入战拔剑；
 //       NPC 各有待机神态（叉腰、拢手、负手、抱臂、按剑、拄杖捋须、持枪），对话时有手势、点头与口型。
 // 四足：狼带颈、可张合的下颌、两节腿、三节尾，小跑为对角步态。
-import { THREE, VB, vcMat, makeActorMat, glowMat, LAYER_FX } from "./gfx.js";
+import { THREE, VB, vcMat, makeActorMat, glowMat, LAYER_FX, getGfxStyle } from "./gfx.js";
 import { getRuyiStageGeo } from "./ruyi-meshes.js";
 import { getV080MeshGeo } from "./special-weapon-meshes.js";
 import { getCh4MeshGeo } from "./ch4-meshes.js";
@@ -11,6 +11,7 @@ import { getCh5MeshGeo } from "./ch5-meshes.js";
 import { getSwordBladeGeo } from "./vfx-meshes.js";
 import { applyWeaponIdlePose, applyWeaponMovePose, applyWeaponFlyPose, applyWeaponDashPose, driveWeaponAttack } from "./actor-motions.js";
 import { attachPixelSprite, updatePixelSprite, createSpriteSilhouetteMat } from "./pixel-sprites.js";
+import { attachRig3D, updateRig, RIG_KINDS } from "./rig3d.js";
 
 const _wFloatPos = new THREE.Vector3(), _wFloatEuler = new THREE.Euler(), _wFloatQuat = new THREE.Quaternion(), _wBodyQuat = new THREE.Quaternion(), _wHandQuat = new THREE.Quaternion();
 
@@ -1302,11 +1303,16 @@ export function makeHumanoid(kind, over) {
   const A = { root, bodyPivot, body, pelvis, hip: pelvis, torso: chest, chest, head, eyes, mouth, ribbon, hairBack, cape, relic, gourd, gourdGlow, gourdSwords, swordBoxObj, flap, flapR0,
     armL: armL.sh, armR: armR.sh, foreL: armL.el, foreR: armR.el, legL: legL.hip, legR: legR.hip, shinL: legL.knee, shinR: legR.knee,
     weapon, blade, sheath, hilt, earPin, rodFx, whiskTail, leftFingerFx, superArmorFx, offhandSword, specialWeaponFx, shadow, mat, scale: sc, kind, look: L, t: Math.random() * 10, clock: Math.random() * 10, flash: 0, hitFlash: 0,
+    handL: armL.hand, handR: armR.hand,
     blink: 1 + Math.random() * 3, drawn: hilt ? 0 : 1, sheathable: !!hilt };
   A.pose = "idle"; A.poseT = 0;
   if (hilt && weapon) weapon.visible = false;
-  // 接入 Google Flow 精绘 2.5D Q 版像素精灵（14 位高频核心角色自动生效，手里 3D 武器与背饰保持独立 360° 挥砍）
-  if (!L.ghost && !over?.noSprite) attachPixelSprite(A, kind, bodyMeshes);
+  // v2.0：高清 3D 风格下废除 2D 纸片精灵，核心角色换装为 Blender 真 3D 蒹皮骨骼模型（其余角色保留真实迈腿的程序化 3D 身体）；
+  // 设置页切到「复古像素」时才恢复 Google Flow 2.5D 像素精灵
+  if (!L.ghost && !over?.noSprite) {
+    if (getGfxStyle() === "hd") { if (RIG_KINDS[kind] && !over?.noRig) attachRig3D(A, L, bodyMeshes); }
+    else attachPixelSprite(A, kind, bodyMeshes);
+  }
   return A;
 }
 
@@ -1525,12 +1531,14 @@ export function animateHumanoid(A, dt, st) {
   // 动作层按 motion 和 hitAt 驱动整身。旋转用连续弧度，位移沿角色局部前向，不改变逻辑坐标。
   if (st.attack) A.driveMotion?.(p, st.attack, A);
   const sc = A.scale;
+  const rigOn = !!(A.rig && A.rig.ready), busy = !!(st.attack || st.cast || st.dash);
   A.bodyPivot.rotation.y = p.spinY;
   A.bodyPivot.position.z = p.shiftZ * sc;
-  A.body.position.y = (p.bob + p.by) * sc;
+  // 真 3D 骨骼角色：髋部起伏/打坐下沉交给 Blender 动画层，只在武打时叠加半幅程序化蹲身，并关闭 Q 版压扁回弹
+  A.body.position.y = rigOn ? (busy ? (p.bob + p.by) * sc * 0.5 : st.dead ? p.by * sc : 0) : (p.bob + p.by) * sc;
   // 元气骑士风弹性压扁回弹（Squash & Stretch）：奔跑蹦跳时蹬踏微压扁、腾空微拉长，待机轻柔呼吸
   let sqY = 1;
-  if (!st.dead && !st.sit && !st.fly) {
+  if (!rigOn && !st.dead && !st.sit && !st.fly) {
     if (sp > 0.04 && !st.attack) {
       sqY = 1 + Math.sin(t * 18 - 0.7) * 0.068 * Math.min(1, sp);
     } else if (!st.attack) {
@@ -1543,7 +1551,8 @@ export function animateHumanoid(A, dt, st) {
     const shS = st.dead ? 1.15 : Math.max(0.76, 1 - Math.max(0, p.bob) * 1.45);
     A.shadow.scale.setScalar(shS);
   }
-  A.body.rotation.set(p.brx + p.lean, 0, p.brz);
+  const leanK = rigOn && !busy && !st.fly && !st.dead ? 0 : 1;
+  A.body.rotation.set(p.brx + p.lean * leanK, 0, p.brz * leanK);
   A.pelvis.rotation.set(0, p.tw * 0.3, 0);
   A.chest.rotation.set(p.cx, p.tw, p.cz);
   A.head.rotation.set(p.hx - p.lean * 0.6, p.hy - p.tw * 0.5 + Math.sin(T * 0.7) * 0.05 * (1 - sp) * (st.talk ? 0.3 : 1), p.hz);
@@ -1827,7 +1836,8 @@ export function animateHumanoid(A, dt, st) {
   } else if (A.mat.emissive.r || A.mat.emissive.g || A.mat.emissive.b) {
     A.mat.emissive.setScalar(0);
   }
-  updatePixelSprite(A, st, t, sp);
+  if (A.pixelSprite) updatePixelSprite(A, st, t, sp);
+  if (A.rig) updateRig(A, st, dt);
 }
 
 /* ---------- 四足：狼 ---------- */
@@ -1895,7 +1905,7 @@ export function makeWolf(variant = false) {
   const wolfBodyMeshes = [];
   body.traverse((o) => { if (o.isMesh) wolfBodyMeshes.push(o); });
   const A = { root, body, torso, neck, head, jaw, tail: [t1, t2, t3], legs, shadow, mat, scale: sc, kind: rat ? "rat" : "wolf", t: Math.random() * 10, clock: Math.random() * 10, flash: 0, hitFlash: 0 };
-  if (!alpha && !corrupt && !rat && !fox && !tiger && !leo) {
+  if (!alpha && !corrupt && !rat && !fox && !tiger && !leo && getGfxStyle() !== "hd") {
     attachPixelSprite(A, "wolf", wolfBodyMeshes);
   }
   return A;
@@ -1967,7 +1977,7 @@ function bindPartMaterial(mat, owner) {
   if (owner.materials.has(mat)) return owner.materials.get(mat);
   // 躯干与 2.5D 像素精灵均使用角色独占材质，直接复用不克隆，确保受击闪白与帧切 uniforms 引用不断裂
   if (localParts.has(mat) && mat.stencilRef === owner.ref) return mat;
-  const ownBody = (mat === owner.body || mat === owner.spriteMat) && mat !== vcMat && !mat.userData.sharedMat && !localParts.has(mat);
+  const ownBody = (mat === owner.body || mat === owner.spriteMat || mat.userData.rigOwned) && mat !== vcMat && !mat.userData.sharedMat && !localParts.has(mat);
   const local = ownBody ? mat : mat.clone();
   delete local.userData.sharedMat;
   local.stencilWrite = true; local.stencilRef = owner.ref;
@@ -1996,7 +2006,12 @@ function bindPart(node, owner) {
       const isSp = !!node.userData.isPixelSprite;
       const pMat = isSp ? createSpriteSilhouetteMat(node, owner.silMat.color, owner.ref) : owner.silMat;
       if (!proxy) {
-        proxy = new THREE.Mesh(node.geometry, pMat);
+        if (node.isSkinnedMesh) {
+          // 真 3D 蒹皮部件：剪影代理共用同一副母骨架，树后/墙后透出的人形轮廓随动作实时变形
+          proxy = new THREE.SkinnedMesh(node.geometry, pMat);
+          proxy.bind(node.skeleton, node.bindMatrix);
+          proxy.frustumCulled = false;
+        } else proxy = new THREE.Mesh(node.geometry, pMat);
         proxy.userData.isSilhouette = proxy.userData.sharedGeo = true;
         proxy.renderOrder = 3; proxy.layers.set(LAYER_FX);
         if (isSp) {

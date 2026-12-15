@@ -37,6 +37,7 @@ import { EQUIP, STYLES, ensureEquip, curStyle, curStyleId, grantGear, heroLookOv
 import { buildOpenTalk, injectNpcOps, openWorldSpots } from "./open-world.js";
 import { createPanels } from "./panels.js";
 import { createDevTools } from "./dev-panel.js";
+import { disposeRig, rigStats, loadRigTemplate } from "./rig3d.js";
 
 import { owns, rnd, angDiff, finite, clamp, resetPlayer, stepPlayer, clearCombo, finishCombo, nextAttack } from "./runtime.js";
 const gfx = new Gfx(document.getElementById("gl"));
@@ -94,7 +95,7 @@ function setHeroLook(kind, force) {
   const tCol = sid === "rod" ? ((S && S.ruyi >= 3) ? 0xffe066 : 0xffaa4c) : sid === "saber" ? 0xff9a4a : sid === "body" ? 0xffe27a : sid === "gourd" ? 0x9ff2ff : 0xdff3ff;
   if (heroTrail) { heroTrail.tipObj = hero.blade; heroTrail.rootObj = hero.weapon; heroTrail.color.set(tCol); }
   else heroTrail = fx.trail(hero.blade, hero.weapon, tCol, 10);
-  hero.root.add(flySword); if (old) disposeTree(old.root); flySword.position.y = -0.02; flySword.visible = P.fly;
+  hero.root.add(flySword); if (old) { disposeRig(old); disposeTree(old.root); } flySword.position.y = -0.02; flySword.visible = P.fly;
   if (faceChanged) ui.setHeroFace(portrait(gfx.renderer, k));
 }
 setHeroLook("hero");
@@ -837,12 +838,12 @@ const G = { input, get S() { return S; }, P, foes, fx, sfx, ui, gfx, API, get he
   inDuel: () => !!duel, refreshNpcs: () => { markNpcs(); if (mapId==="abode") G.HOME.sync(); }, refreshQuest: () => ui.setQuest(questHtml()), onPetChange: () => { applyRealm(false); refreshHud(); }, petChestMul: () => PETS.chestMul() };
 const EQ = createEquipRuntime(G), PANELS = createPanels(G), PETS = createPets(G), COMP = createCompanion(G), ACH = createAchieve(G), DG = createDungeon(G), DEV = createDevTools(G);
 const C3 = createChapter3(G), C4 = createChapter4(G), MA = createMovement(G);
-Object.assign(G, { C4, MA, EQ, PANELS, DEV, PETS, COMP, DG, C3, ACH, npcs, herbs, chests, applyRealm, toTitle });
+Object.assign(G, { C4, MA, EQ, PANELS, DEV, PETS, COMP, DG, C3, ACH, npcs, herbs, chests, applyRealm, toTitle, refreshHeroLook: () => setHeroLook(heroKind, true) });
 mountExtensions(G);
 const trib = createTribulation(G, value => { breaking = value; }, breakthrough);
 const { canBreak, openBreak, meditate } = trib;
 const OPEN_TALK = buildOpenTalk(G);
-Object.assign(window.__jt, { curMap, updatePlayer, MA, C4, trib, REALMS, GATES, C3, EQ, PANELS, OPEN_TALK, DEV, openDev: DEV.openDev, openBoard: PANELS.openBoard, openTreasury: PANELS.openTreasury, openAlchemy: PANELS.openAlchemy, PETS, COMP, ACH, DG, G });
+Object.assign(window.__jt, { rigStats, loadRigTemplate, refreshHeroLook: G.refreshHeroLook, curMap, updatePlayer, MA, C4, trib, REALMS, GATES, C3, EQ, PANELS, OPEN_TALK, DEV, openDev: DEV.openDev, openBoard: PANELS.openBoard, openTreasury: PANELS.openTreasury, openAlchemy: PANELS.openAlchemy, PETS, COMP, ACH, DG, G });
 switchMap("town");
 toTitle();
 requestAnimationFrame(frame);

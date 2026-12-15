@@ -1,0 +1,390 @@
+// v2.0 真 3D 骨骼换装角色运行时（类王者荣耀高清风格化蒙皮角色）
+// - 资产：tools/build-rig3d-blender.py 由 Blender 5.3 无头导出的 assets/models/rig-hero.glb（30 骨统一母骨架 + 模块化换装部件 + 8 条 60fps 动画）
+// - 加载：Android WebView file:// 下禁止 fetch，统一走 XMLHttpRequest(arraybuffer，接受 status 200/0) + GLTFLoader.parse
+// - 克隆：SkeletonUtils.clone 后把全部部件重绑到同一副母骨架（单骨骼纹理、单 AnimationMixer 驱动全部换装件）
+// - 动作：Blender 动画层（待机/走/跑/闪/御剑/打坐/受击/倒地）+ actor-motions.js 程序化武打层按骨骼组 0.08s 交叉混合
+// - 挂点：程序化骨架上的武器/剑鞘/葫芦/剑匣/耳针等全部"世界对齐"转挂到骨骼插槽，战斗时武器严丝合缝握于 HandR 随骨骼挥砍
+import { THREE, gradTex, getGfxStyle } from "./gfx.js";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import * as SkeletonUtils from "three/examples/jsm/utils/SkeletonUtils.js";
+
+export const RIG_URL = "./models/rig-hero.glb";
+/** 首批接入真 3D 骨骼的外观（M4 再扩展到核心 NPC 与道侣） */
+export const RIG_KINDS = { hero: 1, hero_sect: 1 };
+
+const tpl = { state: "idle", gltf: null, rest: null, clips: null, waiters: [], error: "" };
+const stats = { loads: 0, attached: 0, live: 0, errors: 0 };
+export function rigStats() { return { ...stats, state: tpl.state, error: tpl.error }; }
+
+/** Android WebView 兼容的二进制读取（file:// 下 status 为 0） */
+export function xhrArrayBuffer(url) {
+  return new Promise((resolve, reject) => {
+    const x = new XMLHttpRequest();
+    x.open("GET", url, true);
+    x.responseType = "arraybuffer";
+    x.onload = () => {
+      if ((x.status === 200 || x.status === 0) && x.response && x.response.byteLength > 12) resolve(x.response);
+      else reject(new Error("GLB 读取失败 status=" + x.status));
+    };
+    x.onerror = () => reject(new Error("GLB 网络错误 " + url));
+    x.send();
+  });
+}
+
+/** 加载并解析母骨架模板（全局只解析一次） */
+export function loadRigTemplate() {
+  if (tpl.state === "ready") return Promise.resolve(tpl);
+  if (tpl.state === "loading") return new Promise((res, rej) => tpl.waiters.push([res, rej]));
+  tpl.state = "loading"; stats.loads++;
+  return new Promise((res, rej) => {
+    tpl.waiters.push([res, rej]);
+    xhrArrayBuffer(RIG_URL).then((buf) => new Promise((ok, bad) => new GLTFLoader().parse(buf, "", ok, bad))).then((gltf) => {
+      tpl.gltf = gltf;
+      tpl.clips = {};
+      for (const c of gltf.animations) {
+        // 只保留旋转与 Hips 位移轨道，剔除导出器附带的恒定缩放/位移，减少每帧插值量
+        c.tracks = c.tracks.filter((t) => t.name.endsWith(".quaternion") || t.name === "Hips.position");
+        tpl.clips[c.name] = c;
+      }
+      gltf.scene.updateMatrixWorld(true);
+      const rest = {};
+      gltf.scene.traverse((o) => {
+        if (o.isBone) rest[o.name] = { C: o.getWorldQuaternion(new THREE.Quaternion()), P: o.getWorldPosition(new THREE.Vector3()) };
+        if (o.isMesh) { o.geometry.userData.sharedGeo = true; }
+      });
+      tpl.rest = rest;
+      tpl.state = "ready";
+      for (const [ok] of tpl.waiters.splice(0)) ok(tpl);
+    }).catch((e) => {
+      tpl.state = "failed"; tpl.error = String(e && e.message || e); stats.errors++;
+      for (const [, bad] of tpl.waiters.splice(0)) bad(e);
+    });
+  });
+}
+
+/* ---------- 材质：多阶赛璐珞 Toon + 视线轮辋高光（Rim Light） ---------- */
+const RIM = { value: new THREE.Color(0xfff2d8) };
+function rigMat(color, role) {
+  const m = new THREE.MeshToonMaterial({ color, gradientMap: gradTex });
+  m.userData.rigOwned = true;
+  m.userData.role = role;
+  const rimK = role === "eye" || role === "mouth" || role === "white" ? 0.0 : role === "hair" ? 0.42 : 0.55;
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uRimColor = RIM;
+    sh.uniforms.uRimK = { value: rimK };
+    sh.fragmentShader = "uniform vec3 uRimColor; uniform float uRimK;\n" + sh.fragmentShader.replace("#include <opaque_fragment>",
+      `{ vec3 vd = isOrthographic ? vec3(0.0, 0.0, 1.0) : normalize(vViewPosition);
+         float rim = 1.0 - clamp(dot(normalize(normal), vd), 0.0, 1.0);
+         outgoingLight += uRimColor * smoothstep(0.58, 0.96, rim) * uRimK; }
+       #include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => "rig-rim-" + rimK;
+  return m;
+}
+
+const SKIN = 0xf3cfa8, INK = 0x1c1816, WHITE = 0xfbf7ee, GOLD = 0xcaa23a, BLUSH = 0xf2a08e;
+function darken(hex, k) { const c = new THREE.Color(hex); c.multiplyScalar(k); return c.getHex(); }
+/** 配色角色 → LOOKS 外观色（换装 = 部件切换 + 实时重着色） */
+export function roleColor(role, L) {
+  switch (role) {
+    case "skin": return L.skin || SKIN;
+    case "hair": return L.hair ?? 0x23201e;
+    case "robe": return L.robe ?? 0xf2f0ea;
+    case "robe2": return L.robe2 ?? 0x4a7fb5;
+    case "sash": return L.sash ?? 0x2f5f8f;
+    case "pants": case "pants_hi": return L.pants ?? darken(L.robe2 ?? 0x4a7fb5, 0.62);
+    case "boots": return L.boots ?? 0x2a2420;
+    case "inner": return L.inner ?? WHITE;
+    case "eye": return L.eyeCol ?? INK;
+    case "white": return 0xffffff;
+    case "gold": return L.trimGold ?? GOLD;
+    case "trim": return L.armorTrim ?? (L.armorKind === "royal" ? GOLD : 0x8c6a3a);
+    case "blush": return BLUSH;
+    case "mouth": return 0xb4504a;
+    case "ribbon": return L.ribbon ?? L.robe2 ?? 0x4a7fb5;
+    case "armor": return L.armor ?? 0x6f7780;
+    case "cape": return L.cape ?? 0x2f3a6a;
+    case "sole": return 0xf2ede0;
+    default: return 0xffffff;
+  }
+}
+
+/** 由外观推导 5 部位换装部件（M2/M3 起由 6 槽装备 meshKey 直接指定） */
+export function partsForLook(L) {
+  const long = L.skirt !== "mid" && L.skirt !== "none";
+  const a = L.meshA || (L.armor ? (long ? "P_a_long_armor" : "P_a_mid_armor") : (long ? (L.sleeve === "narrow" ? "P_a_long_armor" : "P_a_long_wide") : "P_a_mid_narrow"));
+  const parts = ["P_body_base", L.meshHair || "P_hair_bun", L.meshHead || "P_head_h_cloth", a, L.meshLegs || "P_legs_l_cloth", L.meshFeet || "P_feet_f_cloth"];
+  if (L.cape) parts.push(L.meshCape || "P_cape_default");
+  return { parts, long, armorless: !L.armor && L.sleeve === "narrow" && long };
+}
+
+/* ---------- 程序化关节 → 骨骼插槽（世界对齐帧）映射：pos 为 Three 模型空间关节枢轴 ---------- */
+const SOCKETS = {
+  pelvis: ["Hips", [0, 0.84, 0], 1],
+  chest: ["Chest", [0, 1.0, 0], 1],
+  head: ["Head", [0, 1.375, 0.004], 0.66],
+  armL: ["UpperArmL", [-0.168, 1.30, 0], 1], armR: ["UpperArmR", [0.168, 1.30, 0], 1],
+  foreL: ["ForearmL", [-0.174, 1.035, 0], 1], foreR: ["ForearmR", [0.174, 1.035, 0], 1],
+  legL: ["ThighL", [-0.088, 0.84, 0], 1], legR: ["ThighR", [0.088, 0.84, 0], 1],
+  shinL: ["ShinL", [-0.092, 0.46, 0.004], 1], shinR: ["ShinR", [0.092, 0.46, 0.004], 1],
+  cape: ["Cape1", [0, 1.31, -0.11], 1]
+};
+const HAND_SOCKET = { L: ["HandL", [-0.179, 0.752, 0.024]], R: ["HandR", [0.179, 0.752, 0.024]] };
+
+const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion(), _v = new THREE.Vector3();
+const _pw = new THREE.Quaternion();
+
+/** 为人形角色挂接真 3D 骨骼模型；模板未就绪时先保留 Q 版程序化身体，就绪后无缝替换 */
+export function attachRig3D(A, L, bodyMeshes) {
+  if (getGfxStyle() !== "hd") return null;
+  const rig = A.rig = { ready: false, A, L, bodyMeshes, disposed: false };
+  const go = () => { if (!rig.disposed && A.root) buildRig(rig); };
+  if (tpl.state === "ready") go();
+  else loadRigTemplate().then(go).catch(() => { /* 资产缺失：保留程序化身体兜底 */ });
+  return rig;
+}
+
+function buildRig(rig) {
+  const { A, L, bodyMeshes } = rig;
+  const root = SkeletonUtils.clone(tpl.gltf.scene);
+  root.name = "rig3d";
+  root.userData.isRig3D = true;
+  const bones = {};
+  root.traverse((o) => { if (o.isBone) bones[o.name] = o; });
+  // 部件收集：P_<槽位>_<ID>，多材质部件为 Group，子 SkinnedMesh 一材质一个
+  const parts = {};
+  root.traverse((o) => { if (/^P_[a-z]+_/.test(o.name) && !/_\d+$/.test(o.name)) parts[o.name] = o; });
+  const sel = partsForLook(L);
+  for (const k in parts) if (!sel.parts.includes(k)) { parts[k].removeFromParent(); delete parts[k]; }
+  // 统一母骨架：所有部件重绑到同一 Skeleton（单骨骼纹理 + 单次矩阵更新）
+  let master = null;
+  const mats = {};
+  const meshes = [];
+  root.traverse((o) => {
+    if (!o.isSkinnedMesh) return;
+    if (!master) master = o.skeleton;
+    else o.bind(master, o.bindMatrix);
+    const role = o.material.name || "robe";
+    if (role === "pants_hi" && sel.long) { o.visible = false; }
+    const m = mats[role] || (mats[role] = rigMat(roleColor(role, L), role));
+    m.side = role === "robe" || role === "cape" || role === "robe2" ? THREE.DoubleSide : THREE.FrontSide;
+    o.material = m;
+    o.frustumCulled = false;
+    o.castShadow = true; o.receiveShadow = false;
+    o.userData.sharedGeo = true;
+    o.userData.rigMesh = true;
+    o.userData.sil = role === "robe" || role === "skin" || role === "hair" || role === "armor" || role === "boots";
+    meshes.push(o);
+  });
+  rig.root = root; rig.bones = bones; rig.parts = parts; rig.mats = mats; rig.meshes = meshes; rig.skeleton = master;
+  // 骨骼静止世界朝向（模型空间），用于程序化姿态无损重定向：local = inv(parentWorld)·J·C
+  rig.C = {}; for (const n in bones) rig.C[n] = tpl.rest[n].C;
+  rig.order = []; // 自顶向下骨骼顺序
+  const visit = (b) => { rig.order.push(b); for (const c of b.children) if (c.isBone) visit(c); };
+  visit(bones.Root);
+  rig.mixer = new THREE.AnimationMixer(root);
+  rig.actions = {};
+  for (const n in tpl.clips) {
+    const act = rig.mixer.clipAction(tpl.clips[n]);
+    if (n === "Death" || n === "Hit") { act.setLoop(THREE.LoopOnce); act.clampWhenFinished = true; }
+    act.enabled = true; act.setEffectiveWeight(n === "Idle" ? 1 : 0); act.play();
+    rig.actions[n] = act;
+  }
+  rig.w = { Idle: 1 };
+  rig.wUp = 0; rig.wLow = 0; rig.wSpine = 0; rig.wHead = 0;
+  rig.prevX = null; rig.prevZ = null; rig.speed = 0; rig.deadPlayed = false; rig.hitT = 0;
+  rig.emi = new THREE.Color(0, 0, 0);
+
+  // 插槽：世界对齐（socket 世界朝向 = 程序化关节世界朝向）
+  root.updateMatrixWorld(true);
+  const mkSocket = (boneName, pos, scale = 1) => {
+    const b = bones[boneName];
+    const s = new THREE.Group();
+    s.name = "sock_" + boneName;
+    s.position.copy(b.worldToLocal(_v.set(pos[0], pos[1], pos[2])));
+    s.quaternion.copy(rig.C[boneName]).invert();
+    s.scale.setScalar(scale);
+    b.add(s);
+    return s;
+  };
+  rig.sockets = {};
+  const tracked = new Set(bodyMeshes);
+  const isBodyOnly = (o) => {
+    let any = false, foreign = false;
+    o.traverse((c) => { if (c.isMesh) { if (tracked.has(c)) any = true; else foreign = true; } });
+    return any && !foreign;
+  };
+  const procJoints = new Set();
+  for (const k in SOCKETS) if (A[k]) procJoints.add(A[k]);
+  const handL = A.handL || null, handR = A.handR || null;
+  // 双手：整个手部关节转挂到 HandL/HandR 插槽（武器、左手剑诀灵芒、副剑一并跟随）
+  for (const side of ["L", "R"]) {
+    const hand = side === "R" ? handR : handL;
+    if (!hand) continue;
+    const [bn, pos] = HAND_SOCKET[side];
+    const s = rig.sockets["hand" + side] = mkSocket(bn, pos);
+    s.add(hand); hand.position.set(0, 0, 0); hand.quaternion.identity();
+  }
+  // 其余关节：仅转挂"非身体"附件（剑鞘/刀鞘/葫芦/剑匣/耳针/拳铠前臂），身体体素原地隐藏
+  for (const k in SOCKETS) {
+    const j = A[k];
+    if (!j) continue;
+    const kids = j.children.slice();
+    let s = null;
+    for (const c of kids) {
+      if (procJoints.has(c) || c === handR || c === handL) continue;
+      if (c.isMesh && tracked.has(c)) continue;
+      if (!c.isMesh && isBodyOnly(c)) continue;
+      if (!c.isMesh && c.children.length === 0) continue;
+      if (!s) { const [bn, pos, sc] = SOCKETS[k]; s = rig.sockets[k] = mkSocket(bn, pos, sc); }
+      s.add(c);
+    }
+  }
+  // 5.5 头身英雄比例下的收纳挂点校准：Q 版宽腰/厚背体素的剑鞘、刀鞘、葫芦、剑匣贴回真 3D 腰背
+  const pel = rig.sockets.pelvis;
+  if (pel) for (const c of pel.children) { c.position.x *= 0.55; c.position.y += 0.06; c.position.z -= 0.01; }
+  const back = rig.sockets.chest;
+  if (back) for (const c of back.children) if (c.position.z < -0.12) c.position.z += 0.085;
+  for (const m of bodyMeshes) m.visible = false;
+  if (A.pixelSprite) A.pixelSprite.mesh.visible = false;
+  A.body.add(root);
+  root.position.y = 0.008; // 脚底离地 8mm，杜绝跑动蹬地时脚尖穿入地面被误判为遮挡剪影
+  rig.ready = true;
+  stats.attached++; stats.live++;
+}
+
+/** 释放：几何体由模板共享不销毁；材质交 disposeTree；母骨架骨骼纹理在此回收 */
+export function disposeRig(A) {
+  const rig = A && A.rig;
+  if (!rig || rig.disposed) return;
+  rig.disposed = true;
+  if (rig.ready) {
+    rig.mixer.stopAllAction();
+    rig.mixer.uncacheRoot(rig.root);
+    rig.skeleton?.dispose();
+    stats.live = Math.max(0, stats.live - 1);
+  }
+}
+
+const clamp01 = (v) => Math.max(0, Math.min(1, v));
+const approach = (cur, tgt, rate) => cur + (tgt - cur) * Math.min(1, rate);
+
+/** 每帧驱动：在 animateHumanoid 末尾调用（程序化关节已写入本帧姿态） */
+export function updateRig(A, st, dt) {
+  const rig = A.rig;
+  if (!rig || !rig.ready) return;
+  // 1) 实测水平速度（米/秒）驱动步频同步，杜绝滑步
+  const wp = A.root.position;
+  if (rig.prevX !== null && dt > 0) {
+    const v = Math.hypot(wp.x - rig.prevX, wp.z - rig.prevZ) / dt;
+    rig.speed = approach(rig.speed, v < 30 ? v : 0, dt * 10);
+  }
+  rig.prevX = wp.x; rig.prevZ = wp.z;
+  const sp = st.speed || 0;
+  const v = rig.speed > 0.05 ? rig.speed : sp * 5.3;
+  // 2) 动画层目标权重
+  const tgt = { Idle: 0, Walk: 0, Run: 0, Dash: 0, Fly: 0, Meditate: 0, Hit: 0, Death: 0 };
+  if (st.dead) {
+    tgt.Death = 1;
+    if (!rig.deadPlayed) { rig.actions.Death.reset().play(); rig.deadPlayed = true; }
+  } else {
+    rig.deadPlayed = false;
+    if (st.sit) tgt.Meditate = 1;
+    else if (st.fly) tgt.Fly = 1;
+    else if (st.dash) tgt.Dash = 1;
+    else if (sp > 0.04 && v > 0.15) {
+      const r = Math.max(0, Math.min(1, (v - 1.8) / 1.6));
+      tgt.Run = r; tgt.Walk = 1 - r;
+    } else tgt.Idle = 1;
+    if (st.hurt > 0 && !st.attack && !st.sit) {
+      if (rig.hitT <= 0) rig.actions.Hit.reset().play();
+      rig.hitT = 0.3;
+    }
+  }
+  if (rig.hitT > 0) { rig.hitT -= dt; tgt.Hit = 0.75; }
+  const rate = dt / 0.12;
+  let sum = 0;
+  for (const n in tgt) { rig.w[n] = approach(rig.w[n] || 0, tgt[n], rate); sum += rig.w[n]; }
+  for (const n in tgt) rig.actions[n].setEffectiveWeight(sum > 0 ? rig.w[n] / Math.max(1, sum) : (n === "Idle" ? 1 : 0));
+  rig.actions.Walk.timeScale = Math.max(0.6, Math.min(2.2, v / 1.45));
+  rig.actions.Run.timeScale = Math.max(0.8, Math.min(1.8, v / 3.9));
+  rig.mixer.update(dt);
+
+  // 3) 程序化武打层权重（上半身 / 下半身 / 脊柱 / 头）
+  const L = A.look;
+  const holding = !!(L.weapon && (!A.sheathable || A.drawn > 0.5)) && !st.sit && !st.dead;
+  const drawing = A.sheathable && A.drawn > 0 && A.drawn < 1 && !st.attack;
+  const act = !!(st.attack || st.cast || st.aim || drawing) && !st.dead && !st.sit;
+  const wUp = st.dead || st.sit ? 0 : act || holding ? 1 : st.talk ? 0.85 : 0;
+  const wLow = act && !st.fly ? (st.attack ? 1 : 0.35) : 0;
+  const wSpine = act ? 1 : holding && sp < 0.1 ? 0.4 : 0;
+  const wHead = act || st.talk || st.look ? 1 : 0;
+  const blendRate = dt / 0.08;
+  rig.wUp = approach(rig.wUp, wUp, blendRate); rig.wLow = approach(rig.wLow, wLow, blendRate);
+  rig.wSpine = approach(rig.wSpine, wSpine, blendRate); rig.wHead = approach(rig.wHead, wHead, blendRate);
+  if (rig.wUp + rig.wLow + rig.wSpine + rig.wHead > 0.002) applyProcedural(rig, A);
+
+  // 4) 受击白闪同步（程序化身体共用 A.mat.emissive）
+  const e = A.mat.emissive;
+  if (!rig.emi.equals(e)) { rig.emi.copy(e); for (const k in rig.mats) rig.mats[k].emissive.copy(e); }
+}
+
+const GROUP = {
+  Hips: "low", Spine: "spine", Chest: "spine", Neck: "head", Head: "head", HairRoot: null,
+  ShoulderL: "up", UpperArmL: "up", ForearmL: "up", HandL: "up", WeaponSocketL: null,
+  ShoulderR: "up", UpperArmR: "up", ForearmR: "up", HandR: "up", WeaponSocketR: null,
+  ThighL: "low", ShinL: "low", FootL: "low", ToeL: "low", ThighR: "low", ShinR: "low", FootR: "low", ToeR: "low",
+  Cape1: null, Cape2: null, BackSocket: null, WaistSocketL: null, WaistSocketR: null, Root: null
+};
+const _J = {};
+function procWorld(A) {
+  const qP = A.pelvis.quaternion, qC = A.chest.quaternion;
+  const J = _J;
+  const set = (n, q) => (J[n] || (J[n] = new THREE.Quaternion())).copy(q);
+  set("Hips", qP);
+  set("Spine", _q.copy(qP).slerp(qC, 0.5));
+  set("Chest", qC);
+  _q2.copy(qC).multiply(A.head.quaternion);
+  set("Neck", _q.copy(qC).slerp(_q2, 0.4));
+  set("Head", _q2);
+  for (const s of ["L", "R"]) {
+    set("Shoulder" + s, qC);
+    _q.copy(qC).multiply(A["arm" + s].quaternion);
+    set("UpperArm" + s, _q);
+    _q.multiply(A["fore" + s].quaternion);
+    set("Forearm" + s, _q); set("Hand" + s, _q);
+    _q.copy(qP).multiply(A["leg" + s].quaternion);
+    set("Thigh" + s, _q);
+    _q.multiply(A["shin" + s].quaternion);
+    set("Shin" + s, _q);
+    _q3.copy(_q).slerp(qP, 0.65);
+    set("Foot" + s, _q3); set("Toe" + s, _q3);
+  }
+  return J;
+}
+
+function applyProcedural(rig, A) {
+  const J = procWorld(A);
+  const W = { up: rig.wUp, low: rig.wLow, spine: rig.wSpine, head: rig.wHead };
+  const world = rig._world || (rig._world = new Map());
+  // rig.root 位于 A.body 之下且自身无旋转：父级世界朝向只取骨架节点相对 rig.root 的朝向
+  const base = rig._base || (rig._base = new THREE.Quaternion());
+  base.identity();
+  let p = rig.bones.Root.parent;
+  const chain = [];
+  while (p && p !== rig.root) { chain.push(p); p = p.parent; }
+  for (let i = chain.length - 1; i >= 0; i--) base.multiply(chain[i].quaternion);
+  for (const b of rig.order) {
+    const parentW = b.parent && b.parent.isBone ? world.get(b.parent) : base;
+    const g = GROUP[b.name];
+    const w = g ? W[g] : 0;
+    if (w > 0.001 && J[b.name]) {
+      // procLocal = inv(parentW) · J · C
+      _q.copy(parentW).invert().multiply(J[b.name]).multiply(rig.C[b.name]);
+      if (w >= 0.999) b.quaternion.copy(_q); else b.quaternion.slerp(_q, w);
+    }
+    const qw = world.get(b) || new THREE.Quaternion();
+    qw.copy(parentW).multiply(b.quaternion);
+    world.set(b, qw);
+  }
+}

@@ -6,6 +6,15 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 export const LAYER_FX = 1;               // 特效层：不参与法线描边
 export const CAM_YAW = 0.3, CAM_PITCH = 0.7;
 
+/* ---------- v2.0 画面风格：hd = 高清 3D 卡通（默认，真 3D 骨骼角色 + 原生分辨率 + 轮辋高光）/ pixel = 复古像素（低分辨率 + 2.5D 像素精灵） ---------- */
+const STYLE_KEY = "jt3d.gfx.style";
+export function getGfxStyle() {
+  try { return localStorage.getItem(STYLE_KEY) === "pixel" ? "pixel" : "hd"; } catch { return "hd"; }
+}
+export function setGfxStyle(s) {
+  try { localStorage.setItem(STYLE_KEY, s === "pixel" ? "pixel" : "hd"); } catch {}
+}
+
 /* ---------- 色阶渐变（元气骑士风：冷青暗部 + 暖阳明亮高光） ---------- */
 export const gradTex = (() => {
   // 4 阶卡通色阶：暗部偏清透冷青紫，告别脏灰黑；亮部微暖白提升明快感
@@ -32,8 +41,10 @@ export function registerPixelHooks(hooks) {
 export function disposeTree(root, ownGeo = true) {
   if (!root) return;
   root.removeFromParent();
-  const geometries = new Set(), materials = new Set();
+  const geometries = new Set(), materials = new Set(), skeletons = new Set();
   function collect(o, own) {
+    // 真 3D 骨骼角色：母骨架骨骼纹理随角色回收（几何体由 GLB 模板共享不销毁）
+    if (o.isSkinnedMesh && o.skeleton && !o.userData.sharedSkeleton) skeletons.add(o.skeleton);
     const local = own && !o.userData.sharedGeo;
     if (local && o.geometry && !o.geometry.userData.sharedGeo) geometries.add(o.geometry);
     if (o.material && !o.userData.sharedMat) {
@@ -48,6 +59,7 @@ export function disposeTree(root, ownGeo = true) {
   collect(root, ownGeo);
   for (const g of geometries) g.dispose();
   for (const m of materials) if (m && m !== vcMat && !m.userData.sharedMat) m.dispose();
+  for (const s of skeletons) s.dispose();
 }
 export function makeActorMat() { return new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: gradTex }); }
 export function glowMat(color, opacity = 1) {
@@ -150,15 +162,15 @@ export class Gfx {
         res: { value: new THREE.Vector4() }, sub: { value: this.sub }, scl: { value: new THREE.Vector2(1, 1) },
         air: { value: new THREE.Vector4(0,0,0,0) },
         normalEdge: { value: 0.045 }, depthEdge: { value: 0.72 },
-        tint: { value: new THREE.Vector3(1, 1, 1) }, fade: { value: 0 }, vig: { value: 0.14 }
+        tint: { value: new THREE.Vector3(1, 1, 1) }, fade: { value: 0 }, vig: { value: 0.14 }, ew: { value: 1 }
       },
       vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
       fragmentShader: `
         uniform sampler2D tDiffuse, tDepth, tNormal; uniform vec4 res; uniform vec2 sub, scl;
         uniform vec4 air;
-        uniform float normalEdge, depthEdge, fade, vig; uniform vec3 tint; varying vec2 vUv;
-        float getDepth(vec2 uv, int x, int y){ return texture2D(tDepth, uv + vec2(x, y) * res.zw).r; }
-        vec3 getNormal(vec2 uv, int x, int y){ return texture2D(tNormal, uv + vec2(x, y) * res.zw).rgb * 2.0 - 1.0; }
+        uniform float normalEdge, depthEdge, fade, vig, ew; uniform vec3 tint; varying vec2 vUv;
+        float getDepth(vec2 uv, int x, int y){ return texture2D(tDepth, uv + vec2(x, y) * res.zw * ew).r; }
+        vec3 getNormal(vec2 uv, int x, int y){ return texture2D(tNormal, uv + vec2(x, y) * res.zw * ew).rgb * 2.0 - 1.0; }
         float depthEdgeIndicator(vec2 uv, float depth){
           float diff = 0.0;
           diff += clamp(getDepth(uv, 1, 0) - depth, 0.0, 1.0);
@@ -219,6 +231,11 @@ export class Gfx {
     let low = false;
     try { low = localStorage.getItem("jt3d.terrain.quality") === "low"; } catch {}
     const shortSide = Math.min(w, h);
+    if (getGfxStyle() === "hd") {
+      // 高清 3D：按设备像素渲染（上限 2x），流畅档回落到 CSS 像素，保证小米 14 横屏稳 60fps
+      const dpr = Math.min(devicePixelRatio || 1, 2);
+      return low ? 1 : Math.max(0.5, 1 / dpr);
+    }
     if (low) return Math.max(2, Math.round(shortSide / 205));
     const raw = shortSide / 256;
     return Math.max(1.25, Math.round(raw * 2) / 2);
@@ -246,6 +263,9 @@ export class Gfx {
     u.tDiffuse.value = this.rtColor.texture; u.tDepth.value = this.rtColor.depthTexture; u.tNormal.value = this.rtNormal.texture;
     u.res.value.set(rw, rh, 1 / rw, 1 / rh);
     u.scl.value.set(w / px / rw, h / px / rh);
+    // 高清档描边按 CSS 像素宽度采样，避免超采样后墨线过细发虚
+    u.ew.value = Math.max(1, Math.round(1 / px));
+    this.style = getGfxStyle();
     this.w = w; this.h = h; this.portrait = h > w;
     this._frustum();
   }

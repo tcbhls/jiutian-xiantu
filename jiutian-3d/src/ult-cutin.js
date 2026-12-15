@@ -3,6 +3,7 @@ import { ZIWEI_LINES } from "./ziwei-lines.js";
 import { portraitUrl } from "./portrait.js";
 import { createArcHud } from "./combat-hud.js";
 import { createFoliage } from "./world-foliage.js";
+import { getGfxStyle, setGfxStyle } from "./gfx.js";
 
 // assets/cutin/ 构建期内联登记可用短片；优先匹配精确片名，再按招牌必杀别名与道侣通用合击背景回退。
 const CLIPS = typeof __CUTIN_CLIPS__ === "undefined" ? {} : __CUTIN_CLIPS__;
@@ -254,6 +255,14 @@ export function createCutin(G) {
     try { localStorage.setItem(MODE, mode); } catch {}
   }
 
+  // 画面风格切换：即时重建分辨率与主角模型；地图 NPC 在下次进图时按新风格生成
+  function switchStyle(next) {
+    if (getGfxStyle() === next) return;
+    setGfxStyle(next);
+    G.gfx.resize();
+    G.refreshHeroLook?.();
+    G.ui.toast(next === "hd" ? "已切换为高清 3D 画面" : "已切换为复古像素画面");
+  }
   function settings(acts, reopen) {
     const select = (text, selected, fn, tip = "") => {
       const n = acts.push(() => { fn(); reopen(); }) - 1;
@@ -261,12 +270,16 @@ export function createCutin(G) {
         (tip ? ' title="' + tip + '"' : '') + ' aria-pressed="' + selected + '">' + text + '</button>';
     };
     const choices = Object.entries(OPTIONS).map(([k, n]) => select(n, mode === k, () => setMode(k)));
-    const fm = field.mode();
+    const fm = field.mode(), gs = getGfxStyle();
     return '<p><b>必杀特写</b> · 点击画面可跳过</p><div class="row">' + choices.join("") + '</div>' +
       '<div class="li"><div><b>地被画质</b><br><small>精致 1200 株 · 流畅 400 株 · 关闭</small></div><div>' +
       select("精致", fm === "high", () => field.quality("high"), "精致 (1200株)") +
       select("流畅", fm === "low", () => field.quality("low"), "流畅 (400株)") +
       select("关闭", fm === "off", () => field.quality("off"), "关闭风吹草海") +
+      '</div></div>' +
+      '<div class="li"><div><b>画面风格</b><br><small>高清 3D 骨骼换装 · 复古像素精灵</small></div><div>' +
+      select("高清3D", gs === "hd", () => switchStyle("hd"), "类王者荣耀高清 3D 卡通渲染（默认）") +
+      select("复古像素", gs === "pixel", () => switchStyle("pixel"), "低分辨率像素描边 + 2.5D 像素精灵") +
       '</div></div>';
   }
 
