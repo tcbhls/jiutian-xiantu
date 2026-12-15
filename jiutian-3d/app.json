@@ -3,11 +3,12 @@
   "packageName": "com.jiutian.xiantu3d",
   "versionName": "1.1.1",
   "versionCode": 111,
-  "otaVersion": "1.1.1-ota.2",
+  "otaVersion": "1.1.1-ota.3",
   "minNativeCode": 111,
   "minSdk": 24,
   "targetSdk": 34,
   "changelog": [
+    "补充NPC冒泡闲聊词典并精炼横屏任务短句",
     "修复小米14横屏UI挤压重叠并升级触控交互与布局门禁",
     "适配手机双向横屏全面屏沉浸游玩（隐藏系统导航栏并兼容刘海屏）。",
     "重构紫微斗数三方四正算命星盘界面，排版更清晰、触控更顺手。",
