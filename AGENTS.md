@@ -44,3 +44,6 @@
 3. **安全与仓库整洁红线**：
    - **严禁提交** `*.keystore` / `*.jks` 签名私钥、`.env*` 密钥、`.toolchain/` 编译工具链、`node_modules/`、`backups/` 及 `*.apk` 二进制大包。
    - 单模块源码保持精炼模块化（建议单文件 `< 800 行`），全中文注释，修改前端代码后务必跑 `node jiutian-3d/build.mjs` 确保零报错构建。
+4. **手机端双轨自动发版纪律**：
+   - **纯前端/剧情/美术改动**：直接推 `main` 即可触发 `.github/workflows/auto-ota.yml` 自动递增 `otaVersion`、更新 Release OTA 包与 `jiutian-3d/version.json`（手机 5 秒无感热更）；勿手工篡改 `jiutian-3d/version.json`。
+   - **Android 原生壳改动（`jiutian-3d/android/**`）**：须同步递增 `app.json` 的 `versionName`、`versionCode`、`minNativeCode`，并在本机运行 `node scripts/publish-release.mjs` 编译同签名 APK 并上传 GitHub Release（手机端将自动弹出应用内下载覆盖安装）。

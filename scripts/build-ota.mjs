@@ -72,6 +72,17 @@ export function buildOta(root=game) {
   const tag="v"+versionName, file="jiutian-3d-ota-"+tag+".zip", apk="jiutian-3d-"+tag+".apk";
   const base="https://github.com/tcbhls/jiutian-xiantu/releases/download/"+tag+"/";
   const mb=n=>+(n/1048576).toFixed(2);
+  // 若本地无新编 APK（如云端纯 OTA 流水线），沿用仓库已发布清单中同版本的 apkSizeMb
+  let apkSizeMb=fs.existsSync(path.join(dir,apk))?mb(fs.statSync(path.join(dir,apk)).size):null;
+  if (apkSizeMb===null) {
+    const trackedPath=path.join(root,"version.json");
+    if (fs.existsSync(trackedPath)) {
+      try {
+        const prev=JSON.parse(fs.readFileSync(trackedPath,"utf8"));
+        if (prev?.versionName===versionName && Number.isFinite(prev.apkSizeMb)) apkSizeMb=prev.apkSizeMb;
+      } catch {}
+    }
+  }
   const meta={
     versionName,versionCode,otaVersion,minNativeCode,force:app.force===true,
     changelog:app.changelog||[
@@ -81,15 +92,20 @@ export function buildOta(root=game) {
     ],
     otaZipUrl:base+file,otaSha256:createHash("sha256").update(bundle).digest("hex"),otaSizeMb:mb(bundle.length),
     apkUrl:base+apk,
-    apkSizeMb:fs.existsSync(path.join(dir,apk))?mb(fs.statSync(path.join(dir,apk)).size):null
+    apkSizeMb
   };
   fs.writeFileSync(path.join(dir,file),bundle);
-  fs.writeFileSync(path.join(dir,"version.json"),JSON.stringify(meta,null,2)+"\n");
-  return {file:path.join(dir,file),meta};
+  const jsonText=JSON.stringify(meta,null,2)+"\n";
+  fs.writeFileSync(path.join(dir,"version.json"),jsonText);
+  return {file:path.join(dir,file),meta,jsonText};
 }
 
 if (process.argv[1] && path.resolve(process.argv[1])===cli) {
   if (!process.argv.includes("--no-build")) execFileSync(process.execPath,[path.join(game,"build.mjs")],{stdio:"inherit"});
-  const {file,meta}=buildOta();
+  const {file,meta,jsonText}=buildOta();
+  if (process.argv.includes("--sync-manifest")) {
+    fs.writeFileSync(path.join(game,"version.json"),jsonText);
+    console.log("✓ 已同步清单至 jiutian-3d/version.json");
+  }
   console.log("✓ "+file+" ("+meta.otaSizeMb+" MiB)\n✓ dist/version.json · SHA-256 "+meta.otaSha256);
 }

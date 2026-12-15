@@ -1,0 +1,87 @@
+name: 自动发布手机 OTA 热更新
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "jiutian-3d/src/**"
+      - "jiutian-3d/assets/**"
+      - "jiutian-3d/build.mjs"
+      - "jiutian-3d/app.json"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: auto-ota-main
+  cancel-in-progress: false
+
+jobs:
+  publish-ota:
+    runs-on: ubuntu-latest
+    if: "!contains(github.event.head_commit.message, '[skip ci]') && !contains(github.event.head_commit.message, '[skip ota]')"
+    steps:
+      - name: 拉取代码仓库
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: 检查是否包含 Android 原生层改动
+        id: guard
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "push" ] && [ -n "${{ github.event.before }}" ] && [ "${{ github.event.before }}" != "0000000000000000000000000000000000000000" ]; then
+            if git diff --name-only "${{ github.event.before }}" "${{ github.sha }}" | grep -q '^jiutian-3d/android/'; then
+              echo "native_changed=true" >> "$GITHUB_OUTPUT"
+              echo "检测到本次提交包含 Android 原生层代码改动，云端无法代签 APK；跳过纯 OTA，请在本地运行 node scripts/publish-release.mjs 发布完整新版。" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+          fi
+          echo "native_changed=false" >> "$GITHUB_OUTPUT"
+
+      - name: 准备 Node.js 20 环境
+        if: steps.guard.outputs.native_changed != 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: "jiutian-3d/package-lock.json"
+
+      - name: 安装前端构建依赖
+        if: steps.guard.outputs.native_changed != 'true'
+        working-directory: jiutian-3d
+        run: npm ci --no-audit --no-fund
+
+      - name: 自动递增 OTA 版本号与更新日志
+        id: bump
+        if: steps.guard.outputs.native_changed != 'true'
+        run: node scripts/bump-ota.mjs
+
+      - name: 编译前端、打包 OTA 并执行校验门禁
+        if: steps.guard.outputs.native_changed != 'true' && steps.bump.outputs.skip != 'true'
+        run: |
+          node jiutian-3d/build.mjs
+          node scripts/build-ota.mjs --no-build --sync-manifest
+          node jiutian-3d/tools/test-ziwei.mjs
+          node jiutian-3d/tools/test-ota.mjs
+
+      - name: 上传 OTA 热更包与 version.json 至 GitHub Release
+        if: steps.guard.outputs.native_changed != 'true' && steps.bump.outputs.skip != 'true'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/publish-release.mjs --ota-only --skip-build
+
+      - name: 回写最新版本号与 version.json 到 main 分支
+        if: steps.guard.outputs.native_changed != 'true' && steps.bump.outputs.skip != 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add jiutian-3d/app.json jiutian-3d/version.json
+          if ! git diff --cached --quiet; then
+            git commit -m "ci: 自动发布热更 ${{ steps.bump.outputs.ota_version }} [skip ci]"
+            git pull --rebase origin main
+            git push origin HEAD:main
+          fi
+          echo "### ✅ 手机 OTA 热更已自动发布：\`${{ steps.bump.outputs.ota_version }}\`" >> "$GITHUB_STEP_SUMMARY"
