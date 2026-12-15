@@ -62,11 +62,11 @@ export const LIKES1 = { lsn: "g", zdc: "go", wxz: "g", swl: "h", han: "o", zzs: 
 /* ---------- 任务 ---------- */
 export const QUESTS2 = {
   c2m1: { n: "入山门", ch: 2, steps: [
-    { d: "从青云镇北墙的北山道上山，向守山弟子出示玉牌", at: () => [1.55, 12.4], map: "sect" },
+    { d: "经镇北山道上山，向守山弟子验玉牌", at: () => [1.55, 12.4], map: "sect" },
     { d: "去外门大殿拜见戒律长老严正清", at: () => [2.4, -22.4], map: "sect" }
   ] },
   c2m2: { n: "内门考核", ch: 2, steps: [
-    { d: (S) => `积累宗门贡献至 150（${st(S)}/150）——大殿前有任务榜`, at: () => [2.4, -22.4], map: "sect", done: (S) => st(S) >= 150 },
+    { d: (S) => `赴大殿前接榜攒贡献（${st(S)}/150）`, at: () => [2.4, -22.4], map: "sect", done: (S) => st(S) >= 150 },
     { d: "去试炼林击败内门试炼傀儡", at: () => [F.x, F.z - 6.5], map: "sect", done: (S) => S.flags.ironDead },
     { d: "回外门大殿向严正清复命", at: () => [2.4, -22.4], map: "sect" }
   ] },
@@ -76,12 +76,12 @@ export const QUESTS2 = {
   ] },
   c2m4: { n: "血祭青云", ch: 2, steps: [
     { d: "顾青禾师姐有事相托", at: () => [6.4, -2.6], map: "sect" },
-    { d: "入夜后穿过大殿东侧的后山结界，查探剑冢（在蒲团打坐可加速时辰）", at: () => [SECT.BARRIER.x, SECT.BARRIER.z], map: "sect", done: (S) => S.flags.tombSeen },
+    { d: "入夜穿大殿东结界探剑冢（打坐可过夜）", at: () => [SECT.BARRIER.x, SECT.BARRIER.z], map: "sect", done: (S) => S.flags.tombSeen },
     { d: "击败剑冢里的沈墨", at: () => [T.x, T.z], map: "sect", done: (S) => S.flags.smDead },
     { d: "回问剑台向清虚真人禀报", at: () => [4.2, -12.2], map: "sect" }
   ] },
   s2: { n: "葛老的药圃", side: 1, ch: 2, onStart: (S) => { S.flags.ratBase = S.count.rat || 0; }, steps: [
-    { d: (S) => `驱除药圃灵鼠（${Math.min(6, (S.count.rat || 0) - (S.flags.ratBase || 0))}/6），带回赤阳草 3 株`, at: () => [18, 4], map: "sect", done: (S) => (S.count.rat || 0) - (S.flags.ratBase || 0) >= 6 && (S.bag.redherb || 0) >= 3 },
+    { d: (S) => `赴东药圃驱灵鼠（${Math.min(6, (S.count.rat || 0) - (S.flags.ratBase || 0))}/6），采赤阳草×3`, at: () => [18, 4], map: "sect", done: (S) => (S.count.rat || 0) - (S.flags.ratBase || 0) >= 6 && (S.bag.redherb || 0) >= 3 },
     { d: "把赤阳草交给葛老", at: () => [13.9, 1.8], map: "sect" }
   ] },
   s3: { n: "遗落的剑穗", side: 1, ch: 2, steps: [

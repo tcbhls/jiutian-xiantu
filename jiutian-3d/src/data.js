@@ -84,7 +84,7 @@ export const QUESTS = {
     { d: "向城门的守卫赵大川报到", at: () => [-3.4, 11.6] }
   ] },
   m2: { n: "南坡狼患", steps: [
-    { d: (S) => `出城向西南，清剿草甸上的野狼（${Math.min(4, S.count.wolf || 0)}/4）`, at: () => [-15, 28], done: (S) => (S.count.wolf || 0) >= 4 },
+    { d: (S) => `出南门赴西南草甸清剿野狼（${Math.min(4, S.count.wolf || 0)}/4）`, at: () => [-15, 28], done: (S) => (S.count.wolf || 0) >= 4 },
     { d: "回城门向赵大川复命", at: () => [-3.4, 11.6] }
   ] },
   m3: { n: "引气入体", steps: [
@@ -92,7 +92,7 @@ export const QUESTS = {
     { d: "灵台上似乎有人——与她说话", at: () => [ALTAR.x - 1.1, ALTAR.z + 2.0] }
   ] },
   m4: { n: "南坡劫修", steps: [
-    { d: "过溪上木桥，闯入南坡营地，击败劫修首领厉坤", at: () => [CAMP.x, CAMP.z], done: (S) => S.flags.bossDead },
+    { d: "过南溪木桥闯营地，击败劫修首领厉坤", at: () => [CAMP.x, CAMP.z], done: (S) => S.flags.bossDead },
     { d: "回城门向赵大川报信", at: () => [-3.4, 11.6] }
   ] },
   s1: { n: "三娘的青灵草", side: 1, steps: [

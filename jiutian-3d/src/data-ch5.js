@@ -11,24 +11,24 @@ const west=(point,d)=>step("moyuan",point,d);
 export const QUESTS5 = {
   c5m1:{n:"魔渊问债 · 琉璃焦土",ch:5,steps:[
     step("town",[1.6,-5.2],"带厉沧调兵血符到青云镇醉仙楼，找柳三娘"),
-    west(M.saint,"远行至血煞魔渊，在断魂关与红衣银面的祝绯烟交涉"),
+    west(M.saint,"远行至血煞魔渊，在断魂关与祝绯烟交涉"),
     west(M.bones,"过西侧石梁，在柳氏旧阵堂收殓柳衡遗骨"),
     west(M.echo,"沿西岸北行，在残阵前唤回三十年前的留影")
   ]},
   c5m2:{n:"阵堂遗恨 · 三十年一诺",ch:5,steps:[
-    west(M.duel,"在屠阵台迎战厉沧；习得天机困龙阵可生擒。黄沙鬼市或沈砚秋处可习"),
-    step("town",COURT,"随血符回青云镇，到醉仙楼西侧后院交还遗骨、了结旧债")
+    west(M.duel,"赴屠阵台迎战厉沧（习天机困龙阵可生擒）"),
+    step("town",COURT,"回青云镇醉仙楼西院，交还遗骨了结旧债")
   ]},
   c5m3:{n:"血祭青云 · 倒悬七十二峰",ch:5,steps:[
-    west(M.altar,"重返魔渊，沿中央石脊北上登血雾祭坛，查探母阵"),
-    west(M.core,s=>"深入北端母阵眼夺回阵枢。已断副阵 "+s.flags.c5Eyes+"/3"+(s.flags.c5Pact?"":"，可先找祝绯烟联手"))
+    west(M.altar,"重返魔渊北登血雾祭坛，查探倒悬母阵"),
+    west(M.core,s=>s.flags.c5Pact?"赴北端母阵眼夺阵枢（已断副阵"+s.flags.c5Eyes+"/3）":"赴北端母阵眼夺阵枢（可找祝绯烟联手）")
   ]},
   c5m4:{n:"青云七十二峰 · 护山之战",ch:5,steps:[
-    step("sect",[1.55,12.4],"晋入化神，回青云山门与陆小川会合，擂鼓迎战血影魔君")
+    step("sect",[1.55,12.4],"晋入化神回青云山门，与陆小川迎战魔君")
   ]},
   sq_bloodseal:{n:"绯烟血莲 · 三煞断脉",ch:5,side:1,steps:[
-    west(M.saint,"与断魂关祝绯烟结盟，截断血祭副阵，削弱攻山魔军"),
-    ...M.seals.map((p,i)=>west(p,s=>"魔渊东侧 · 破"+["引魂","聚煞","燃血"][i]+"副阵（"+s.flags.c5Eyes+"/3，三处顺序不限）"))
+    west(M.saint,"在断魂关与祝绯烟结盟，共断血祭副阵"),
+    ...M.seals.map((p,i)=>west(p,s=>"赴魔渊东侧破"+["引魂","聚煞","燃血"][i]+"副阵（"+s.flags.c5Eyes+"/3）"))
   ]}
 };
 
