@@ -2,6 +2,7 @@
 // 对外只导出 townMap（地图描述）与少量坐标常量；通用的移动碰撞在 world.js。
 import { THREE, VB, vcMat, glowMat, LAYER_FX } from "./gfx.js";
 import { useEnv, rng, hash, lerp, clamp, sstep, vnoise, C, roof, house, lanternPost, hangLantern, stall, barrel, crate, jar, wallSeg, pine, broad, bamboo, rock, tuft, flower } from "./kit.js";
+import { getTerrainPixelMat, createPixelWaterMat } from "./pixel-tiles.js";
 export { rng };
 
 /* ---------- 地图要素 ---------- */
@@ -96,7 +97,7 @@ function buildTerrain() {
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.BufferAttribute(col, 3));
   g.computeVertexNormals();
-  const m = new THREE.Mesh(g, vcMat); m.receiveShadow = true; m.castShadow = false;
+  const m = new THREE.Mesh(g, getTerrainPixelMat()); m.receiveShadow = true; m.castShadow = false;
   return m;
 }
 
@@ -517,16 +518,7 @@ export function buildWorld(scene) {
     W.fall = [BOUNDS.x1 - 1.3, WATER_Y, streamZ(BOUNDS.x1 - 1.3)];
     for (let i = 0; i <= seg; i++) { const x = lerp(BOUNDS.x0 - 9, BOUNDS.x1 - 1.3, i / seg), z = streamZ(x); pos.push(x, WATER_Y, z - 2.3, x, WATER_Y, z + 2.3); if (i < seg) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); } }
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
-    const mat = new THREE.ShaderMaterial({
-      uniforms: { t: { value: 0 } }, transparent: true, depthWrite: false,
-      vertexShader: "varying vec3 wp; void main(){ vec4 w = modelMatrix * vec4(position,1.0); wp = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }",
-      fragmentShader: `uniform float t; varying vec3 wp;
-        float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
-        void main(){ vec2 p = floor(vec2(wp.x * 3.0 - t * 2.2, wp.z * 3.0)); float n = h(p);
-          vec3 c = mix(vec3(0.16,0.42,0.56), vec3(0.24,0.56,0.66), step(0.5, n));
-          float sp = step(0.93, h(floor(vec2(wp.x * 2.0 - t * 3.0, wp.z * 5.0)))); c = mix(c, vec3(0.82,0.95,1.0), sp);
-          gl_FragColor = vec4(c, 0.86); }`
-    });
+    const mat = createPixelWaterMat("stream");
     const water = new THREE.Mesh(g, mat); water.layers.set(LAYER_FX); scene.add(water);
     W.anim.push((t) => { mat.uniforms.t.value = t; });
   }

@@ -253,6 +253,8 @@ export function createFoliage(G) {
     else mode = value ? "high" : "low";
     applyDensity();
     try { localStorage.setItem(PREF, mode); } catch {}
+    // 切换地被/流畅档时同步刷新渲染器内部像素密度，确保低配机流畅 60fps
+    G.gfx?.refreshPixelDensity?.();
   }
 
   function update(dt) {

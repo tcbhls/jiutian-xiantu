@@ -6,14 +6,28 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 export const LAYER_FX = 1;               // 特效层：不参与法线描边
 export const CAM_YAW = 0.3, CAM_PITCH = 0.7;
 
-/* ---------- 色阶渐变（卡通分色） ---------- */
-const gradTex = (() => {
-  const d = new Uint8Array([70, 70, 70, 255, 130, 130, 130, 255, 200, 200, 200, 255, 255, 255, 255, 255]);
+/* ---------- 色阶渐变（元气骑士风：冷青暗部 + 暖阳明亮高光） ---------- */
+export const gradTex = (() => {
+  // 4 阶卡通色阶：暗部偏清透冷青紫，告别脏灰黑；亮部微暖白提升明快感
+  const d = new Uint8Array([
+    104, 112, 144, 255,
+    166, 172, 194, 255,
+    220, 222, 226, 255,
+    255, 253, 244, 255
+  ]);
   const t = new THREE.DataTexture(d, 4, 1, THREE.RGBAFormat);
   t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true;
   return t;
 })();
 export const vcMat = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: gradTex });
+vcMat.userData.sharedMat = true;
+
+// 像素质感材质与树冠/树荫合批挂钩（由 pixel-tiles.js 启动时注册，避免循环依赖）
+const _pixelHooks = { propMat: null, attachExtras: null };
+export function registerPixelHooks(hooks) {
+  if (hooks.propMat) _pixelHooks.propMat = hooks.propMat;
+  if (hooks.attachExtras) _pixelHooks.attachExtras = hooks.attachExtras;
+}
 // 销毁独占的场景树。轮廓与实体共用几何；全局渐变、缓存几何和贴图由资源池持有。
 export function disposeTree(root, ownGeo = true) {
   if (!root) return;
@@ -43,7 +57,7 @@ export function glowMat(color, opacity = 1) {
 /* ---------- 体素式建模器：把一堆带颜色的方块 / 柱 / 锥合并成一个网格 ---------- */
 const _c = new THREE.Color(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _s = new THREE.Vector3(1, 1, 1), _p = new THREE.Vector3();
 export class VB {
-  constructor() { this.g = []; }
+  constructor() { this.g = []; this.extras = []; }
   _push(geo, x, y, z, color, rx = 0, ry = 0, rz = 0) {
     if (rx || ry || rz) { _e.set(rx, ry, rz); _q.setFromEuler(_e); } else _q.identity();
     _m.compose(_p.set(x, y, z), _q, _s.set(1, 1, 1));
@@ -63,16 +77,48 @@ export class VB {
   cyl(x, y, z, rt, rb, h, color, seg = 6, rx = 0, ry = 0, rz = 0) { return this._push(new THREE.CylinderGeometry(rt, rb, h, seg), x, y, z, color, rx, ry, rz); }
   cone(x, y, z, r, h, color, seg = 6, ry = 0) { return this._push(new THREE.ConeGeometry(r, h, seg), x, y, z, color, 0, ry, 0); }
   blob(x, y, z, r, color, sy = 1, detail = 0) { const g = new THREE.IcosahedronGeometry(r, detail); g.scale(1, sy, 1); return this._push(g, x, y, z, color); }
+  /** 登记手绘圆润像素树冠卡面（构建 mesh 时统一合批为 1 DrawCall） */
+  addCrown(x, y, z, r, kind = "broad", tint = 0xffffff, sy = 0.92, flip = false) {
+    this.extras.push({ type: "crown", x, y, z, r, kind, tint, sy, flip });
+    return this;
+  }
+  /** 登记柔和地面椭圆树荫/物件接触影（构建 mesh 时统一合批为 1 DrawCall） */
+  addShadow(x, y, z, rx, rz, opacity = 0.34) {
+    this.extras.push({ type: "shadow", x, y, z, rx, rz, opacity });
+    return this;
+  }
+  /** 登记暖光灯笼/灵灯柔光晕球（挂 LAYER_FX，不参与描边） */
+  addHalo(x, y, z, r, color = 0xffaa44) {
+    this.extras.push({ type: "halo", x, y, z, r, color });
+    return this;
+  }
   /** 把另一个建模器整体搬过来（平移 + 三维欧拉旋转，默认仅绕 Y 旋转保持向后兼容） */
   add(vb, x = 0, y = 0, z = 0, ry = 0, rx = 0, rz = 0) {
     _q.setFromEuler(_e.set(rx, ry, rz)); _m.compose(_p.set(x, y, z), _q, _s.set(1, 1, 1));
     for (const g of vb.g) { const c = g.clone(); c.applyMatrix4(_m); this.g.push(c); }
+    if (vb.extras && vb.extras.length) {
+      const tmp = new THREE.Vector3();
+      for (const ex of vb.extras) {
+        tmp.set(ex.x, ex.y, ex.z).applyMatrix4(_m);
+        this.extras.push({ ...ex, x: tmp.x, y: tmp.y, z: tmp.z });
+      }
+    }
     return this;
   }
-  geo() { const g = mergeGeometries(this.g, false); g.computeVertexNormals(); return g; }
-  mesh(mat = vcMat, shadow = true) {
-    const m = new THREE.Mesh(this.geo(), mat);
+  geo() {
+    if (!this.g.length) return new THREE.BufferGeometry();
+    const g = mergeGeometries(this.g, false);
+    g.computeVertexNormals();
+    return g;
+  }
+  mesh(mat, shadow = true) {
+    // 未显式指定材质时默认使用手绘像素质感建筑材质（保留显式传入 vcMat 或自定义材质）
+    const useMat = mat === undefined ? (_pixelHooks.propMat || vcMat) : mat;
+    const m = new THREE.Mesh(this.geo(), useMat);
     m.castShadow = shadow; m.receiveShadow = true;
+    if (this.extras.length && _pixelHooks.attachExtras) {
+      _pixelHooks.attachExtras(m, this.extras, shadow);
+    }
     return m;
   }
 }
@@ -103,8 +149,8 @@ export class Gfx {
         tDiffuse: { value: null }, tDepth: { value: null }, tNormal: { value: null },
         res: { value: new THREE.Vector4() }, sub: { value: this.sub }, scl: { value: new THREE.Vector2(1, 1) },
         air: { value: new THREE.Vector4(0,0,0,0) },
-        normalEdge: { value: 0.32 }, depthEdge: { value: 0.42 },
-        tint: { value: new THREE.Vector3(1, 1, 1) }, fade: { value: 0 }, vig: { value: 0.22 }
+        normalEdge: { value: 0.045 }, depthEdge: { value: 0.72 },
+        tint: { value: new THREE.Vector3(1, 1, 1) }, fade: { value: 0 }, vig: { value: 0.14 }
       },
       vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
       fragmentShader: `
@@ -119,7 +165,7 @@ export class Gfx {
           diff += clamp(getDepth(uv, -1, 0) - depth, 0.0, 1.0);
           diff += clamp(getDepth(uv, 0, 1) - depth, 0.0, 1.0);
           diff += clamp(getDepth(uv, 0, -1) - depth, 0.0, 1.0);
-          return floor(smoothstep(0.0025, 0.005, diff) * 2.0) / 2.0;
+          return floor(smoothstep(0.0022, 0.0046, diff) * 2.0) / 2.0;
         }
         float neighborNormalEdgeIndicator(vec2 uv, int x, int y, float depth, vec3 normal){
           float depthDiff = getDepth(uv, x, y) - depth;
@@ -146,12 +192,18 @@ export class Gfx {
           vec3 normal = getNormal(uv, 0, 0);
           float dei = depthEdge > 0.0 ? depthEdgeIndicator(uv, depth) : 0.0;
           float nei = normalEdge > 0.0 ? normalEdgeIndicator(uv, depth, normal) : 0.0;
-          float strength = dei > 0.0 ? (1.0 - depthEdge * dei) : (1.0 + normalEdge * nei);
+          // 元气骑士风描边：大幅弱化方块内部折棱亮边，外轮廓混入干净深墨紫黑描边
+          vec3 baseCol = texel.rgb * (1.0 + normalEdge * nei);
+          vec3 inkCol = vec3(0.085, 0.072, 0.115);
+          vec3 outlined = dei > 0.0 ? mix(baseCol, inkCol, clamp(depthEdge * dei, 0.0, 0.85)) : baseCol;
+          // 明亮暖阳高饱和微调：提升国风像素色彩通透感
+          float luma = dot(outlined, vec3(0.299, 0.587, 0.114));
+          outlined = mix(vec3(luma), outlined, 1.09);
           float rawDist = max(0., depth * 199.9 + .1 - 61.5);
           float distanceToPlane = rawDist * air.w;
           float mist = min(0.64, 1. - exp(-distanceToPlane * distanceToPlane));
-          vec3 col = mix(texel.rgb * strength, air.rgb, mist) * tint;
-          vec2 q = vUv - 0.5; col *= 1.0 - vig * dot(q, q) * 1.6;   // 暗角
+          vec3 col = mix(outlined, air.rgb, mist) * tint;
+          vec2 q = vUv - 0.5; col *= 1.0 - vig * dot(q, q) * 1.45;   // 柔和暗角
           col = mix(col, vec3(0.0), fade);
           gl_FragColor = vec4(col, 1.0);
           #include <colorspace_fragment>
@@ -162,12 +214,25 @@ export class Gfx {
     this.resize();
     addEventListener("resize", () => this.resize());
   }
+  _calcPx(w, h) {
+    // 分档像素密度：精致/默认档按短边 / 256 提升清晰度（手机横屏短边 ~390 时 px=1.5，告别粗马赛克）；流畅档保守以稳跑 60fps
+    let low = false;
+    try { low = localStorage.getItem("jt3d.terrain.quality") === "low"; } catch {}
+    const shortSide = Math.min(w, h);
+    if (low) return Math.max(2, Math.round(shortSide / 205));
+    const raw = shortSide / 256;
+    return Math.max(1.25, Math.round(raw * 2) / 2);
+  }
+  refreshPixelDensity() {
+    const nextPx = this._calcPx(Math.max(1, innerWidth), Math.max(1, innerHeight));
+    if (nextPx !== this.px) this.resize();
+  }
   resize() {
     const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight);
     const dpr = Math.min(devicePixelRatio || 1, 2);
     this.renderer.setPixelRatio(dpr);
     this.renderer.setSize(w, h, false);
-    const px = this.px = Math.max(2, Math.round(Math.min(w, h) / 200));     // 一个“游戏像素”占多少 CSS 像素
+    const px = this.px = this._calcPx(w, h);                                 // 一个“游戏像素”占多少 CSS 像素
     const rw = this.rw = Math.ceil(w / px) + 2, rh = this.rh = Math.ceil(h / px) + 2;
     this.rtColor?.dispose(); this.rtNormal?.dispose();
     // 深度描边和角色模板共用同一张 D24S8 纹理，避免深度附件与模板附件不匹配。

@@ -2,6 +2,7 @@
 // 南面（+z）是大海：浅滩可走，深水不可走（御剑可飞越）；北面是镇子与山崖。
 import { THREE, VB, vcMat, glowMat, LAYER_FX } from "./gfx.js";
 import { useEnv, rng, hash, lerp, clamp, sstep, vnoise, C, stall, house, lanternPost, hangLantern, barrel, crate, jar, pine, broad, rock, tuft, flower, terrainMesh } from "./kit.js";
+import { createPixelWaterMat } from "./pixel-tiles.js";
 
 const BOUNDS = { x0: -28, x1: 28, z0: -30, z1: 30 };
 export const SEA = {
@@ -92,14 +93,10 @@ export function buildSea(scene) {
   for (let i = 0; i < 260; i++) { const x = lerp(BOUNDS.x0, BOUNDS.x1, R()), z = lerp(BOUNDS.z0, S_.SHORE - 3, R()); if (rectDist(x, z, S_.VILLAGE) < 1.5 || terrainH(x, z) > 5) continue; R() < 0.6 ? pine(nature, x, z, 0.9 + R() * 0.5, R) : broad(nature, x, z, 0.9 + R() * 0.4, R); }
   for (let i = 0; i < 500; i++) { const x = lerp(BOUNDS.x0, BOUNDS.x1, R()), z = lerp(BOUNDS.z0, S_.SHORE - 3, R()); if (rectDist(x, z, S_.VILLAGE) < 0.5) continue; R() < 0.8 ? tuft(small, x, z, R) : flower(small, x, z, R); }
   scene.add(town.mesh(), nature.mesh(), small.mesh(vcMat, false), new THREE.Mesh(glow.geo(), new THREE.MeshBasicMaterial({ vertexColors: true })));
-  // 海面
-  { const sea = new THREE.Mesh(new THREE.PlaneGeometry(200, 120, 1, 1), new THREE.ShaderMaterial({ uniforms: { t: { value: 0 } }, transparent: true, depthWrite: false,
-      vertexShader: "varying vec3 wp; void main(){ vec4 w = modelMatrix * vec4(position,1.0); wp = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }",
-      fragmentShader: `uniform float t; varying vec3 wp; float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
-        void main(){ vec2 p = floor(vec2(wp.x * 2.0 - t * 0.6, wp.z * 2.0 + sin(wp.x * 0.3 + t) * 0.6)); float n = h(p);
-          vec3 c = mix(vec3(0.14,0.38,0.52), vec3(0.2,0.48,0.6), step(0.5, n)); c = mix(c, vec3(0.85,0.95,1.0), step(0.965, h(floor(vec2(wp.x * 1.5 + t, wp.z * 3.0)))));
-          gl_FragColor = vec4(c, 0.88); }` }));
-    sea.rotation.x = -Math.PI / 2; sea.position.set(0, S_.WATER_Y, 60); sea.layers.set(LAYER_FX); scene.add(sea); W.anim.push((t) => { sea.material.uniforms.t.value = t; }); }
+  // 海面（动态滚动手绘像素海浪）
+  { const seaMat = createPixelWaterMat("sea");
+    const sea = new THREE.Mesh(new THREE.PlaneGeometry(200, 120, 1, 1), seaMat);
+    sea.rotation.x = -Math.PI / 2; sea.position.set(0, S_.WATER_Y, 60); sea.layers.set(LAYER_FX); scene.add(sea); W.anim.push((t) => { seaMat.uniforms.t.value = t; }); }
   // 灯光
   const sun = new THREE.DirectionalLight(0xfff0d8, 2.5); sun.castShadow = true; sun.shadow.mapSize.set(1536, 1536);
   const sc = sun.shadow.camera; sc.left = -24; sc.right = 24; sc.top = 24; sc.bottom = -24; sc.near = 1; sc.far = 120; sun.shadow.bias = -0.002; sun.shadow.normalBias = 0.04;

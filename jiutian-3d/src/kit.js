@@ -1,6 +1,7 @@
 // 建模工具箱：两张地图共用的随机数、调色板、建筑 / 植被 / 摆件构件与地形网格。
 // 构件内部要查地面高度、登记碰撞体，所以建图前先 useEnv({ groundH, circles, boxes }) 指定当前地图。
 import { THREE, VB, vcMat } from "./gfx.js";
+import { getTerrainPixelMat } from "./pixel-tiles.js";
 
 let E = { groundH: () => 0, circles: [], boxes: [] };
 export function useEnv(e) { E = e; }
@@ -15,15 +16,15 @@ export const lerp = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => Math.max(
 export function vnoise(x, z) { const xi = Math.floor(x), zi = Math.floor(z), xf = x - xi, zf = z - zi, u = xf * xf * (3 - 2 * xf), v = zf * zf * (3 - 2 * zf); return lerp(lerp(hash(xi, zi), hash(xi + 1, zi), u), lerp(hash(xi, zi + 1), hash(xi + 1, zi + 1), u), v); }
 
 
-/* ---------- 调色板 ---------- */
+/* ---------- 调色板（元气骑士风：明快暖阳高饱和像素色系） ---------- */
 export const C = {
-  grassA: 0x6f9f4a, grassB: 0x64934a, grassC: 0x7daa50, grassD: 0x588742, dirt: 0xb89466, dirt2: 0xa9855a, stoneA: 0x9a948c, stoneB: 0x8a857e, stoneC: 0xa8a29a,
-  sand: 0xc9b98a, rock: 0x7f7b78, rock2: 0x6c6966, rock3: 0x938f8a, camp: 0x8a7458,
-  wood: 0x7a4a2c, woodD: 0x5c3620, woodL: 0xa0693c, plaster: 0xe9dcc3, plaster2: 0xd8c8aa, red: 0xa63a2a, redD: 0x7d2a20,
-  roofA: 0x3f5a63, roofB: 0x354d55, roofC: 0x4a6a73, roofRedA: 0x8c4630, roofRedB: 0x783a28, gold: 0xe0b34a,
-  pineA: 0x2f5d3f, pineB: 0x3a6f47, pineC: 0x478253, leafA: 0x4f8f45, leafB: 0x5fa24d, leafC: 0x74b356, trunk: 0x6a4428, trunkD: 0x4e321e,
-  peachA: 0xf2a7c3, peachB: 0xe889ae, peachC: 0xfbd0de, bamboo: 0x6fae52, bambooD: 0x4f8a3e,
-  cloth1: 0xc2553f, cloth2: 0x3f6f9a, cloth3: 0xd8a23a, lantern: 0xff9a3c, paper: 0xfff0c2
+  grassA: 0x72b44c, grassB: 0x62a44a, grassC: 0x86c456, grassD: 0x549244, dirt: 0xc69e6a, dirt2: 0xb68d5c, stoneA: 0xa49e96, stoneB: 0x928d86, stoneC: 0xb6b0a6,
+  sand: 0xd8c48c, rock: 0x828084, rock2: 0x6e6e74, rock3: 0x989698, camp: 0x967c5c,
+  wood: 0x865030, woodD: 0x5e3620, woodL: 0xb07442, plaster: 0xf4ead6, plaster2: 0xe4d4b6, red: 0xc23e2e, redD: 0x8e2a20,
+  roofA: 0x3b6070, roofB: 0x2f5060, roofC: 0x4c7484, roofRedA: 0xa64430, roofRedB: 0x8a3426, gold: 0xf0be48,
+  pineA: 0x2d6846, pineB: 0x3c7d52, pineC: 0x50945e, leafA: 0x4fa048, leafB: 0x66b852, leafC: 0x82cc5e, trunk: 0x784c2e, trunkD: 0x563520,
+  peachA: 0xffa8c8, peachB: 0xf084ae, peachC: 0xffd6e6, bamboo: 0x74bd54, bambooD: 0x509640,
+  cloth1: 0xd8523c, cloth2: 0x3c7eb4, cloth3: 0xeab038, lantern: 0xffa63e, paper: 0xfff4ca
 };
 
 
@@ -82,17 +83,28 @@ export function lanternPost(vb, glow, lights, x, z, h = 2.4) {
 }
 export function hangLantern(vb, glow, x, y, z) {
   vb.box(x, y + 0.46, z, 0.04, 0.2, 0.04, C.woodD);
-  vb.box(x, y + 0.34, z, 0.26, 0.06, 0.26, C.redD); vb.box(x, y - 0.02, z, 0.26, 0.06, 0.26, C.redD);
-  glow.box(x, y + 0.16, z, 0.34, 0.32, 0.34, C.lantern);
+  vb.cyl(x, y + 0.34, z, 0.14, 0.16, 0.06, C.redD, 8);
+  vb.cyl(x, y - 0.02, z, 0.16, 0.14, 0.06, C.redD, 8);
+  glow.cyl(x, y + 0.16, z, 0.19, 0.19, 0.31, C.lantern, 8);
   vb.box(x, y - 0.14, z, 0.05, 0.18, 0.05, C.gold);
+  // 叠加柔和像素暖黄光晕，提升古镇与仙境氛围感
+  vb.addHalo(x, y + 0.16, z, 0.62, 0xffaa44);
 }
 export function stall(vb, x, z, cloth) {
   const y = groundH(x, z);
-  for (const a of [-1.2, 1.2]) for (const b of [-0.8, 0.8]) vb.boxB(x + a, y, z + b, 0.12, 2.0, 0.12, C.woodD);
-  vb.box(x, y + 2.1, z + 0.15, 3.0, 0.1, 2.2, cloth, -0.16, 0, 0);
-  vb.box(x - 0.75, y + 2.13, z + 0.15, 0.5, 0.1, 2.22, C.paper, -0.16, 0, 0); vb.box(x + 0.75, y + 2.13, z + 0.15, 0.5, 0.1, 2.22, C.paper, -0.16, 0, 0);
-  vb.boxB(x, y, z, 2.2, 0.75, 0.9, C.woodL); vb.boxB(x, y + 0.75, z, 2.4, 0.08, 1.05, C.wood);
-  vb.boxB(x - 0.6, y + 0.83, z, 0.26, 0.3, 0.26, 0x6b8a8f); vb.boxB(x, y + 0.83, z + 0.1, 0.2, 0.2, 0.2, C.plaster); vb.boxB(x + 0.6, y + 0.83, z - 0.1, 0.3, 0.16, 0.3, C.cloth3);
+  for (const a of [-1.2, 1.2]) for (const b of [-0.8, 0.8]) vb.boxB(x + a, y, z + b, 0.13, 2.0, 0.13, C.woodD);
+  vb.box(x, y + 2.1, z + 0.15, 3.04, 0.11, 2.22, cloth, -0.16, 0, 0);
+  vb.box(x - 0.76, y + 2.13, z + 0.15, 0.52, 0.1, 2.24, C.paper, -0.16, 0, 0);
+  vb.box(x + 0.76, y + 2.13, z + 0.15, 0.52, 0.1, 2.24, C.paper, -0.16, 0, 0);
+  // 货摊前檐装饰波浪垂帘（纯视觉，不改碰撞）
+  for (let i = -3; i <= 3; i++) {
+    vb.box(x + i * 0.42, y + 1.84, z + 1.22, 0.34, 0.2, 0.05, (i & 1) ? C.paper : cloth);
+  }
+  vb.boxB(x, y, z, 2.2, 0.75, 0.9, C.woodL); vb.boxB(x, y + 0.75, z, 2.4, 0.09, 1.06, C.wood);
+  vb.cyl(x - 0.62, y + 0.98, z, 0.12, 0.15, 0.3, 0x5c8fa0, 8);
+  vb.boxB(x, y + 0.84, z + 0.08, 0.24, 0.22, 0.22, C.plaster);
+  vb.boxB(x + 0.62, y + 0.84, z - 0.08, 0.34, 0.16, 0.3, C.cloth3);
+  vb.addShadow(x, y + 0.03, z, 1.55, 1.05, 0.24);
   addBox(x, z, 2.4, 1.1);
 }
 export function barrel(vb, x, z, s = 1) { const y = groundH(x, z); vb.cyl(x, y + 0.4 * s, z, 0.3 * s, 0.26 * s, 0.8 * s, C.woodL, 8); vb.cyl(x, y + 0.62 * s, z, 0.315 * s, 0.315 * s, 0.07, C.woodD, 8); vb.cyl(x, y + 0.2 * s, z, 0.3 * s, 0.3 * s, 0.07, C.woodD, 8); addCircle(x, z, 0.32 * s); }
@@ -108,21 +120,36 @@ export function wallSeg(vb, x0, z0, x1, z1) {
   }
   addBox((x0 + x1) / 2, (z0 + z1) / 2, horiz ? len : 0.8, horiz ? 0.8 : len);
 }
-/* ---------- 植被 ---------- */
+/* ---------- 植被（告别六棱锥与二十面体宝石 → 手绘圆润层叠像素树冠 + 柔和树荫） ---------- */
 export function pine(vb, x, z, s, R) {
-  const y = groundH(x, z);
-  vb.cyl(x, y + 0.7 * s, z, 0.13 * s, 0.2 * s, 1.4 * s, C.trunkD, 6);
-  const cs = [C.pineA, C.pineB, C.pineC];
-  for (let i = 0; i < 3; i++) vb.cone(x, y + (1.5 + i * 0.85) * s, z, (1.15 - i * 0.28) * s, 1.35 * s, cs[i], 7, R() * 3);
+  const y = groundH(x, z), fl = R() < 0.5, jx = (R() - 0.5) * 0.14 * s;
+  // 根基稳实的斑驳松树干
+  vb.cyl(x, y + 0.16 * s, z, 0.21 * s, 0.27 * s, 0.32 * s, C.trunkD, 7);
+  vb.cyl(x, y + 0.88 * s, z, 0.13 * s, 0.21 * s, 1.35 * s, C.trunkD, 7);
+  // 3 层错落圆润手绘松针像素冠（带深墨外框、alphaTest 写入深度，彻底告别六棱锥）
+  vb.addCrown(x + jx * 0.4, y + 1.85 * s, z - 0.08 * s, 1.32 * s, "pine", 0xe8f0ec, 0.88, fl);
+  vb.addCrown(x - jx * 0.5, y + 2.48 * s, z + 0.06 * s, 1.06 * s, "pine", 0xf8fff6, 0.90, !fl);
+  vb.addCrown(x + jx * 0.3, y + 3.06 * s, z + 0.12 * s, 0.78 * s, "pine", 0xffffff, 0.94, fl);
+  vb.addShadow(x, y + 0.035, z, 1.35 * s, 1.05 * s, 0.36);
   addCircle(x, z, 0.32 * s);
 }
 export function broad(vb, x, z, s, R, pal = [C.leafA, C.leafB, C.leafC]) {
-  const y = groundH(x, z);
-  vb.cyl(x, y + 0.8 * s, z, 0.14 * s, 0.22 * s, 1.6 * s, C.trunk, 6);
-  vb.blob(x, y + 2.2 * s, z, 1.05 * s, pal[0], 0.85);
-  vb.blob(x + 0.55 * s, y + 2.55 * s, z + 0.2 * s, 0.7 * s, pal[1], 0.9);
-  vb.blob(x - 0.5 * s, y + 2.5 * s, z - 0.25 * s, 0.68 * s, pal[1], 0.9);
-  vb.blob(x + 0.05 * s, y + 3.0 * s, z, 0.58 * s, pal[2], 0.9);
+  const y = groundH(x, z), fl = R() < 0.5;
+  const p0 = pal[0] || C.leafA;
+  // 自动判定桃树/樱树（红通道显著高于绿通道）
+  const isPeach = ((p0 >> 16) & 255) > 190 && ((p0 >> 8) & 255) < 185;
+  const kind = isPeach ? "peach" : "broad";
+  // 斑驳微弯树干 + 根基 + 小侧杈
+  vb.cyl(x, y + 0.18 * s, z, 0.22 * s, 0.29 * s, 0.36 * s, C.trunkD, 7);
+  vb.cyl(x, y + 0.92 * s, z, 0.14 * s, 0.22 * s, 1.48 * s, C.trunk, 7);
+  vb.cyl(x + 0.24 * s, y + 1.56 * s, z, 0.06 * s, 0.10 * s, 0.62 * s, C.trunk, 6, 0, 0, -0.58);
+  vb.cyl(x - 0.22 * s, y + 1.50 * s, z, 0.06 * s, 0.10 * s, 0.56 * s, C.trunk, 6, 0, 0, 0.52);
+  // 4 层蓬松圆润像素树冠（后底暗层 + 左右丰满侧冠 + 中央饱满主冠，确保树后角色触发真实遮挡剪影）
+  vb.addCrown(x - 0.52 * s, y + 2.24 * s, z - 0.18 * s, 1.02 * s, kind, 0xe8e4ee, 0.90, !fl);
+  vb.addCrown(x + 0.56 * s, y + 2.28 * s, z - 0.12 * s, 0.98 * s, kind, 0xf0ecf4, 0.90, fl);
+  vb.addCrown(x, y + 2.38 * s, z + 0.08 * s, 1.32 * s, kind, 0xffffff, 0.92, fl);
+  vb.addCrown(x + (R() - 0.5) * 0.2 * s, y + 2.98 * s, z + 0.16 * s, 0.88 * s, kind, 0xffffff, 0.88, !fl);
+  vb.addShadow(x, y + 0.035, z, 1.55 * s, 1.2 * s, 0.36);
   addCircle(x, z, 0.34 * s);
 }
 export function bamboo(vb, x, z, R) {
@@ -131,14 +158,24 @@ export function bamboo(vb, x, z, R) {
     const a = R() * 6.28, r = R() * 0.55, h = 2.6 + R() * 1.8, bx = x + Math.cos(a) * r, bz = z + Math.sin(a) * r, c = R() < 0.5 ? C.bamboo : C.bambooD;
     vb.cyl(bx, y + h / 2, bz, 0.045, 0.06, h, c, 5);
     for (let k = 1; k < 4; k++) vb.cyl(bx, y + h * k / 4, bz, 0.07, 0.07, 0.05, C.bambooD, 5);
-    vb.blob(bx + (R() - 0.5) * 0.3, y + h + 0.1, bz + (R() - 0.5) * 0.3, 0.32 + R() * 0.18, R() < 0.5 ? C.leafB : C.leafC, 0.6);
+    vb.addCrown(bx + (R() - 0.5) * 0.25, y + h + 0.12, bz + (R() - 0.5) * 0.25, 0.56 + R() * 0.22, "bamboo", R() < 0.5 ? 0xf2ffe8 : 0xffffff, 0.82, R() < 0.5);
   }
+  vb.addShadow(x, y + 0.035, z, 0.95, 0.78, 0.26);
   addCircle(x, z, 0.5);
 }
 export function rock(vb, x, z, s, R) {
-  const y = groundH(x, z);
-  const g = new THREE.IcosahedronGeometry(s, 0); g.scale(1 + R() * 0.5, 0.6 + R() * 0.4, 1 + R() * 0.5); g.rotateY(R() * 6.28);
-  vb._push(g, x, y + s * 0.3, z, [C.rock, C.rock2, C.rock3][Math.floor(R() * 3)]);
+  const y = groundH(x, z), ry = R() * 6.28;
+  const c0 = [C.rock, C.rock2, C.rock3][Math.floor(R() * 3)];
+  const c1 = c0 === C.rock2 ? C.rock : C.rock3;
+  // 自然错落的多块圆润叠石（彻底取代锐角二十面体碎块，无机械圆饼盖子感）
+  const dx = (R() - 0.5) * s * 0.36, dz = (R() - 0.5) * s * 0.32;
+  vb.cyl(x, y + s * 0.22, z, s * 0.68, s * 0.94, s * 0.44, c0, 7, 0.06, ry, -0.05);
+  vb.cyl(x + dx, y + s * 0.46, z + dz, s * 0.36, s * 0.62, s * 0.34, c1, 7, -0.05, ry + 0.9, 0.06);
+  if (s >= 0.42) {
+    // 伴生小砾石块 + 柔和地荫
+    vb.cyl(x - dx * 1.15, y + s * 0.16, z - dz * 1.1, s * 0.30, s * 0.44, s * 0.28, C.rock2, 6, 0, ry + 1.4, 0);
+    vb.addShadow(x, y + 0.03, z, s * 1.05, s * 0.85, 0.22);
+  }
   if (s > 0.45) addCircle(x, z, s * 0.9);
 }
 export function tuft(vb, x, z, R) {
@@ -170,6 +207,6 @@ export function terrainMesh(x0, x1, z0, z1, cs, hFn, colFn) {
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.BufferAttribute(col, 3));
   g.computeVertexNormals();
-  const m = new THREE.Mesh(g, vcMat); m.receiveShadow = true; m.castShadow = false;
+  const m = new THREE.Mesh(g, getTerrainPixelMat()); m.receiveShadow = true; m.castShadow = false;
   return m;
 }

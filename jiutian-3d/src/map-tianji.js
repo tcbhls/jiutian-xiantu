@@ -2,6 +2,7 @@
 import { THREE, VB, LAYER_FX, glowMat } from "./gfx.js";
 import { C, hash, house, roof, wallSeg, bamboo, pine, lanternPost, jar, clamp, broad } from "./kit.js";
 import { cityMap, bridge, dial, halo } from "./city-kit.js";
+import { createPixelWaterMat } from "./pixel-tiles.js";
 
 const jade = 0xe1e4d9, patina = 0x38666b, bronze = 0xb08c4e, slate = 0x223957;
 const canal = (x,z) => Math.abs(z-7) < 1.6 && Math.abs(x) > 2.2 && Math.abs(x) < 11;
@@ -82,9 +83,10 @@ function paint({W, group, stone, glow, lights, label, obstacle, circle, R}) {
 
   // 环渠、玉桥与望星酒楼。楼顶四面铺瓦坡，不会将陆醉翁困在碰撞盒里。
   for (const s of [-1,1]) {
-    const water = new THREE.Mesh(new THREE.PlaneGeometry(9.15,3.48),glowMat(0x68daff,.4));
+    const waterMat = createPixelWaterMat("pool");
+    const water = new THREE.Mesh(new THREE.PlaneGeometry(9.15,3.48), waterMat);
     water.position.set(s*6.65,-.09,7); water.rotation.x = -Math.PI/2; water.layers.set(LAYER_FX); group.add(water);
-    W.anim.push(t => { water.material.opacity = .38+.12*Math.sin(1.9*t+s); });
+    W.anim.push(t => { waterMat.uniforms.t.value = t + s * 0.5; });
     for (const zz of [5.28,8.72]) stone.box(s*6.6,-.18,zz,9.1,.43,.18,jade);
     obstacle(s*2.41,7,.18,4);
   }

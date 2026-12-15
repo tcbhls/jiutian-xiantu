@@ -3,6 +3,7 @@
 // 严禁改动任何 groundH / blocked / circles / boxes / portals / altar 逻辑坐标与碰撞体积！
 import { THREE, VB, vcMat, glowMat, LAYER_FX } from "./gfx.js";
 import { useEnv, C, rng, hash, sstep, vnoise, house, rock, pine, lanternPost, stall, terrainMesh } from "./kit.js";
+import { createPixelWaterMat } from "./pixel-tiles.js";
 import { VFX_ASSETS } from "./fx.js";
 import { getRuneDiscGeo } from "./vfx-meshes.js";
 import { createRuneCircleMat } from "./vfx-shaders.js";
@@ -68,8 +69,10 @@ function build() {
     altar: { x: 0, z: -8.5, r: 1.1 },
     portals: [{ x: 0, z: 22.8, r: 1.7, text: "乘舟返回望潮镇", to: "sea", at: { x: 7, z: 20.8, face: Math.PI } }] };
   group.add(terrainMesh(-36, 36, -38, 35, .5, groundH, color));
-  const ocean = new THREE.Mesh(new THREE.PlaneGeometry(160, 160), new THREE.MeshBasicMaterial({ color: 0x327995 }));
+  const oceanMat = createPixelWaterMat("sea");
+  const ocean = new THREE.Mesh(new THREE.PlaneGeometry(160, 160), oceanMat);
   ocean.rotation.x = -Math.PI / 2; ocean.position.y = -.34; ocean.layers.set(LAYER_FX); group.add(ocean);
+  W.anim.push((t) => { oceanMat.uniforms.t.value = t; });
   function circle(x,z,r,tint,alpha,ring = false) {
     const m = new THREE.Mesh(ring ? new THREE.RingGeometry(r - .09, r, 48) : new THREE.CircleGeometry(r, 40), glowMat(tint,alpha));
     m.position.set(x, groundH(x,z) + .17, z); m.rotation.x = -Math.PI / 2;
@@ -292,7 +295,7 @@ function build() {
     if (R() < .6) pine(woods,x,z,.65+R()*.7,R); else rock(woods,x,z,.35+R()*.6,R);
   }
   W.motes.push([0,.8,10.5],[-15.5,2.8,-6],[0,2,-9],[0,1.6,16.2]);
-  group.add(town.mesh(), woods.mesh(vcMat), new THREE.Mesh(glow.geo(), new THREE.MeshBasicMaterial({ vertexColors: true })));
+  group.add(town.mesh(), woods.mesh(), new THREE.Mesh(glow.geo(), new THREE.MeshBasicMaterial({ vertexColors: true })));
   W.sun = new THREE.DirectionalLight(0xffefd6,2.4); W.sunDir = new THREE.Vector3(-.4,.7,.5).normalize();
   W.hemi = new THREE.HemisphereLight(0xd2ebff,0x748b89,1.45);
   group.add(W.sun,W.sun.target,W.hemi);
