@@ -1,16 +1,17 @@
 {
   "versionName": "1.1.1",
   "versionCode": 111,
-  "otaVersion": "1.1.1-ota.1",
+  "otaVersion": "1.1.1-ota.2",
   "minNativeCode": 111,
   "force": false,
   "changelog": [
+    "修复小米14横屏UI挤压重叠并升级触控交互与布局门禁",
     "适配手机双向横屏全面屏沉浸游玩（隐藏系统导航栏并兼容刘海屏）。",
     "重构紫微斗数三方四正算命星盘界面，排版更清晰、触控更顺手。",
     "正式接通云端自动更新：后续前端/剧情/美术优化可免重装秒级热更。"
   ],
   "otaZipUrl": "https://github.com/tcbhls/jiutian-xiantu/releases/download/v1.1.1/jiutian-3d-ota-v1.1.1.zip",
-  "otaSha256": "2a94bd4c586d20b0cdcc34c95b18f4eb89cb1785e9d012e4cca860c9b2010c53",
+  "otaSha256": "3579e1867debd49363bedde1ca1919bec50405760587b940fdd5413ae3a8b6ea",
   "otaSizeMb": 6.38,
   "apkUrl": "https://github.com/tcbhls/jiutian-xiantu/releases/download/v1.1.1/jiutian-3d-v1.1.1.apk",
   "apkSizeMb": 6.51
