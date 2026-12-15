@@ -646,6 +646,65 @@ function buildRelic(kind, mat, body, chest, d) {
     g.position.set(0.48, 1.24, -0.08);
     return { kind, g, sealMesh, halo, ringGold };
   }
+  if (kind === "ziwei_seal") {
+    // 宿命秘宝·紫微龙渊印：玄黑鎏金帝王方印 + 印顶盘踞金龙印钮 + 四面紫微星篆 + 紫金星轨双光环
+    const zv = new VB()
+      .box(0, -0.02, 0, 0.175, 0.095, 0.175, 0x201836)
+      .box(0, 0.036, 0, 0.188, 0.022, 0.188, GOLD)
+      .box(0, -0.072, 0, 0.188, 0.02, 0.188, GOLD)
+      // 印身四面紫微星纹浮雕
+      .box(0, -0.02, 0.092, 0.075, 0.048, 0.012, 0xc896ff)
+      .box(0, -0.02, -0.092, 0.075, 0.048, 0.012, 0xc896ff)
+      .box(0.092, -0.02, 0, 0.012, 0.048, 0.075, 0xc896ff)
+      .box(-0.092, -0.02, 0, 0.012, 0.048, 0.075, 0xc896ff)
+      // 印顶鎏金潜龙拱背印钮（龙头 + 拱躯 + 龙尾 + 龙角）
+      .box(0, 0.085, 0, 0.056, 0.086, 0.128, GOLD)
+      .box(0, 0.132, 0.042, 0.062, 0.048, 0.058, 0xffdf78)
+      .cone(-0.024, 0.175, 0.032, 0.014, 0.052, GOLD, 5, 0)
+      .cone(0.024, 0.175, 0.032, 0.014, 0.052, GOLD, 5, 0)
+      .box(0, 0.078, -0.068, 0.044, 0.064, 0.046, 0xe8b44c, -0.35);
+    const sealMesh = part(zv, mat, g);
+    const starOrb = new THREE.Mesh(new THREE.OctahedronGeometry(0.042, 1), glowMat(0xd4a4ff, 0.96));
+    starOrb.position.set(0, 0.105, 0); starOrb.layers.set(LAYER_FX);
+    const ringPurple = new THREE.Mesh(new THREE.TorusGeometry(0.185, 0.011, 6, 20), glowMat(0xc792ff, 0.86));
+    ringPurple.rotation.set(1.12, 0.25, 0); ringPurple.layers.set(LAYER_FX);
+    const ringGold = new THREE.Mesh(new THREE.TorusGeometry(0.215, 0.009, 6, 22), glowMat(0xffe07a, 0.84));
+    ringGold.rotation.set(-0.92, 0.45, 0); ringGold.layers.set(LAYER_FX);
+    const halo = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.21, 12), glowMat(0xb686ff, 0.68));
+    halo.rotation.x = Math.PI / 2; halo.position.y = -0.095; halo.layers.set(LAYER_FX);
+    g.add(starOrb, ringPurple, ringGold, halo);
+    g.position.set(0.46, 1.24, -0.06);
+    return { kind, g, sealMesh, starOrb, ringPurple, ringGold, halo };
+  }
+  if (kind === "red_luan") {
+    // 宿命信物·三生红鸾佩：镂空绯红暖玉双鸾古璧 + 鎏金同心顶扣 + 展翼金鸾饰 + 粉金情缘灵珠 + 双缕绯红流苏
+    const rv = new VB()
+      ._push(new THREE.TorusGeometry(0.096, 0.026, 6, 16), 0, 0.02, 0, 0xf25782)
+      .box(0, 0.128, 0, 0.088, 0.036, 0.034, GOLD)
+      .blob(0, 0.148, 0, 0.024, 0xff5a7e, 0.9)
+      // 左右展翼鎏金红鸾羽饰
+      .box(-0.118, 0.048, 0, 0.072, 0.026, 0.022, GOLD, 0, 0, -0.45)
+      .box(0.118, 0.048, 0, 0.072, 0.026, 0.022, GOLD, 0, 0, 0.45)
+      .box(-0.106, -0.012, 0, 0.056, 0.022, 0.02, 0xffd27a, 0, 0, 0.35)
+      .box(0.106, -0.012, 0, 0.056, 0.022, 0.02, 0xffd27a, 0, 0, -0.35)
+      .cyl(0, -0.088, 0, 0.026, 0.026, 0.028, GOLD, 6);
+    part(rv, mat, g);
+    const tassel = joint(g, 0, -0.095, 0);
+    part(new VB()
+      .box(-0.022, -0.068, 0, 0.022, 0.132, 0.018, 0xe83656, 0, 0, 0.12)
+      .box(0.022, -0.068, 0, 0.022, 0.132, 0.018, 0xff7096, 0, 0, -0.12)
+      .box(-0.026, -0.135, 0, 0.02, 0.026, 0.02, GOLD)
+      .box(0.026, -0.135, 0, 0.02, 0.026, 0.02, GOLD), mat, tassel);
+    const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.042, 1), glowMat(0xffa4c8, 0.96));
+    orb.position.y = 0.02; orb.layers.set(LAYER_FX);
+    const halo = new THREE.Mesh(new THREE.RingGeometry(0.13, 0.165, 18), glowMat(0xff84b0, 0.72));
+    halo.position.y = 0.02; halo.layers.set(LAYER_FX);
+    const goldRing = new THREE.Mesh(new THREE.TorusGeometry(0.155, 0.008, 5, 18), glowMat(0xffe08a, 0.76));
+    goldRing.position.y = 0.02; goldRing.rotation.x = 0.95; goldRing.layers.set(LAYER_FX);
+    g.add(orb, halo, goldRing);
+    g.position.set(-0.38, 0.88, 0.16);
+    return { kind, g, tassel, orb, halo, goldRing };
+  }
   return null;
 }
 
@@ -1673,6 +1732,20 @@ export function animateHumanoid(A, dt, st) {
       if (R.sealMesh) R.sealMesh.rotation.y = T * 0.95;
       if (R.halo) R.halo.rotation.z = -T * 1.6;
       if (R.ringGold) R.ringGold.rotation.z = T * 2.2;
+    } else if (R.kind === "ziwei_seal") {
+      R.g.position.y = 1.24 + Math.sin(T * 2.3) * 0.06;
+      if (R.sealMesh) R.sealMesh.rotation.y = T * 0.85;
+      if (R.starOrb) { R.starOrb.rotation.y = -T * 2.4; R.starOrb.scale.setScalar(0.92 + Math.sin(T * 4.8) * 0.14); }
+      if (R.ringPurple) R.ringPurple.rotation.z = T * 2.1;
+      if (R.ringGold) R.ringGold.rotation.z = -T * 2.6;
+      if (R.halo) R.halo.rotation.z = T * 1.4;
+    } else if (R.kind === "red_luan") {
+      R.g.position.y = 0.88 + Math.sin(T * 2.5) * 0.05;
+      R.g.rotation.y = Math.sin(T * 1.3) * 0.42;
+      if (R.tassel) { R.tassel.rotation.z = Math.sin(T * 3.4) * 0.14 + sp * 0.22; R.tassel.rotation.x = sp * 0.24; }
+      if (R.orb) { R.orb.rotation.y = T * 2.2; R.orb.scale.setScalar(0.9 + Math.sin(T * 5.2) * 0.15); }
+      if (R.halo) R.halo.rotation.z = T * 1.3;
+      if (R.goldRing) R.goldRing.rotation.y = -T * 2.1;
     }
   }
   if (A.dharmaWheel) {

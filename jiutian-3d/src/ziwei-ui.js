@@ -65,7 +65,8 @@ function report(z,rebel,quests) {
 function chartCells(z) {
   return z.palaces.map((p,i)=>{
     const k=SQUARE[p.branch], borrowed=!p.stars.length;
-    return '<button type="button" data-palace="'+i+'" class="zw-house'+(p.isMing?" zw-ming":"")+'" '+
+    const cls="zw-house"+(p.isMing?" zw-ming":"")+(p.isShen?" zw-shen":"");
+    return '<button type="button" data-palace="'+i+'" class="'+cls+'" '+
       'style="grid-area:'+ (1+Math.floor(k/4))+" / "+(1+k%4)+'" aria-label="'+p.name+' '+p.ganzhi+' '+starNames(p)+'">'+
       '<span class="zw-pn"><b>'+(p.isMing?"命宫":p.name.slice(0,-1))+'</b>'+(p.isShen?'<em>身</em>':"")+'<small>'+p.ganzhi+'</small></span>'+
       '<span class="zw-stars'+(borrowed?" zw-borrow":"")+'">'+(borrowed?"借 ":"")+
@@ -76,8 +77,13 @@ function chartCells(z) {
 }
 
 function center(root,z,index) {
-  for(const cell of root.querySelectorAll("[data-palace]")) cell.setAttribute("aria-pressed",String(Number(cell.dataset.palace)===index));
-  const p=z.palaces[index], opp=z.palaces[(index+6)%12];
+  const oppIdx=(index+6)%12;
+  for(const cell of root.querySelectorAll("[data-palace]")) {
+    const idx=Number(cell.dataset.palace);
+    cell.setAttribute("aria-pressed",String(idx===index));
+    cell.classList.toggle("zw-opp",idx===oppIdx);
+  }
+  const p=z.palaces[index], opp=z.palaces[oppIdx];
   root.querySelector(".zw-center").innerHTML='<div class="zw-wheel"></div><div class="zw-reading">'+
     '<b>'+p.ganzhi+' · '+p.name+(p.isShen?" · 身宫":"")+'</b><strong>'+starNames(p)+'</strong>'+
     '<span>'+(p.auxStars.join(" · ")||"无辅煞入宫")+'</span>'+
@@ -117,7 +123,14 @@ export function openZiwei(G,{mode="new",onConfirm,onCancel,reading}={}) {
   const get=sel=>root.querySelector(sel);
   const field=key=>get('[name="'+key+'"]'), action=k=>get('[data-zw="'+k+'"]');
   const sample=saved?.birth || {year:2000,month:1,day:4,hour:4,gender:"male"};
-  let random=false, ticket=null, left=3, chart, closed=false;
+  let random=false, ticket=null, left=3, chart, closed=false, castTimer=0;
+  function pulseCast() {
+    root.classList.remove("zw-casting");
+    void root.offsetWidth;
+    root.classList.add("zw-casting");
+    clearTimeout(castTimer);
+    castTimer=setTimeout(()=>root.classList.remove("zw-casting"),580);
+  }
   function days(requested) {
     const n=new Date(Date.UTC(+field("year").value,+field("month").value,0)).getUTCDate();
     field("day").innerHTML=opts(1,n,i=>i+" 日");
@@ -163,6 +176,7 @@ export function openZiwei(G,{mode="new",onConfirm,onCancel,reading}={}) {
     if(closed) return;
     closed=true;
     const name=creating ? field("name").value.replace(/[<>&\x00-\x1f]/g,"").trim()||"无名子" : owner?.name;
+    clearTimeout(castTimer);
     window.removeEventListener("keydown",keys,true);
     root.remove();
     G.ziweiOpen=false;
@@ -195,10 +209,13 @@ export function openZiwei(G,{mode="new",onConfirm,onCancel,reading}={}) {
       case "roll":
         random=true;
         ticket ||= rollBirth();
+        pulseCast();
         break;
       case "reroll":
         if(!random || !left) return;
-        ticket=rollBirth();left--;break;
+        ticket=rollBirth();left--;
+        pulseCast();
+        break;
       default:return;
     }
     draw();

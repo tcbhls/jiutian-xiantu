@@ -15,7 +15,9 @@ const MIME = {
   ".json": "application/json",
   ".png": "image/png",
   ".svg": "image/svg+xml",
-  ".woff2": "font/woff2"
+  ".woff2": "font/woff2",
+  ".mp4": "video/mp4",
+  ".webm": "video/webm"
 };
 
 function findChrome() {
@@ -42,8 +44,21 @@ function startStaticServer() {
       if (!fp.startsWith(distDir + path.sep) || !fs.existsSync(fp) || fs.statSync(fp).isDirectory()) {
         res.writeHead(404); return res.end("not found");
       }
-      res.writeHead(200, { "content-type": MIME[path.extname(fp).toLowerCase()] || "application/octet-stream", "cache-control": "no-store" });
-      fs.createReadStream(fp).pipe(res);
+      const stat = fs.statSync(fp);
+      const mime = MIME[path.extname(fp).toLowerCase()] || "application/octet-stream";
+      const range = req.headers.range;
+      if (range && /^bytes=\d+-\d*$/.test(range)) {
+        const [sStr, eStr] = range.slice(6).split("-");
+        const start = Number(sStr), end = eStr ? Math.min(stat.size - 1, Number(eStr)) : stat.size - 1;
+        res.writeHead(206, {
+          "content-type": mime, "accept-ranges": "bytes", "cache-control": "no-store",
+          "content-range": `bytes ${start}-${end}/${stat.size}`, "content-length": end - start + 1
+        });
+        fs.createReadStream(fp, { start, end }).pipe(res);
+      } else {
+        res.writeHead(200, { "content-type": mime, "accept-ranges": "bytes", "content-length": stat.size, "cache-control": "no-store" });
+        fs.createReadStream(fp).pipe(res);
+      }
     });
     srv.listen(0, "127.0.0.1", () => resolve({ srv, port: srv.address().port }));
   });
@@ -151,7 +166,7 @@ export async function withGame(run) {
       const h=await cdp.send("Runtime.getHeapUsage"), d=await cdp.send("Memory.getDOMCounters");
       return {bytes:h.usedSize,nodes:d.nodes,listeners:d.jsEventListeners};
     }
-    return await run({evalJS,errors,mobile,heap});
+    return await run({evalJS,errors,mobile,heap,cdp});
   } finally {
     cdp?.close(); srv.close();
     if (proc.exitCode === null) proc.kill();

@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <radialGradient id="jxBg" cx="50%" cy="46%" r="55%">
+      <stop offset="0%" stop-color="#352468"/>
+      <stop offset="68%" stop-color="#171232"/>
+      <stop offset="100%" stop-color="#0b091a"/>
+    </radialGradient>
+    <linearGradient id="jxGold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fff5c8"/>
+      <stop offset="50%" stop-color="#f2c462"/>
+      <stop offset="100%" stop-color="#9e6d24"/>
+    </linearGradient>
+    <linearGradient id="jxBeam" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="35%" stop-color="#c9a0ff"/>
+      <stop offset="100%" stop-color="#69b8ff" stop-opacity=".15"/>
+    </linearGradient>
+  </defs>
+  <!-- 玄紫鎏金天盘底 -->
+  <circle cx="64" cy="64" r="59" fill="url(#jxBg)" stroke="#1c1816" stroke-width="5"/>
+  <circle cx="64" cy="64" r="54" fill="none" stroke="url(#jxGold)" stroke-width="3.4"/>
+  <!-- 十二宫外方内圆星盘骨架 -->
+  <rect x="26" y="26" width="76" height="76" rx="4" fill="#1e1740" fill-opacity=".75" stroke="url(#jxGold)" stroke-width="3"/>
+  <line x1="45" y1="26" x2="45" y2="102" stroke="#c89eff" stroke-width="1.6" opacity=".48"/>
+  <line x1="83" y1="26" x2="83" y2="102" stroke="#c89eff" stroke-width="1.6" opacity=".48"/>
+  <line x1="26" y1="45" x2="102" y2="45" stroke="#c89eff" stroke-width="1.6" opacity=".48"/>
+  <line x1="26" y1="83" x2="102" y2="83" stroke="#c89eff" stroke-width="1.6" opacity=".48"/>
+  <circle cx="64" cy="64" r="34" fill="none" stroke="#9ecbff" stroke-width="2" stroke-dasharray="6 5" opacity=".75"/>
+  <!-- 对宫借星斜贯光束 -->
+  <polygon points="88,12 104,20 46,112 30,104" fill="url(#jxBeam)" opacity=".55"/>
+  <line x1="94" y1="20" x2="34" y2="108" stroke="#fff4c4" stroke-width="3.2" stroke-linecap="round"/>
+  <line x1="34" y1="28" x2="94" y2="100" stroke="#9ad8ff" stroke-width="2" stroke-dasharray="5 4" opacity=".82"/>
+  <!-- 中心紫微帝星八芒主曜 -->
+  <polygon points="64,34 71,55 92,64 71,73 64,94 57,73 36,64 57,55" fill="url(#jxGold)" stroke="#1c1816" stroke-width="3.2" stroke-linejoin="round"/>
+  <circle cx="64" cy="64" r="9.5" fill="#d9b2ff" stroke="#1c1816" stroke-width="2.5"/>
+  <circle cx="64" cy="64" r="4.5" fill="#ffffff"/>
+  <!-- 对宫双曜星辰节点 -->
+  <polygon points="94,16 97,23 104,26 97,29 94,36 91,29 84,26 91,23" fill="#fff6cc" stroke="#1c1816" stroke-width="1.8"/>
+  <polygon points="34,92 37,99 44,102 37,105 34,112 31,105 24,102 31,99" fill="#92e4ff" stroke="#1c1816" stroke-width="1.8"/>
+  <circle cx="34" cy="34" r="3.4" fill="#d9a6ff"/>
+  <circle cx="94" cy="94" r="3.4" fill="#ffe288"/>
+</svg>

@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <radialGradient id="zwGlow" cx="50%" cy="48%" r="50%">
+      <stop offset="0%" stop-color="#c99bff" stop-opacity=".42"/>
+      <stop offset="65%" stop-color="#6b38b8" stop-opacity=".14"/>
+      <stop offset="100%" stop-color="#1b122c" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="zwGold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fff4bd"/>
+      <stop offset="48%" stop-color="#efb94e"/>
+      <stop offset="100%" stop-color="#9e621c"/>
+    </linearGradient>
+    <linearGradient id="zwObs" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#433066"/>
+      <stop offset="52%" stop-color="#251a3e"/>
+      <stop offset="100%" stop-color="#140e24"/>
+    </linearGradient>
+  </defs>
+  <!-- 紫金星轨双环底晕 -->
+  <circle cx="64" cy="64" r="56" fill="url(#zwGlow)"/>
+  <ellipse cx="64" cy="66" rx="54" ry="20" transform="rotate(-22 64 66)" fill="none" stroke="#c89cff" stroke-width="3.5" stroke-dasharray="12 6"/>
+  <ellipse cx="64" cy="66" rx="50" ry="18" transform="rotate(22 64 66)" fill="none" stroke="#ffd978" stroke-width="3"/>
+  <!-- 印台双层玄黑鎏金底座 -->
+  <rect x="22" y="76" width="84" height="34" rx="5" fill="url(#zwObs)" stroke="#1c1816" stroke-width="5"/>
+  <rect x="26" y="76" width="76" height="9" rx="2" fill="url(#zwGold)" stroke="#1c1816" stroke-width="2.5"/>
+  <rect x="28" y="89" width="72" height="16" rx="2" fill="#1a122e" stroke="#f0c25c" stroke-width="2"/>
+  <!-- 印身紫微帝星紫金古篆 -->
+  <path d="M64,91 L64,103 M44,97 L84,97 M52,92 L52,102 M76,92 L76,102" stroke="#d5a6ff" stroke-width="3" stroke-linecap="round"/>
+  <!-- 印顶潜龙鎏金盘钮 -->
+  <path d="M36,76 C30,56 38,34 54,28 C66,24 78,30 84,42 C90,54 88,68 92,76 Z" fill="url(#zwGold)" stroke="#1c1816" stroke-width="4.5" stroke-linejoin="round"/>
+  <path d="M48,74 C46,56 54,44 65,44 C75,44 79,56 76,74 Z" fill="url(#zwObs)" stroke="#1c1816" stroke-width="3"/>
+  <!-- 昂首金龙双角与紫微明珠 -->
+  <path d="M52,30 L44,16 M64,26 L70,13" stroke="url(#zwGold)" stroke-width="4.5" stroke-linecap="round"/>
+  <circle cx="64" cy="58" r="10" fill="#c792ff" stroke="#1c1816" stroke-width="3"/>
+  <circle cx="61" cy="55" r="3.8" fill="#ffffff"/>
+  <!-- 四周帝星星芒 -->
+  <polygon points="22,30 25,36 31,39 25,42 22,48 19,42 13,39 19,36" fill="#ffe68c" stroke="#1c1816" stroke-width="1.6"/>
+  <polygon points="104,34 107,39 112,42 107,45 104,50 101,45 96,42 101,39" fill="#d9a8ff" stroke="#1c1816" stroke-width="1.6"/>
+</svg>

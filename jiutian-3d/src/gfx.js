@@ -147,8 +147,9 @@ export class Gfx {
           float dei = depthEdge > 0.0 ? depthEdgeIndicator(uv, depth) : 0.0;
           float nei = normalEdge > 0.0 ? normalEdgeIndicator(uv, depth, normal) : 0.0;
           float strength = dei > 0.0 ? (1.0 - depthEdge * dei) : (1.0 + normalEdge * nei);
-          float distanceToPlane = max(0., depth * 199.9 + .1 - 62.) * air.w;
-          float mist = 1. - exp(-distanceToPlane * distanceToPlane);
+          float rawDist = max(0., depth * 199.9 + .1 - 61.5);
+          float distanceToPlane = rawDist * air.w;
+          float mist = min(0.64, 1. - exp(-distanceToPlane * distanceToPlane));
           vec3 col = mix(texel.rgb * strength, air.rgb, mist) * tint;
           vec2 q = vUv - 0.5; col *= 1.0 - vig * dot(q, q) * 1.6;   // 暗角
           col = mix(col, vec3(0.0), fade);
@@ -191,10 +192,18 @@ export class Gfx {
     this.texel = (2 * hh) / this.rh;      // 一个纹素对应的世界长度
     this.halfW = hw; this.halfH = hh;
   }
-  setMist(density) {
-    const fog=this.mist;
-    fog.color.copy(this.scene.background);fog.density=density;
-    this.fsMat.uniforms.air.value.set(fog.color.r,fog.color.g,fog.color.b,fog.density);
+  setMist(density, tintHex = null, tintMix = 0) {
+    const fog = this.mist;
+    fog.color.copy(this.scene.background);
+    if (tintHex != null && tintMix > 0) {
+      // 将地貌大气色与随昼夜流转的当前天色柔和融合，兼顾地形氛围与清晨/黄昏/夜晚光影统一
+      const t = this.fsMat.uniforms.tint.value;
+      const dayLum = Math.max(0.28, Math.min(1, (t.x + t.y + t.z) / 3));
+      _c.setHex(tintHex).multiplyScalar(dayLum);
+      fog.color.lerp(_c, tintMix);
+    }
+    fog.density = density;
+    this.fsMat.uniforms.air.value.set(fog.color.r, fog.color.g, fog.color.b, fog.density);
   }
   setFocus(v) { if(this.focus!==v) { this.focus=v;this._frustum(); } }
   setZoom(z) { if (Math.abs(z - this.zoom) > 1e-4) { this.zoom = z; this._frustum(); } }

@@ -794,3 +794,213 @@ export function fxFireflyExplode(G, x, y, z, r, lv) {
   G.fx.burst(x, y + 0.9, z, lv >= 3 ? 34 : 24, { color: [0x62f8b8, 0xffe878, 0xffffff], glow: 1, speed: 6.2, life: 0.58, size: 0.14, grav: 2.2, up: 1.8 });
   G.fx.flashLight(x, y + 1.4, z, 0x72ffc8, 7.2, 11, 0.42);
 }
+
+/* ============================================================================
+ * 九、紫微宿命双通用神通特效（《七杀破军诀》与《斗数借星术》）
+ * ============================================================================ */
+
+/** 19. 《七杀破军诀》：血金煞气狂战气环 + 3D 立体破军战旗虚影破土矗立 + 赤金战意回流 */
+export function fxZiweiQisha(G, x, y, z, r, lv) {
+  const { fx } = G;
+  // ① 地面血金双层煞阵与交叉斩气环
+  fx.runeCircle(x, y, z, r * 1.12, 0.95, { palette: "blood", texUrl: VFX_ASSETS.thunderRune.url, rotSpeed: -2.6 });
+  fx.ring(x, y + 0.14, z, r * 1.04, 0xff4c42, 0.48, true);
+  fx.ring(x, y + 0.28, z, r * 0.78, 0xffd26e, 0.56, true);
+  fx.bossSpinSlash(x, y + 0.68, z, r * 0.95, "blood");
+
+  // 倾斜双层狂战血金光环
+  for (let i = 0; i < 2; i++) {
+    const tMat = glowMat(i === 0 ? 0xff4e42 : 0xffd270, 0.88);
+    const torus = new THREE.Mesh(new THREE.TorusGeometry(r * (0.48 + i * 0.14), 0.065, 6, 26), tMat);
+    torus.position.set(x, y + 0.92 + i * 0.22, z);
+    torus.rotation.set(Math.PI / 2 + (i ? 0.34 : -0.34), 0, i * 0.8);
+    torus.layers.set(LAYER_FX);
+    fx.spawnMesh(torus, {
+      life: 0.62, disposeGeo: true,
+      update: (_, k) => {
+        torus.scale.setScalar(0.55 + k * 1.15);
+        torus.rotation.z += (i ? -0.18 : 0.18);
+        tMat.opacity = 0.88 * (1 - k);
+      }
+    });
+  }
+
+  // ② 3D 破军战旗虚影（矗立于施法者斜后侧，猎猎飘荡后化煞芒散去）
+  const yaw = G.P?.face || 0;
+  const bx = x - Math.sin(yaw) * 0.72 + Math.cos(yaw) * 0.62, bz = z - Math.cos(yaw) * 0.72 - Math.sin(yaw) * 0.62;
+  const flagGrp = new THREE.Group();
+  flagGrp.position.set(bx, y, bz);
+  flagGrp.rotation.y = yaw + 0.36;
+
+  const poleMat = glowMat(0xffd278, 0.92);
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.052, 3.35, 6), poleMat);
+  pole.position.y = 1.68;
+  const spear = new THREE.Mesh(new THREE.ConeGeometry(0.125, 0.46, 4), glowMat(0xfff0b8, 0.96));
+  spear.position.y = 3.54;
+  const cross = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.06, 0.06), poleMat);
+  cross.position.set(0.48, 3.0, 0);
+
+  const clothMat = new THREE.MeshBasicMaterial({ color: 0xd82032, transparent: true, opacity: 0.92, side: THREE.DoubleSide, depthWrite: false });
+  const cloth = new THREE.Mesh(new THREE.PlaneGeometry(1.28, 1.92, 4, 2), clothMat);
+  cloth.position.set(0.64, 2.02, 0);
+  const trimMat = glowMat(0xffd46a, 0.94);
+  const emblem = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), trimMat);
+  emblem.position.set(0.56, 1.92, 0.03); emblem.scale.set(0.95, 1.45, 0.22);
+  const auraRing = new THREE.Mesh(new THREE.RingGeometry(0.52, 0.78, 16), glowMat(0xff5240, 0.78));
+  auraRing.rotation.x = -Math.PI / 2; auraRing.position.y = 0.1;
+
+  for (const m of [pole, spear, cross, cloth, emblem, auraRing]) m.layers.set(LAYER_FX);
+  flagGrp.add(pole, spear, cross, cloth, emblem, auraRing);
+  fx.spawnMesh(flagGrp, {
+    life: 1.18, disposeGeo: true,
+    update: (f, k) => {
+      // 破土迅猛升起，随后随风猎动并缓缓虚化
+      const rise = Math.min(1, k / 0.18);
+      flagGrp.position.y = y - (1 - rise) * 1.45;
+      cloth.rotation.y = Math.sin(f.t * 14) * 0.24;
+      cloth.rotation.z = Math.cos(f.t * 9.5) * 0.06;
+      emblem.rotation.z = f.t * 3.2;
+      auraRing.rotation.z = -f.t * 2.8;
+      auraRing.scale.setScalar(0.8 + Math.sin(f.t * 8) * 0.15 + k * 0.55);
+      const fade = k > 0.68 ? 1 - (k - 0.68) / 0.32 : 1;
+      poleMat.opacity = 0.92 * fade;
+      spear.material.opacity = 0.98 * fade;
+      clothMat.opacity = 0.86 * fade;
+      trimMat.opacity = 0.94 * fade;
+      auraRing.material.opacity = 0.78 * fade;
+    }
+  });
+
+  // ③ 血金煞气冲天星屑与闪光
+  fx.burst(x, y + 1.0, z, 26 + lv * 6, {
+    color: [0xff3c3c, 0xffd268, 0xff8a48, 0xffffff],
+    glow: 1, speed: 6.4, life: 0.68, size: 0.15, grav: 1.6, up: 2.6
+  });
+  fx.flashLight(x, y + 1.8, z, 0xff4c38, 8.2, 13, 0.48);
+}
+
+/** 《七杀破军诀》持续狂战期周身血金气环微粒刷新 */
+export function fxZiweiQishaAura(G, P, dt, chain = 0) {
+  if (!P || P.dead || Math.random() > dt * (10 + chain * 5)) return;
+  const a = Math.random() * Math.PI * 2, rad = 0.52 + Math.random() * 0.42;
+  G.fx.add({
+    x: P.x + Math.cos(a) * rad,
+    y: P.y + 0.12 + Math.random() * 0.65,
+    z: P.z + Math.sin(a) * rad,
+    vx: -Math.sin(a) * 0.9,
+    vy: 1.15 + chain * 0.25 + Math.random() * 0.6,
+    vz: Math.cos(a) * 0.9,
+    life: 0.48,
+    size: 0.085 + chain * 0.014,
+    color: Math.random() < 0.45 ? 0xffd870 : 0xff4642,
+    color2: 0x8f101c,
+    glow: 1,
+    shrink: true
+  });
+}
+
+/** 20. 《斗数借星术》：脚下紫微十二宫星图展开 + 紫金借星天柱落芒（支持双曜并照/斗转星移双态演绎） */
+export function fxZiweiJixing(G, x, y, z, r, lv, doubled) {
+  const { fx, P } = G;
+  // ① 地面紫微十二宫星图阵盘（外环 + 内方宫框 + 12 宫发光星位顶点依次旋转展开）
+  const chartGrp = new THREE.Group();
+  chartGrp.position.set(x, y + 0.09, z);
+  const outerMat = glowMat(0xb682ff, 0.74);
+  const outerRing = new THREE.Mesh(new THREE.RingGeometry(r * 0.88, r * 0.97, 24), outerMat);
+  outerRing.rotation.x = -Math.PI / 2;
+  const innerMat = glowMat(0xf5cf72, 0.76);
+  const innerRing = new THREE.Mesh(new THREE.RingGeometry(r * 0.48, r * 0.54, 12), innerMat);
+  innerRing.rotation.x = -Math.PI / 2;
+  // 十二宫星位节点与对宫星轨金线
+  const starMat = glowMat(0xfff4c2, 0.96);
+  const palaceNodes = [];
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    const node = new THREE.Mesh(new THREE.OctahedronGeometry(i % 3 === 0 ? 0.14 : 0.095, 0), starMat);
+    node.position.set(Math.cos(a) * r * 0.72, 0.08, Math.sin(a) * r * 0.72);
+    node.layers.set(LAYER_FX);
+    chartGrp.add(node);
+    palaceNodes.push(node);
+  }
+  const diagMat = glowMat(0x96d4ff, 0.72);
+  for (let i = 0; i < 6; i++) {
+    const line = new THREE.Mesh(new THREE.PlaneGeometry(r * 1.44, 0.055), diagMat);
+    line.rotation.set(-Math.PI / 2, 0, (i / 6) * Math.PI);
+    line.position.y = 0.02;
+    line.layers.set(LAYER_FX);
+    chartGrp.add(line);
+  }
+  for (const m of [outerRing, innerRing]) m.layers.set(LAYER_FX);
+  chartGrp.add(outerRing, innerRing);
+
+  fx.spawnMesh(chartGrp, {
+    life: 1.25, disposeGeo: true,
+    update: (f, k) => {
+      const open = Math.min(1, k / 0.16);
+      chartGrp.scale.setScalar(0.25 + open * 0.75);
+      chartGrp.rotation.y = f.t * (doubled ? 1.45 : -2.1);
+      const fade = k > 0.72 ? 1 - (k - 0.72) / 0.28 : 1;
+      outerMat.opacity = 0.92 * fade;
+      innerMat.opacity = 0.88 * fade;
+      starMat.opacity = 0.96 * fade;
+      diagMat.opacity = 0.72 * fade;
+      palaceNodes.forEach((n, idx) => { n.position.y = 0.08 + Math.sin(f.t * 8 + idx * 0.6) * 0.1; });
+    }
+  });
+
+  // ② 紫金借星落芒天柱（双曜并照降下紫金+苍金双星天柱；斗转星移降下星蓝单柱并向主角回流减 CD 星芒）
+  const beams = doubled
+    ? [[0, 0, 0xc792ff, 0xffe486, 1.05], [0.95, -0.65, 0x8ad8ff, 0xfff4c2, 0.74]]
+    : [[0, 0, 0xb896ff, 0x86e0ff, 0.88]];
+  for (const [ox, oz, colOuter, colCore, sc] of beams) {
+    const bGrp = new THREE.Group();
+    bGrp.position.set(x + ox, y, z + oz);
+    const outM = glowMat(colOuter, 0.52);
+    const inM = glowMat(colCore, 0.76);
+    const colOut = new THREE.Mesh(new THREE.CylinderGeometry(0.42 * sc, 0.82 * sc, 10.5, 12, 1, true), outM);
+    colOut.position.y = 5.25;
+    const colIn = new THREE.Mesh(new THREE.CylinderGeometry(0.15 * sc, 0.28 * sc, 10.8, 10, 1, true), inM);
+    colIn.position.y = 5.4;
+    const starHead = new THREE.Mesh(new THREE.OctahedronGeometry(0.52 * sc, 1), glowMat(0xfff6d2, 0.92));
+    starHead.position.y = 7.6;
+    for (const m of [colOut, colIn, starHead]) m.layers.set(LAYER_FX);
+    bGrp.add(colOut, colIn, starHead);
+    fx.spawnMesh(bGrp, {
+      life: 0.78, disposeGeo: true,
+      update: (f, k) => {
+        const drop = Math.min(1, k / 0.22);
+        starHead.position.y = 7.6 * (1 - drop) + 0.65;
+        starHead.rotation.y = f.t * 9;
+        starHead.scale.setScalar(1 + Math.sin(k * Math.PI) * 0.65);
+        const w = (1 - k * 0.45) * (0.4 + drop * 0.6);
+        colOut.scale.set(w, 1, w);
+        colIn.scale.set(w * 0.9, 1, w * 0.9);
+        const fade = k > 0.42 ? 1 - (k - 0.42) / 0.58 : 1;
+        outM.opacity = 0.52 * fade;
+        inM.opacity = 0.76 * fade;
+        starHead.material.opacity = 0.92 * fade;
+      }
+    });
+  }
+
+  fx.runeCircle(x, y + 0.04, z, r * (doubled ? 1.16 : 0.96), 0.85, { palette: "thunder", texUrl: VFX_ASSETS.thunderRune.url, rotSpeed: doubled ? 3.2 : -3.2 });
+  fx.ring(x, y + 0.16, z, r * (doubled ? 1.15 : 0.95), doubled ? 0xffe284 : 0xc79aff, 0.55, true);
+  fx.burst(x, y + 0.95, z, doubled ? 38 + lv * 6 : 24 + lv * 5, {
+    color: doubled ? [0xffe484, 0xc896ff, 0x8ce2ff, 0xffffff] : [0xc896ff, 0x86e0ff, 0xffe8a0],
+    glow: 1, speed: doubled ? 7.2 : 5.4, life: 0.72, size: 0.14, grav: 1.2, up: 2.8
+  });
+
+  // 斗转星移（缩减 CD）时，星光逆流回旋向主角汇聚
+  if (!doubled && P) {
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2;
+      const sx = x + Math.cos(a) * r * 0.8, sz = z + Math.sin(a) * r * 0.8;
+      fx.add({
+        x: sx, y: y + 0.45 + (i % 3) * 0.25, z: sz,
+        vx: (P.x - sx) * 2.1, vy: 1.2, vz: (P.z - sz) * 2.1,
+        life: 0.52, size: 0.11, color: 0x86e4ff, color2: 0xffe896, glow: 1, shrink: true
+      });
+    }
+  }
+  fx.flashLight(x, y + 2.2, z, doubled ? 0xffe084 : 0xc898ff, doubled ? 9.5 : 7.6, 15, 0.52);
+}

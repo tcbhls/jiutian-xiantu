@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <radialGradient id="qsBg" cx="50%" cy="46%" r="54%">
+      <stop offset="0%" stop-color="#5e1622"/>
+      <stop offset="68%" stop-color="#240b14"/>
+      <stop offset="100%" stop-color="#11060b"/>
+    </radialGradient>
+    <linearGradient id="qsGold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fff4be"/>
+      <stop offset="52%" stop-color="#f5be54"/>
+      <stop offset="100%" stop-color="#a8621c"/>
+    </linearGradient>
+    <linearGradient id="qsFlag" x1="0%" y1="0%" x2="100%" y2="85%">
+      <stop offset="0%" stop-color="#ff4c4c"/>
+      <stop offset="55%" stop-color="#b81b2a"/>
+      <stop offset="100%" stop-color="#5e0d1a"/>
+    </linearGradient>
+    <linearGradient id="qsSlash" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#ff4838" stop-opacity="0"/>
+      <stop offset="45%" stop-color="#ff7848"/>
+      <stop offset="100%" stop-color="#fff7c2"/>
+    </linearGradient>
+  </defs>
+  <!-- 外玄金圆框与血煞星环 -->
+  <circle cx="64" cy="64" r="59" fill="url(#qsBg)" stroke="#1c1816" stroke-width="5"/>
+  <circle cx="64" cy="64" r="54" fill="none" stroke="url(#qsGold)" stroke-width="3.5"/>
+  <circle cx="64" cy="64" r="46" fill="none" stroke="#ff6b52" stroke-width="2" stroke-dasharray="10 6" opacity=".68"/>
+  <!-- 斜斩血金煞气弧 -->
+  <path d="M18,98 C34,62 66,30 108,20 C84,48 56,82 28,108 Z" fill="url(#qsSlash)" opacity=".82"/>
+  <path d="M14,76 C44,68 78,44 106,18" fill="none" stroke="#ffe48c" stroke-width="3.2" stroke-linecap="round"/>
+  <!-- 破军战旗旗杆与血焰矛尖 -->
+  <line x1="36" y1="22" x2="36" y2="108" stroke="#1c1816" stroke-width="11" stroke-linecap="round"/>
+  <line x1="36" y1="22" x2="36" y2="108" stroke="#85522c" stroke-width="6" stroke-linecap="round"/>
+  <line x1="36" y1="28" x2="36" y2="96" stroke="#f5c458" stroke-width="2" stroke-dasharray="6 7"/>
+  <polygon points="36,8 45,25 36,30 27,25" fill="url(#qsGold)" stroke="#1c1816" stroke-width="3.2" stroke-linejoin="round"/>
+  <!-- 猎猎破军燕尾血金大旗 -->
+  <path d="M40,29 L98,35 C89,47 88,53 96,65 L74,60 L82,78 C64,73 50,74 40,78 Z" fill="url(#qsFlag)" stroke="#1c1816" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M42,35 L91,40 M42,71 L75,71" stroke="url(#qsGold)" stroke-width="2.6" stroke-linecap="round"/>
+  <!-- 旗面七杀鎏金星刃徽记 -->
+  <polygon points="62,40 67,50 77,52 67,56 62,67 57,56 47,52 57,50" fill="url(#qsGold)" stroke="#1c1816" stroke-width="2.2" stroke-linejoin="round"/>
+  <!-- 飞散赤金煞星 -->
+  <polygon points="98,84 102,91 109,94 102,97 98,104 94,97 87,94 94,91" fill="#ffe68c" stroke="#1c1816" stroke-width="1.8"/>
+  <circle cx="88" cy="24" r="3.6" fill="#fff4c4"/>
+  <circle cx="24" cy="48" r="3" fill="#ff785c"/>
+  <circle cx="52" cy="96" r="3.5" fill="#ff9648"/>
+</svg>

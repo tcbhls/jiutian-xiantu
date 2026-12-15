@@ -84,6 +84,9 @@ const SVG_PATHS = {
   coldflower_ic:`<line x1="32" y1="36" x2="32" y2="56" stroke="#2d7a6e" stroke-width="4.5" stroke-linecap="round"/><polygon points="32,8 38,22 32,30 26,22" fill="#9cf2ff" stroke="#1c1816" stroke-width="3"/><polygon points="52,20 41,30 33,28 40,18" fill="#70d8ff" stroke="#1c1816" stroke-width="3"/><polygon points="12,20 24,18 31,28 23,30" fill="#70d8ff" stroke="#1c1816" stroke-width="3"/><polygon points="48,40 35,38 33,30 44,29" fill="#54bcf2" stroke="#1c1816" stroke-width="3"/><polygon points="16,40 20,29 31,30 29,38" fill="#54bcf2" stroke="#1c1816" stroke-width="3"/><circle cx="32" cy="29" r="5" fill="#ffffff"/>`
 };
 export function svgDataUrl(kind) {
+  // 优先命中 assets/icons/items/<kind>.svg 编译期内联高清 128x128 矢量图标（零外链、永不裂图）
+  const inlineKey = `icons/items/${kind}.svg`;
+  if (ICON_MAP && ICON_MAP[inlineKey]) return ICON_MAP[inlineKey];
   const body = SVG_PATHS[kind] || SVG_PATHS.jade;
   return "data:image/svg+xml;utf8," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">${body}</svg>`);
 }

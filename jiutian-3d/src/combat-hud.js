@@ -78,52 +78,95 @@ export function syncSkills(G,st,sid,ATK_ICONS) {
 }
 
 
-// 角色旁的像素弧环与技能键共读一套计时。画布只在弧段像素发生变化时重绘。
+// 角色旁的像素弧环与技能键共读一套计时。画布只在弧段像素发生变化时重绘，兼具像素锐度与鎏金微光质感。
 export function createArcHud(G) {
   const {P,gfx,ui}=G, canvas=document.createElement("canvas");
   canvas.width=canvas.height=108;
   canvas.id="jt-arc"; canvas.setAttribute("aria-hidden","true");
-  canvas.style.cssText="position:absolute;left:0;top:0;pointer-events:none;image-rendering:pixelated;display:none";
+  canvas.style.cssText="position:absolute;left:0;top:0;pointer-events:none;image-rendering:pixelated;display:none;filter:drop-shadow(0 0 3px rgba(8,12,24,.72))";
   document.getElementById("world").after(canvas);
   const ctx=canvas.getContext("2d"), screen={}, center={x:0,y:0,z:0};
   const unit=x=>Math.max(0,Math.min(1,x||0));
   let age=2, opacity=0, lastMp=1, echo=1, prevKey=null, transform="", width=0;
-  function segment(radius,a,b,thickness,ink) {
+  function segment(radius,a,b,thickness,ink,cap="butt") {
     if(b<=a) return;
     ctx.beginPath();ctx.arc(54,54,radius,a,b);
-    ctx.lineWidth=thickness;ctx.strokeStyle=ink;ctx.stroke();
+    ctx.lineCap=cap;ctx.lineWidth=thickness;ctx.strokeStyle=ink;ctx.stroke();
   }
-  function point(radius,angle,color,r=1) {
+  function diamond(radius,angle,color,core,r=1.6) {
     const x=Math.round(54+radius*Math.cos(angle)), y=Math.round(54+radius*Math.sin(angle));
-    ctx.fillStyle=color;ctx.fillRect(x-r,y-r,r*2+1,r*2+1);
+    ctx.fillStyle="#101420";ctx.fillRect(x-Math.ceil(r)-1,y-Math.ceil(r)-1,Math.ceil(r)*2+2,Math.ceil(r)*2+2);
+    ctx.fillStyle=color;ctx.fillRect(x-Math.round(r),y-Math.round(r),Math.round(r)*2,Math.round(r)*2);
+    if(core) { ctx.fillStyle=core;ctx.fillRect(x,y,1,1); }
+  }
+  function notch(radius,angle,len,color) {
+    const c=Math.cos(angle), s=Math.sin(angle);
+    ctx.beginPath();
+    ctx.moveTo(54+(radius-len)*c,54+(radius-len)*s);
+    ctx.lineTo(54+(radius+len)*c,54+(radius+len)*s);
+    ctx.lineWidth=1.2;ctx.strokeStyle=color;ctx.stroke();
   }
   function paint(mp,ghost,charges,ready,recovery,combo) {
     const key=((((Math.round(mp*100)*101+Math.round(ghost*100))*3+charges)*3+ready)*61+
       Math.round(recovery*60))*51+Math.round(combo*50);
     if(key===prevKey) return;
     prevKey=key;ctx.clearRect(0,0,108,108);
-    const start=-.91, sweep=1.53, end=start+sweep;
-    segment(45,start-.035,end+.035,6,"#11162ad9");
-    segment(45,start,end,3,"#36405a");
-    segment(45,start,start+sweep*ghost,3,"#ffdb86");
-    segment(45,start,start+sweep*mp,3.5,"#677eff");
-    segment(46,start,start+sweep*mp,1.6,"#93ddff");
-    if(mp>0) point(45,start+sweep*mp,"#ffebb5");
-    point(45,start,"#ffe3a0");point(45,end,"#ffe3a0");
-    for(let i=0;i<charges;i++) {
-      const a=start+i*sweep/charges+.033,b=start+(i+1)*sweep/charges-.033;
-      const full=i<ready, f=full?1:i===ready?recovery:0;
-      segment(38,a-.016,b+.016,4.8,"#0e2024df");
-      segment(38,a,b,2.5,"#355354");
-      segment(38,a,a+(b-a)*f,2.8,full?"#73f6c9":"#f1b654");
-      if(f>0) point(38,a+(b-a)*f,full?"#ccffdf":"#fff2b8",.5);
+    const start=-.92, sweep=1.54, end=start+sweep;
+
+    // 1. 外弧 · 灵力环（玄墨外槽 + 暖金消耗残影 + 靛青苍蓝渐变 + 顶缘微光 + 四分刻度 + 鎏金玉扣端饰）
+    const mpGrad=ctx.createLinearGradient(76,12,96,78);
+    mpGrad.addColorStop(0,"#7fe4ff");
+    mpGrad.addColorStop(.52,"#4e8dff");
+    mpGrad.addColorStop(1,"#3a5ce8");
+    segment(45,start-.045,end+.045,7.2,"#0c1222e6");
+    segment(45,start-.018,end+.018,5.0,"#202b44");
+    segment(45,start,end,3.2,"#2e3c5c");
+    if(ghost>mp+.005) {
+      segment(45,start,start+sweep*ghost,3.4,"#f5cb6e");
+      segment(46,start,start+sweep*ghost,1.2,"#fff1bc");
     }
+    if(mp>0) {
+      segment(45,start,start+sweep*mp,3.8,mpGrad);
+      segment(46.2,start,start+sweep*mp,1.4,"#a8eeff");
+      diamond(45,start+sweep*mp,"#ffd982","#ffffff",1.6);
+    }
+    // 三枚四分刻度细痕，直观读出灵力余量
+    for(let q=1;q<=3;q++) notch(45,start+sweep*(q/4),2.1,"#0c1222aa");
+    diamond(45,start-.02,"#e8be6c","#fff4cc",1.4);
+    diamond(45,end+.02,"#e8be6c","#fff4cc",1.4);
+
+    // 2. 内弧 · 身法充能环（翡翠青玉就绪段 / 温润琥珀充能段，分节清晰）
+    const dashGrad=ctx.createLinearGradient(70,18,86,74);
+    dashGrad.addColorStop(0,"#8effdc");
+    dashGrad.addColorStop(1,"#2fd69b");
+    const cdGrad=ctx.createLinearGradient(70,18,86,74);
+    cdGrad.addColorStop(0,"#ffe184");
+    cdGrad.addColorStop(1,"#d98732");
+    for(let i=0;i<charges;i++) {
+      const pad=charges>1?.042:.024;
+      const a=start+i*sweep/charges+pad, b=start+(i+1)*sweep/charges-pad;
+      const full=i<ready, f=full?1:i===ready?recovery:0;
+      segment(37.5,a-.022,b+.022,5.6,"#0a1a20e6");
+      segment(37.5,a,b,2.8,"#244246");
+      if(f>0) {
+        segment(37.5,a,a+(b-a)*f,3.0,full?dashGrad:cdGrad);
+        segment(38.4,a,a+(b-a)*f,1.1,full?"#d4ffef":"#fff2c2");
+        diamond(37.5,a+(b-a)*f,full?"#a6ffe2":"#ffe596","#ffffff",1.1);
+      }
+    }
+
+    // 3. 底弧 · 普攻连段限时续接环（朱赤鎏金渐变 + 末端跳动星点）
     if(combo>0) {
-      segment(43,.72,1.47,5,"#351622e0");
-      segment(43,.74,1.45,2,"#833442");
-      segment(43,.74,.74+.71*combo,2.8,"#ff7043");
-      segment(42,.74,.74+.71*combo,1.4,"#ffd782");
-      point(43,.74+.71*combo,"#fff2b9");
+      const cStart=.74, cEnd=1.46, cNow=cStart+(cEnd-cStart)*combo;
+      const cGrad=ctx.createLinearGradient(82,78,56,96);
+      cGrad.addColorStop(0,"#ff523b");
+      cGrad.addColorStop(.6,"#ff8a3d");
+      cGrad.addColorStop(1,"#ffd978");
+      segment(43,cStart-.03,cEnd+.03,5.8,"#2a1018e6");
+      segment(43,cStart,cEnd,2.4,"#6e2836");
+      segment(43,cStart,cNow,3.0,cGrad);
+      segment(41.8,cStart,cNow,1.2,"#ffe496");
+      diamond(43,cNow,"#ff8852","#fff6cc",1.4);
     }
   }
   function reset() {
