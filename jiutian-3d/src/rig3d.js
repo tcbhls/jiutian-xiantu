@@ -133,6 +133,13 @@ const SOCKETS = {
   cape: ["Cape1", [0, 1.31, -0.11], 1]
 };
 const HAND_SOCKET = { L: ["HandL", [-0.179, 0.752, 0.024]], R: ["HandR", [0.179, 0.752, 0.024]] };
+/** 逐类兵刃校准表：grip = 握持点相对拳心微调（世界对齐帧，米），back = 背负时从握持点到兵刃中点的回缩长度 */
+export const WEAPON_CALIB = {
+  sword: { grip: [0, 0, 0.004] }, saber: { grip: [0, -0.004, 0.006] }, greatsaber: { grip: [0, -0.01, 0.008] },
+  blades: { grip: [0, 0, 0.004] }, whisk: { grip: [0, 0.004, 0] }, bow: { grip: [0, 0, 0] },
+  mage_staff: { grip: [0, 0, 0], back: 0.40 }, staff: { grip: [0, 0, 0], back: 0.40 },
+  spear: { grip: [0, 0, 0], back: 0.55 }, trident: { grip: [0, 0, 0], back: 0.55 }, ruyi: { grip: [0, 0, 0], back: 0.27 }
+};
 
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion(), _v = new THREE.Vector3();
 const _pw = new THREE.Quaternion();
@@ -235,6 +242,8 @@ function buildRig(rig) {
     const [bn, pos] = HAND_SOCKET[side];
     const s = rig.sockets["hand" + side] = mkSocket(bn, pos);
     s.add(hand); hand.position.set(0, 0, 0); hand.quaternion.identity();
+    const cal = side === "R" && WEAPON_CALIB[L.weapon];
+    if (cal) hand.position.fromArray(cal.grip);
   }
   // 其余关节：仅转挂"非身体"附件（剑鞘/刀鞘/葫芦/剑匣/耳针/拳铠前臂），身体体素原地隐藏
   for (const k in SOCKETS) {
@@ -256,6 +265,27 @@ function buildRig(rig) {
   if (pel) for (const c of pel.children) { c.position.x *= 0.55; c.position.y += 0.06; c.position.z -= 0.01; }
   const back = rig.sockets.chest;
   if (back) for (const c of back.children) if (c.position.z < -0.12) c.position.z += 0.085;
+  // M3 逐件校准：养剑葫改为右腰斜挎、剑匣居中贴背并按 5.5 头身缩放、拳铠前臂按纤细臂围收窄
+  if (A.gourd) {
+    const s = rig.sockets.pelvis || (rig.sockets.pelvis = mkSocket(...SOCKETS.pelvis));
+    s.add(A.gourd);
+    A.gourd.position.set(0.17, 0.02, -0.03); A.gourd.scale.setScalar(0.72);
+    A.gourd.userData.baseRot = [0.08, 0.35, 0.22];
+  }
+  if (A.swordBoxObj) { const b = A.swordBoxObj.box; b.position.x = 0; b.position.y = 0.21; b.rotation.set(0.06, 0, 0.08); b.scale.setScalar(0.7); }
+  for (const side of ["L", "R"]) {
+    const s = rig.sockets["fore" + side];
+    if (s) for (const c of s.children) c.scale.set(0.74, 1, 0.74);
+  }
+  // 脱战背负：灵杖/长枪/三叉戟/1~5 阶金箍棒斜背背脊（六阶保留耳际金针）
+  const W0 = L.weapon;
+  rig.backStow = !!A.weapon && (W0 === "mage_staff" || W0 === "spear" || W0 === "trident" || W0 === "staff" || (W0 === "ruyi" && (L.rodStage || 1) <= 5));
+  if (rig.backStow) {
+    rig.weaponHome = A.weapon.parent;
+    rig.backSock = mkSocket("BackSocket", [0, 1.12, -0.16]);
+    rig.backLen = (WEAPON_CALIB[W0] && WEAPON_CALIB[W0].back) || 0.35;
+    rig.stowedNow = false;
+  }
   for (const m of bodyMeshes) m.visible = false;
   if (A.pixelSprite) A.pixelSprite.mesh.visible = false;
   A.body.add(root);
@@ -323,7 +353,8 @@ export function updateRig(A, st, dt) {
 
   // 3) 程序化武打层权重（上半身 / 下半身 / 脊柱 / 头）
   const L = A.look;
-  const holding = !!(L.weapon && (!A.sheathable || A.drawn > 0.5)) && !st.sit && !st.dead;
+  const stowNow = !!rig.backStow && (!!st.sit || (!st.armed && !st.attack && !st.cast && !st.aim && !st.dead && !st.fly));
+  const holding = !!(L.weapon && (!A.sheathable || A.drawn > 0.5)) && !st.sit && !st.dead && !stowNow;
   const drawing = A.sheathable && A.drawn > 0 && A.drawn < 1 && !st.attack;
   const act = !!(st.attack || st.cast || st.aim || drawing) && !st.dead && !st.sit;
   const wUp = st.dead || st.sit ? 0 : act || holding ? 1 : st.talk ? 0.85 : 0;
@@ -338,7 +369,22 @@ export function updateRig(A, st, dt) {
   // 4) 受击白闪同步（程序化身体共用 A.mat.emissive）
   const e = A.mat.emissive;
   if (!rig.emi.equals(e)) { rig.emi.copy(e); for (const k in rig.mats) rig.mats[k].emissive.copy(e); }
+
+  // 5) 武器双态：长兵脱战斜背背脊，入战/施法/御剑回到手骨插槽
+  if (rig.backStow && A.weapon) {
+    const stow = stowNow;
+    if (stow !== rig.stowedNow) { rig.stowedNow = stow; (stow ? rig.backSock : rig.weaponHome).add(A.weapon); }
+    if (A.earPin) A.earPin.visible = false;
+    if (stow) {
+      A.weapon.visible = true;
+      A.weapon.quaternion.copy(BACK_Q);
+      A.weapon.position.copy(BACK_DIR).multiplyScalar(-rig.backLen);
+      A.weapon.scale.set(1, 1, 1);
+    }
+  }
 }
+const BACK_DIR = new THREE.Vector3(-0.62, 0.78, -0.06).normalize();
+const BACK_Q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), BACK_DIR);
 
 const GROUP = {
   Hips: "low", Spine: "spine", Chest: "spine", Neck: "head", Head: "head", HairRoot: null,
