@@ -35,8 +35,12 @@ const style=`
 #jt-radar .jt-fold{position:absolute;right:0;bottom:0;width:clamp(25px,calc(var(--u)*9),36px);height:clamp(25px,calc(var(--u)*9),36px);line-height:1;color:#edcf8c}
 #jt-radar.fold .jt-near{display:none}
 #jt-radar.fold .jt-fold{position:static;font-size:calc(var(--u)*3.6);width:auto;height:calc(var(--u)*11);padding:0 calc(var(--u)*2.5)}
-@media(max-height:470px) and (orientation:landscape){
-  #jt-radar{position:absolute;right:calc(100% + var(--u)*2);top:0;--size:clamp(68px,21vh,94px)}
+@media(max-height:520px) and (orientation:landscape){
+  #jt-radar{margin-top:3px;--size:clamp(64px,min(24vh,calc(100vh - var(--st) - var(--sb) - 244px)),104px)}
+  #jt-radar .jt-fold,#jt-radar.fold .jt-fold{height:28px;min-width:28px;font-size:12px}
+}
+@media(max-height:310px) and (orientation:landscape){
+  #jt-radar{position:absolute;right:calc(100% + 8px);top:0;margin:0}
 }
 #panel:has(#jt-map-wide){width:min(96vw,calc(var(--u)*245))}
 #jt-map-wide{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.86fr);align-items:center;gap:calc(var(--u)*4)}
@@ -267,12 +271,13 @@ export function createMinimap(G) {
     if(!G.isPlay() || G.busy() || ui.dlgOpen || ui.panelOpen) return;
     if(world!==G.W) { reset();world=G.W; }
     G.sfx.open();
+    const dismiss=()=>{panel=null;ui.closePanel();update(0,true);};
     const body=ui.openPanel("灵识罗盘 · "+curMap().name,`<div id="jt-map-wide">
       <canvas id="jt-map-full" width="${FULL}" height="${FULL}" aria-label="全图，点按以标记"></canvas>
       <div><div class="jt-info"></div><div class="jt-key"></div>
       <small>白锥为朝向，北上南下。点选地标或空地，在罗盘上留下引路旗。</small>
       <div class="jt-ports"></div></div></div>`,
-      [["清除标记",()=>pick(null)],["合上",()=>{panel=null;ui.closePanel();update(0,true);}]]);
+      [["清除标记",()=>pick(null)],["合上",dismiss]],null,null,{dismiss});
     panel={map:body.querySelector("#jt-map-full"),info:body.querySelector(".jt-info")};
     panel.map.onclick=locate;
     const key=body.querySelector(".jt-key"), links=body.querySelector(".jt-ports");

@@ -1,4 +1,5 @@
 import { createProgression, graduateSave, sandbox, setArts, stockGear } from "./dev-progression.js";
+import { MAPS } from "./world.js";
 import { MOYUAN } from "./map-moyuan.js";
 import { MOVE_ARTS } from "./movement-arts.js";
 import { SPECIAL_WEAPONS } from "./special-weapons.js";
@@ -152,18 +153,12 @@ export function createDevTools(G) {
   const growth=createProgression(G,dev);
 
   // 创建右上角「调试」按钮，并绑定快捷键与头像三连击唤醒
-  const topR = document.getElementById("top-r"), menuBtn = document.getElementById("btn-menu");
-  const rowWrap = document.createElement("div");
-  rowWrap.style.cssText = "display:flex;gap:calc(var(--u)*1.5);pointer-events:auto";
+  const menuBtn = document.getElementById("btn-menu");
   const gmBtn = document.createElement("button");
   gmBtn.id = "btn-gm";
   gmBtn.className = "pn dark";
   gmBtn.textContent = "调试";
-  gmBtn.style.cssText = "pointer-events:auto;width:calc(var(--u)*13);height:calc(var(--u)*11);font-size:calc(var(--u)*4);color:var(--gold);box-shadow:inset 0 0 0 var(--u) #7a5c22";
-  if (topR && menuBtn) {
-    topR.insertBefore(rowWrap, menuBtn);
-    rowWrap.append(gmBtn, menuBtn);
-  }
+  menuBtn?.before(gmBtn);
   const syncBtnVis = () => { gmBtn.classList.toggle("hide", localStorage.getItem(HIDE_BTN_KEY) === "1"); };
   syncBtnVis();
 
@@ -228,7 +223,8 @@ export function createDevTools(G) {
       acts.push(() => applyPreset(id, title));
       body += `<div class="li"><div><b>${title}</b><br><small>${desc}</small></div><button class="op" data-i="${k}">直入</button></div>`;
     });
-    G.ui.openPanel("⚡ 天道调试 · 选关直入", body, [["返回标题", () => { if (tEl) tEl.style.visibility = ""; G.ui.closePanel(); }]], null, acts);
+    const dismiss = () => { if (tEl) tEl.style.visibility = ""; G.ui.closePanel(); };
+    G.ui.openPanel("⚡ 天道调试 · 选关直入", body, [["返回标题", dismiss]], null, acts, { dismiss });
   }
 
   /** 游戏内 5 标签完整调试台 */
@@ -244,30 +240,33 @@ export function createDevTools(G) {
     let body = "";
     const addBtn = (label, desc, fn, btnText = "执行", hi = false) => {
       const k = acts.length; acts.push(fn);
-      body += `<div class="li"><div><b>${label}</b>${desc ? `<br><small>${desc}</small>` : ""}</div><button class="op${hi ? " on" : ""}" data-i="${k}">${btnText}</button></div>`;
+      body += `<div class="li"><div><b>${label}</b>${desc ? `　<small>${desc}</small>` : ""}</div><button class="op${hi ? " on" : ""}" data-i="${k}">${btnText}</button></div>`;
     };
 
-    function chip(label,action,on=false,style="") {
+    function chip(label,action,on=false,description="",style="") {
       const k=acts.push(()=>{if(G.S===S) return action();})-1;
-      return `<button class="op${on?" on":""}" style="white-space:normal;min-width:0;text-align:center;padding:.36em .5em;${style}" data-i="${k}">${label}</button>`;
+      // 工具条用短签，悬停与读屏保留完整动作（尤其区分原地解锁和切换存档）。
+      const hint=description ? ` title="${description}" aria-labelledby="gm-action-${k}"` : "";
+      const detail=description ? `<span id="gm-action-${k}" hidden>${description}</span>` : "";
+      return `<button class="op${on?" on":""}" style="min-width:0;text-align:center;padding:.24em .36em;${style}" data-i="${k}"${hint}>${label}${detail}</button>`;
     }
     const refresh=action=>()=>{ action(); openDev(tab); };
-    const grid=(cols,buttons)=>'<div style="display:grid;grid-template-columns:repeat('+cols+',minmax(0,1fr));gap:.3em;margin-bottom:.4em">'+buttons.join("")+'</div>';
+    const grid=(cols,buttons,cls="")=>'<div class="'+cls+'" style="display:grid;grid-template-columns:repeat('+cols+',minmax(0,1fr));gap:.3em;margin-bottom:.3em">'+buttons.join("")+'</div>';
     const free=growth.isFree();
-    body+=grid(1,[
-      chip("🌟 原地一键全解锁（保留当前地图与剧情现场）",refresh(()=>growth.unlockAll()),false,
+    body+=grid(4,[
+      chip("🌟全解锁",refresh(()=>growth.unlockAll()),false,"原地一键全解锁（保留当前地图与剧情现场）",
         "background:linear-gradient(#ffe79d,#e2ae55);color:#442810;border-color:#87521b;font-weight:bold"),
-      chip("🔓 无限制自由养成模式 · "+(free?"已开启":"已关闭"),refresh(()=>growth.setFree()),free)
-    ]);
-    body+=grid(2,[chip("全功法/身法解锁为 1 重",refresh(()=>growth.train(1))),
-      chip("全功法/身法一键直满 3 重化境",refresh(()=>growth.train(3)))]);
+      chip("🔓自由养成:"+(free?"开":"关"),refresh(()=>growth.setFree()),free,"无限制自由养成模式 · "+(free?"已开启":"已关闭")),
+      chip("📖功法1重",refresh(()=>growth.train(1)),false,"全功法/身法解锁为 1 重"),
+      chip("✨全满3重",refresh(()=>growth.train(3)),false,"全功法/身法一键直满 3 重化境")
+    ],"gm-tools");
     const launch=fn=>()=>{ G.ui._isDev=false; fn(); };
     if(free) body+=grid(4,[chip("神兵谱",launch(()=>G.EQ.openRuyi())),chip("锻造",launch(()=>G.EQ.openForge())),
-      chip("炼丹",launch(()=>G.PANELS.openAlchemy())),chip("宝库",launch(()=>G.PANELS.openTreasury()))]);
+      chip("炼丹",launch(()=>G.PANELS.openAlchemy())),chip("宝库",launch(()=>G.PANELS.openTreasury()))],"gm-tools");
     if (tab === 0) {
-      body+=G.ZW.devPanel(acts,()=>openDev(0));
+      body+='<div class="gm-fate">'+G.ZW.devPanel(acts,()=>openDev(0))+'</div>';
+      body += '<p><small>切入节点会重建进度，建议先在「快照存档」中留档。</small></p>';
       addBtn(sandbox[1],sandbox[2],()=>applyPreset(sandbox[0],sandbox[1]),"切入",true);
-      body += `<p><small>一键切换到任意章节剧情节点，免去重头跑任务（提示：若想保留当前进度，可先在「快照存档」页存一个快照）。</small></p>`;
       addBtn("🌱 开局 · 初入青云镇", "凡人初始状态，测新手引导与阿萤卦摊", () => applyPreset("ch1_start", "初入青云镇"), "切入");
       addBtn("🌊 第一章中段 · 锁龙寒潭拔棒前", "炼气中期，直达东岸瀑布寒潭，测拔乌铁杆与全镇支线", () => applyPreset("ch1_mid", "第一章中段"), "切入");
       addBtn("🔥 第一章决战 · 南坡厉坤营地前", "炼气圆满+二阶赤铜盘龙棒，直面首领厉坤", () => applyPreset("ch1_boss", "第一章决战"), "切入");
@@ -456,7 +455,8 @@ export function createDevTools(G) {
       }, hidden ? "显示" : "隐藏");
     }
 
-    G.ui.openPanel("🛠️ 天道调试台（~ / F2 快捷键）", body, [["返回游戏", () => { G.ui._isDev = false; G.ui.closePanel(); }]], tabs, acts);
+    const dismiss = () => { G.ui._isDev = false; G.ui.closePanel(); };
+    G.ui.openPanel("🛠️ 天道调试台（~ / F2 快捷键）", body, [["返回游戏", dismiss]], tabs, acts, { dismiss });
     G.ui._isDev = true;
     const pane=G.ui.panel.querySelector(".body");
     pane.dataset.gm=String(tab);

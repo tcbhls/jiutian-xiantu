@@ -94,13 +94,15 @@ export const ZIWEI_STYLE = `
   flex:1;min-height:0;padding:.58em 0;position:relative;z-index:3;
 }
 #ziwei-dialog .zw-scroll{
-  min-width:0;overflow-y:auto;overflow-x:hidden;padding:.55em .65em;touch-action:pan-y;overscroll-behavior:contain;
+  min-width:0;min-height:0;overflow-y:auto;overflow-x:hidden;padding:.55em .65em;
+  touch-action:pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
   background:
     radial-gradient(circle at 12% 8%,rgba(245,205,125,.07),transparent 45%),
     linear-gradient(180deg,rgba(33,28,23,.72),rgba(16,20,28,.76));
   border:1px solid rgba(186,146,84,.38);box-shadow:inset 0 0 26px rgba(0,0,0,.42);
   scrollbar-color:#a8844c #0e131d;scrollbar-width:thin;
 }
+#ziwei-dialog .zw-scroll button,#ziwei-dialog .zw-scroll input,#ziwei-dialog .zw-scroll select{touch-action:pan-y}
 #ziwei-dialog .zw-scroll::-webkit-scrollbar{width:4px;background:#101620}
 #ziwei-dialog .zw-scroll::-webkit-scrollbar-thumb{background:#b58f52}
 
@@ -372,6 +374,13 @@ export const ZIWEI_STYLE = `
 @keyframes zw-star-flash{0%{filter:brightness(1.48)}45%{filter:brightness(1.16)}100%{filter:brightness(1)}}
 @keyframes zw-center-glow{0%{box-shadow:inset 0 0 0 2px #ffe69a,inset 0 0 46px rgba(255,214,112,.45)}100%{box-shadow:inset 0 0 0 1px rgba(232,192,114,.34),inset 0 0 30px rgba(0,0,0,.62)}}
 
+/* 仅在左卷独立滚动时贴底收暗；滚到底后渐变落在末行下方，不截字、不接收触摸。 */
+@media (orientation:landscape) and (min-height:316px) and (min-width:481px){
+  #ziwei-dialog .zw-scroll::after{
+    content:"";display:block;position:sticky;bottom:0;height:1.3em;pointer-events:none;
+    background:linear-gradient(transparent,rgba(12,16,24,.8));
+  }
+}
 /* —— 手机横屏高密度舒适排布（320px~520px 高度下左右双栏一屏尽览） —— */
 @media (orientation:landscape) and (max-height:520px){
   #ziwei-dialog{

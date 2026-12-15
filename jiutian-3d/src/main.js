@@ -22,6 +22,7 @@ import { Fx } from "./fx.js";
 import { initAudio, sfx, setMood, setAudio } from "./audio.js";
 import { Input } from "./input.js";
 import { UI } from "./ui.js";
+import { NPC_BARKS } from "./npc-barks.js";
 import { REALMS, SKILLS, FOES, SPAWNS, NPCS, QUESTS, TALK, CHESTS, GATES } from "./data.js";
 import { DAY_LEN, SEASONS, timeOf, applySky } from "./daytime.js";
 import { createFoeAI } from "./foe-ai.js";
@@ -42,8 +43,8 @@ const gfx = new Gfx(document.getElementById("gl"));
 gfx.scene.background = new THREE.Color(0xbfd3e6);
 let mapId = "town", W = enterMap("town", gfx.scene);
 const fx = new Fx(gfx.scene, groundH);
-const ui = new UI(gfx);
 const input = new Input();
+const ui = new UI(gfx, input);
 document.getElementById("load").remove();
 // 对话头像：按说话人名字找到人物外观（主角同步当前服装外观），优先高清透明立绘，其余用 3D 模型渲染
 const LOOK_BY_NAME = {
@@ -142,7 +143,8 @@ function resetCombat(full = false) {
   combatEpoch++; G.CUT?.reset(); G.ZW?.reset();
   clearTimeout(deathTimer);
   resetPlayer(P, full); EQ.reset(full); MA.reset(full); fx.reset(); AI.hazards.length = 0;
-  flySword.visible = false; hero.flash = 0; gfx.shake = hitStop = 0;
+  flySword.visible = false; hero.flash = 0; gfx.shake = G.hitStopT = 0;
+  speaker = null; barkWait = rnd(14, 22);
   breaking = false; useT = 0; guide.visible = false;
   ui.clearCombat(); input.reset();
   PETS.despawn(); COMP.despawn();
@@ -367,20 +369,19 @@ function gainXp(n, quiet) {
 }
 function breakthrough() {
   if (S.realm === 13) S.moveArts.ma_thunder ||= 1;
-  applyRealm(true); sfx.level(); fx.levelUp(P.x, P.y, P.z); gfx.shake = 0.35; hitStop = 0.12;
+  applyRealm(true); sfx.level(); fx.levelUp(P.x, P.y, P.z); gfx.shake = 0.35; G.hitStopT = .045;
   ui.zone("突破 · " + REALMS[S.realm].n, "气血灵力尽复");
   if (S.realm === SKILLS.s2.unlock && S.flags.gotS2) ui.toast("《万剑归宗》已可催动");
   checkQuests();
 }
 
 /* ---------- 战斗结算 ---------- */
-let hitStop = 0;
 function damageFoe(f, dmg, crit, kx, kz, kb = 3, options = {}) {
   if (!f || f.dead || f.removed || P.dead || !Number.isFinite(dmg) || dmg <= 0) return;
   f.mhp = clamp(finite(f.mhp, f.d.hp), 1, 1e10);
   f.hp = clamp(finite(f.hp, f.mhp), 0, f.mhp);
   kx = finite(kx); kz = finite(kz); kb = clamp(kb, 0, 100);
-  const armor = !!(f.d.boss || f.d.elite), heavy = kb >= 4;
+  const armor = !!(f.d.boss || f.d.elite), heavy = kb >= 4, winding = f.state === "wind";
   if (f.hiddenT > 0) return;
   if (!options.pure) {
     dmg=adjustFoeDamage(S,f,heavy,dmg);
@@ -409,17 +410,26 @@ function damageFoe(f, dmg, crit, kx, kz, kb = 3, options = {}) {
   const y = f.a.root.position.y + (f.d.quad ? 0.5 * f.a.scale : 0.95);
   fx.hit(f.x, y, f.z, crit); fx.blood(f.x, y, f.z, f.d.quad ? 0x8a2a22 : f.d.model === "puppet" || f.d.model === "ironpuppet" ? 0x9a6a3e : f.d.model === "shadow" ? 0x6a3a9a : 0xa82a22);
   ui.float(String(Math.round(dmg)), { x: f.x, y: y + 0.7, z: f.z }, crit ? "crit" : "");
-  sfx.hit(crit,P.weaponId); hitStop = Math.max(hitStop, crit ? 0.085 : 0.045, finite(options.hitStop)); gfx.shake = Math.max(gfx.shake, crit ? 0.22 : 0.1);
+  // 同帧群攻只取最强的一次，不叠加时长。兼容器灵旧 hitStop 提示与同心合击。
+  // U 槽或神兵 E 在施法期内命中；非必杀的冷却中技能不放大普通攻击。
+  const ultimate = options.ultimate || options.bond || (P.atkI < 0 && P.castT > 0 && (
+    (P.cd3 > 0 && recentCast(P.cd3, EQ.uCd())) ||
+    (P.cd2 > 0 && (curStyle(S).special || S.eq.w === "w_ruyi") && recentCast(P.cd2, EQ.eCd()))));
+  const finish = !f.hp || ultimate || (winding && f.state !== "wind");
+  G.hitStopT = Math.max(G.hitStopT, finish ? 0.045 : crit || heavy || options.hitStop ? 0.028 : 0);
+  f.a.hitFlash = 0.08;
+  sfx.hit(crit,P.weaponId); gfx.shake = Math.max(gfx.shake, crit ? 0.22 : 0.1);
   f.label.e.querySelector(".eb i").style.width = Math.max(0, f.hp / f.mhp * 100) + "%";
   if (f.duel) { if (f.hp <= f.mhp * 0.12) endDuel(true); else if (duel) ui.boss(f.d.n, f.hp / f.mhp); return; }
   if (f.hp <= 0) killFoe(f);
 }
+function recentCast(left, total) { return left <= total && total - left < .7; }
 function killFoe(f) {
   if (f.dead || f.removed || f.duel) return;
   f.dead = true; f.deadT = 0; f.state = "dead"; f.label.on = false; if (f.trail) f.trail.on = false; sfx.die();
   awardKill(G,f);
   C3.onKill(f); C4.onKill(f); G.ext.onKill(f);
-  if (f.d.boss) { hitStop = 0.35; gfx.shake = 0.6; fx.levelUp(f.x, f.a.root.position.y, f.z); sfx.boom(); if (f.d.slain) ui.zone(...f.d.slain); ui.boss(null); for (const o of foes) if (o.summoned && !o.dead) killFoe(o); }
+  if (f.d.boss) { G.hitStopT = .045; gfx.shake = 0.6; fx.levelUp(f.x, f.a.root.position.y, f.z); sfx.boom(); if (f.d.slain) ui.zone(...f.d.slain); ui.boss(null); for (const o of foes) if (o.summoned && !o.dead) killFoe(o); }
   if (f.d.respawn && f.i >= 0) respawns.push({ i: f.i, t: f.d.respawn });
   else if (f.i >= 0 && spawnList()[f.i] && spawnList()[f.i][3]) killedCond.add(f.i);
   checkQuests(); refreshHud(); save();
@@ -444,7 +454,7 @@ function hurtPlayer(dmg, fromX, fromZ, melee = null, element = null) {
     const d = Math.hypot(P.x - fromX, P.z - fromZ) || 1;
     P.vx = (P.x - fromX) / d * 5; P.vz = (P.z - fromZ) / d * 5;
   }
-  ui.float("-" + Math.round(dmg), { x: P.x, y: P.y + 1.9, z: P.z }, "hurt"); fx.blood(P.x, P.y + 0.9, P.z); sfx.hurt(); gfx.shake = Math.max(gfx.shake, 0.28); hitStop = Math.max(hitStop, 0.05);
+  ui.float("-" + Math.round(dmg), { x: P.x, y: P.y + 1.9, z: P.z }, "hurt"); fx.blood(P.x, P.y + 0.9, P.z); sfx.hurt(); gfx.shake = Math.max(gfx.shake, 0.28); G.hitStopT = Math.max(G.hitStopT, .028);
   if (P.hp <= 0) { ui.closePanel(); P.hp = 0; P.dead = true; P.deadT = 0; G.WAR.reset(); resetCombat(true); sfx.lose(); deathTimer = setTimeout(onDeath, 1700); }
   refreshHud();
 }
@@ -702,6 +712,39 @@ async function begin(s) {
 }
 input.pad.classList.add("hide");
 
+// 闲聊只占一个世界标签。常驻人物、同游者和洞府住客分别使用各自可见的实体。
+let barkWait = 0, barkLife = 0, speaker = null;
+function audible(a) {
+  const p = a.root.position, d = Math.hypot(p.x - P.x, p.z - P.z);
+  return a.root.visible && a.root.parent && d >= 2.5 && d <= 9;
+}
+function updateBarks(dt, calm, night) {
+  const idle = calm && !ui.dlgOpen && !ui.panelOpen && !G.busy() && !duel && !G.WAR.active() &&
+    !C3.defending() && !C4.defending() && P.combat <= 0 && P.atkI < 0 && P.castT <= 0;
+  if (speaker && (!idle || (barkLife -= dt) <= 0 || !audible(speaker))) {
+    ui.bark(null); speaker = null;
+  }
+  if (!idle || (barkWait -= dt) > 0) return;
+  const choices = [];
+  const offer = (id, a, dy = 1.85 * a.scale, key = id) => {
+    const entry = NPC_BARKS[key] || NPC_BARKS[id];
+    if (!entry || !audible(a)) return;
+    const bond = entry.bond?.length && !G.RD.cold(id) && (G.RD.isPartner(id) || S.fav[id] >= 60);
+    const daily = night && entry.night?.length ? entry.night : entry.day;
+    const lines = Array.isArray(entry) ? entry : bond ? entry.bond : daily;
+    if (lines?.length) choices.push({ a, dy, lines });
+  };
+  for (const n of npcs) if (n.label.on) offer(n.d.relId || n.id, n.a, n.label.dy + .85, n.id);
+  const partner = COMP.entity();
+  // 同游者停稳后通常距主角仅一米，允许脱战随行、尚在追赶时闲聊，不改变跟随距离。
+  if (partner && partner.id === S.comp && partner.atkI < 0 && !partner.bond) offer(partner.id, partner.a);
+  if (W.guests) for (const [id, a] of W.guests) offer(id, a);
+  if (!choices.length) { barkWait = 1; return; }
+  const { a, dy, lines } = choices[Math.floor(Math.random() * choices.length)];
+  speaker = a; barkLife = 3.5; barkWait = rnd(14, 22);
+  ui.bark(lines[Math.floor(Math.random() * lines.length)], a.root.position, dy);
+}
+
 /* ---------- 主循环 ---------- */
 let last = performance.now(), T = 0, syncT = 0;
 const followPos = new THREE.Vector3();
@@ -713,9 +756,9 @@ function frame(now) {
 }
 /** 推进一帧。draw=false 时只跑逻辑不渲染（自动化测试用） */
 function tick(dt, draw) {
-  dt = clamp(dt, 0, 0.25);
+  const frameDt = clamp(dt, 0, 0.25);
   if (G.ziweiOpen || traveling || DG.transitioning()) { input.endFrame(); return; }
-  dt=G.CUT.frame(dt,draw);
+  dt = G.CUT.frame(frameDt, draw);
   T += dt;
   for (const f of W.anim) f(T);
   if (mode === "title") {
@@ -725,18 +768,29 @@ function tick(dt, draw) {
     applySky(W, gfx, curMap().sky, timeOf(DAY_LEN * 0.3));
     fx.ambient(dt, W, gfx.target.x, gfx.target.z, T); fx.update(dt, gfx.cam);
   } else {
-    if (hitStop > 0) { hitStop -= dt; dt = dt * 0.05; }
+    // 仅扣除动作时间步中与顿帧相交的部分。世界时钟、镜头、界面与音频仍按原步长推进。
+    const motionDt = Math.max(0, dt - G.hitStopT);
+    G.hitStopT = Math.max(0, G.hitStopT - frameDt); // 必杀特写慢放期间也不延长顿帧
     S.time += dt; S.clock += dt * (P.medT > 0.5 ? 30 : 1);
     const tm = timeOf(S.clock); if (curMap().fixedLight) { gfx.scene.background.set(curMap().sky); gfx.fsMat.uniforms.tint.value.set(1, 1, 1); } else applySky(W, gfx, curMap().sky, tm); fx.applySkyMod(gfx.fsMat.uniforms.tint.value); ui.setClock(`${SEASONS[(tm.day - 1) % 12]} · ${tm.phase}`);
     if (input.take("menu") && !ui.dlgOpen && !breaking && !P.dead) { if (ui.panelOpen) ui.closePanel(); else openMenu(0); }
     if (ui.dlgOpen && (input.take("use") || input.take("atk"))) ui.advance();
-    updatePlayer(dt);
+    if (motionDt > 0) updatePlayer(motionDt);
     if (traveling || DG.transitioning()) { input.endFrame(); return; }
     if (!P.dead && !traveling && !ui.dlgOpen) {
-      for (let i = foes.length - 1; i >= 0 && !P.dead && !ui.dlgOpen; i--) if (foes[i]) AI.update(foes[i], dt);
-      if (!P.dead && !ui.dlgOpen) AI.updateHazards(dt);
+      for (let i = foes.length - 1; i >= 0 && !P.dead && !ui.dlgOpen; i--) {
+        const f = foes[i]; if (!f) continue;
+        const flash = f.a.hitFlash;
+        if (motionDt > 0) AI.update(f, motionDt);
+        // 兼容新旧模型：动画端已消费白闪时不再重复扣时。
+        if (flash > 0 && flash === f.a.hitFlash) f.a.hitFlash = Math.max(0, flash - dt);
+      }
+      if (!P.dead && !ui.dlgOpen && motionDt > 0) AI.updateHazards(motionDt);
       if (!P.dead && !ui.dlgOpen) {
-        EQ.update(dt); DEV.update(); PETS.update(dt); COMP.update(dt); C3.update(dt); C4.update(dt); G.ext.update(dt); DG.update(dt); ACH.update(dt);
+        if (motionDt > 0) EQ.update(motionDt);
+        DEV.update();
+        if (motionDt > 0) { PETS.update(motionDt); COMP.update(motionDt); }
+        C3.update(dt); C4.update(dt); G.ext.update(dt); DG.update(dt); ACH.update(dt);
       }
       for (let i = respawns.length - 1; i >= 0; i--) { const r = respawns[i], sp = spawnList()[r.i]; r.t -= dt; if (r.t <= 0 && sp && Math.hypot(sp[1] - P.x, sp[2] - P.z) > 16) { respawns.splice(i, 1); if (!foes.some((f) => f.i === r.i)) spawnFoe(r.i); } }
       syncT -= dt; if (syncT <= 0) { syncT = 1; syncSpawns(); }
@@ -756,14 +810,17 @@ function tick(dt, draw) {
     if (z === "后山剑冢" && S.q.c2m4 === 1 && !S.flags.tombSeen && tm.night > 0.5) { S.flags.tombSeen = 1; ui.talk("旁白", ["（剑冢里插满了残剑，紫黑色的雾贴着地面流淌。断剑碑前站着一个人，背对着你）", "（他身上的外门服已经被血浸透，脖颈上爬满了黑色的鳞片）"], null, () => { checkQuests(); endTalk(); }); }
     const fighting = !P.dead && foes.some((f) => !f.dead && (f.state === "chase" || f.state === "wind" || f.state === "strike")), bossOn = !P.dead && foes.some((f) => !f.dead && (f.d.boss || f.duel) && f.state !== "idle" && f.state !== "return");
     if (fighting) P.combat = Math.max(P.combat, 1.5);
-    setMood(bossOn ? "boss" : fighting ? "battle" : curMap().calm.includes(z) ? "town" : "wild",mapId,breaking);
+    const calm = curMap().calm.includes(z);
+    updateBarks(dt, calm && !bossOn && !fighting, tm.night > .5);
+    setMood(bossOn ? "boss" : fighting ? "battle" : calm ? "town" : "wild",mapId,breaking);
     // 镜头（御剑时稍微拉远）
     const lead = P.fly ? 1.8 : 1.1, vs = Math.min(1, Math.hypot(P.vx, P.vz) / 5); followPos.set(P.x + Math.sin(P.face) * lead * vs, P.y + 0.9, P.z + Math.cos(P.face) * lead * vs);
     gfx.target.lerp(followPos, 1 - Math.pow(0.002, dt)); gfx.setZoom(gfx.zoom + ((ui.dlgOpen ? 1.25 : P.medT > 0 ? 1.15 : bossOn ? 0.86 : P.fly ? 0.82 : 1) - gfx.zoom) * Math.min(1, dt * 3));
     updateGuide(T);
-    if (!ui.dlgOpen && !P.dead && !traveling) { fx.ambient(dt, W, P.x, P.z, T); fx.update(dt, gfx.cam); }
+    if (!ui.dlgOpen && !P.dead && !traveling && motionDt > 0) { fx.ambient(motionDt, W, P.x, P.z, T); fx.update(motionDt, gfx.cam); }
     saveT += dt; if (saveT > 6) { saveT = 0; save(); }
-    input.endFrame();
+    // 整帧定格时保留刚按下的动作，下一帧继续处理；开窗时不缓存攻击。
+    if (motionDt > 0 || ui.dlgOpen || ui.panelOpen || P.dead) input.endFrame();
   }
   W.sun.target.position.copy(gfx.target); W.sun.position.copy(gfx.target).addScaledVector(W.sunDir, 50);
   gfx.updateCamera(dt); G.CUT.draw(dt,draw); if (draw) { gfx.render(); ui.updateLabels(); G.UPDATER.bootOk(); }
@@ -773,7 +830,7 @@ window.JT_BACK = function () { if(G.ziweiOpen){G.ziweiClose?.();return true;} if
 window.__jt = { get S() { return S; }, P, foes, npcs, gfx, ui, fx, input, begin, newSave, damageFoe, API, tick, startAttack, castS1, castS2, castS3, flyRibbon, get hero() { return hero; }, openTalk, travel, switchMap, openMenu, startDuel, setFly, AI, TALK, QUESTS, FOES, EQUIP, STYLES, grantGear, onEquipChange, timeOf,
   get mapId() { return mapId; }, get W() { return W; }, paused: false, actors: { makeHumanoid, animateHumanoid, makeWolf, animateWolf, makeHerb, addSilhouette }, THREE, sim(sec, step = 1 / 60) { for (let t = 0; t < sec; t += step) tick(step, false); tick(0.0001, true); } };
 /* ---------- 子系统装配：装备与六流派 / 开放剧情 / 面板 / 灵兽 / 同游 / 成就 / 秘境 ---------- */
-const G = { input, get S() { return S; }, P, foes, fx, sfx, ui, gfx, API, get hero() { return hero; }, get mapId() { return mapId; }, get W() { return W; }, AI,
+const G = { input, get S() { return S; }, P, foes, fx, sfx, ui, gfx, API, get hero() { return hero; }, get mapId() { return mapId; }, get W() { return W; }, AI, hitStopT: 0,
   begin, newSave, openMenu, startDuel, setFly, findUse, doUse, isPlay: () => mode === "play", enterDungeon: (id) => { if (P.fly) setFly(false); DG.enter(id); },
   endTalk, grantGear, interruptAttack, defer, resetCombat, get combatEpoch() { return combatEpoch; }, busy: () => traveling || DG.transitioning() || breaking || P.dead,
   groundH, damageFoe, killFoe, spawnFoe, removeFoe, hurtPlayer, gainXp, refreshHud, save, travel, today, checkQuests, onEquipChange,

@@ -11,6 +11,7 @@ import { gear5 } from "./regression-gear5.mjs";
 import { slots } from "./regression-slots.mjs";
 import { music } from "./regression-music.mjs";
 import { minimap } from "./regression-minimap.mjs";
+import { layout } from "./regression-layout.mjs";
 import { encounterDates } from "./regression-encounter-dates.mjs";
 import { events } from "./regression-events.mjs";
 import { bounty } from "./regression-bounty.mjs";
@@ -26,14 +27,15 @@ import { silhouettes, combos, comboHits } from "./regression-combos.mjs";
 import { withGame } from "./browser-harness.mjs";
 
 async function main() {
-  return withGame(async ({evalJS,errors,mobile})=>{
-    const suites = [foundation, linkWindows, movement, artsCombat, gates4, cities, comboHits, combos, silhouettes, spirits, seaStory, alternate, seaArts, combatAI, stability, gear4, story4, dust, bond, abode, bounty, events, encounterDates, minimap, music, slots, gear5, foes5, story5, war, fuzz, follow, upgrades, gm, ziwei, ziweiStats, cutin, updater];
+  return withGame(async ({evalJS,errors,mobile,cdp})=>{
+    const suites = [foundation, linkWindows, movement, artsCombat, gates4, cities, comboHits, combos, silhouettes, spirits, seaStory, alternate, seaArts, combatAI, stability, gear4, story4, dust, bond, abode, bounty, events, encounterDates, minimap, music, slots, gear5, foes5, story5, war, fuzz, follow, upgrades, gm, ziwei, ziweiStats, cutin, updater, layout];
+    const run = suite => evalJS("(" + runner + ")(" + suite + ")");
     const selected = process.argv.find(s => s.startsWith("--suite="))?.slice(8).split(",");
     if (selected?.some(name => !suites.some(f => f.name === name))) throw Error("未找到指定回归组：" + selected);
     let total = 0;
     for (const suite of suites) {
       if (selected && !selected.includes(suite.name)) continue;
-      const report = await evalJS("(" + runner + ")(" + suite + ")");
+      const report = suite === layout ? await layout({cdp,evalJS,mobile,run}) : await run(suite);
       if (!report || !report.count) throw Error("无回归结果：" + suite.name);
       total += report.count;
       console.log(suite.name, report.count, "项通过："+report.tail);

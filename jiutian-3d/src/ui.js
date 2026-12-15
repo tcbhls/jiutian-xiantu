@@ -4,13 +4,47 @@ import { sfx } from "./audio.js";
 const $ = (s) => document.querySelector(s);
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
 
+// WebView 在列表边界拖动后仍可能合成 click。只拦本次手势，下一次按下及键盘激活不受影响。
+function guardScrollClicks(mask) {
+  let press;
+  document.addEventListener("pointerdown", e => {
+    const area = e.target.closest("#panel .body,#panel .tabs,#dlg .ops,#dlg .tx,#ziwei-dialog .zw-scroll");
+    press = area || e.target === mask ? { id:e.pointerId, x:e.clientX, y:e.clientY, area:area || mask } : null;
+  }, true);
+  const track = e => {
+    if (!press || press.id !== e.pointerId) return;
+    const dx = Math.abs(e.clientX - press.x), dy = Math.abs(e.clientY - press.y);
+    if (e.type === "pointercancel" || dy > 10 || (dx > 10 && (press.area === mask || press.area.matches(".tabs")))) press.drag = true;
+  };
+  for (const type of ["pointermove","pointerup","pointercancel"]) document.addEventListener(type, track, true);
+  document.addEventListener("click", e => {
+    if (!e.detail && !e.pointerType) return;
+    const p = press; press = null;
+    if ((p?.drag && p.area.contains(e.target)) || (e.target === mask && p?.area !== mask)) {
+      e.preventDefault(); e.stopImmediatePropagation();
+    }
+  }, true);
+}
+
 export class UI {
-  constructor(gfx) {
+  constructor(gfx, input) {
     this.gfx = gfx; this.labels = []; this.v = { x: 0, y: 0, z: 0 };
+    this.root = $("#ui"); this.input = input;
     this.world = $("#world"); this.dlg = $("#dlg"); this.mask = $("#mask"); this.panel = $("#panel");
     this.dlgOpen = false; this.panelOpen = false; this._zoneT = null;
     this.rescale(); addEventListener("resize", () => this.rescale());
     this._initLandscape();
+    guardScrollClicks(this.mask);
+    this.mask.addEventListener("click", e => {
+      if (e.target === this.mask && this.panelOpen && this._dismiss) { sfx.ui(); this._dismiss(); }
+    });
+    $("#quest-toggle").addEventListener("click", e => {
+      e.stopPropagation();
+      const folded = $("#quest").classList.toggle("folded"), b = e.currentTarget;
+      b.textContent = folded ? "任务 +" : "−";
+      b.setAttribute("aria-expanded", String(!folded));
+      b.setAttribute("aria-label", folded ? "展开任务" : "收起任务");
+    });
     this.dlg.addEventListener("click", (e) => { if (e.target.closest(".op")) return; this.advance(); e.preventDefault(); });
     // 对话头像：portraitFor(说话人) → 高清立绘 { sprite, img, ... } 或 3D 三帧 { idle, talk, blink }
     this.portraitFor = null; this._face = null; this._faceK = ""; this._heroFace = null;
@@ -107,6 +141,14 @@ export class UI {
     const L = { e, pos, dy, on: true }; this.labels.push(L); return L;
   }
   removeLabel(L) { if (!L) return; L.e.remove(); const i = this.labels.indexOf(L); if (i >= 0) this.labels.splice(i, 1); }
+  bark(text, pos, dy) {
+    this.removeLabel(this._bark);
+    this._bark = null;
+    if (!text || this.dlgOpen || this.panelOpen) return;
+    const bubble = this._bark = this.label("bark", null, pos, dy);
+    bubble.e.textContent = text;
+    bubble.e.addEventListener("animationend", () => { if (this._bark === bubble) this.bark(null); }, { once:true });
+  }
   float(text, pos, cls = "") {
     const e = el("div", "wl dmg " + cls, text); this.world.appendChild(e);
     const L = { e, pos: { x: pos.x + (Math.random() - 0.5) * 0.5, y: pos.y, z: pos.z }, dy: 0, on: true, once: 1 }; this.labels.push(L);
@@ -133,7 +175,7 @@ export class UI {
   setCoin(n) { $("#h-coin").textContent = n; }
   setClock(text) { const c = $("#clock"); if (c._t !== text) { c._t = text; c.textContent = text; } }
   setPot(n) { $("#pot-n").textContent = "×" + n; $("#b-pot").classList.toggle("off", n <= 0); }
-  setQuest(html) { const q = $("#quest"); q.innerHTML = html; q.style.visibility = html ? "" : "hidden"; }
+  setQuest(html) { $("#quest-text").innerHTML = html; $("#quest").style.visibility = html ? "" : "hidden"; }
   setCd(id, k) {
     const cache = this._cdNodes ||= Object.create(null);
     const c = cache[id] ||= $(id + " .cd");
@@ -151,22 +193,28 @@ export class UI {
     if (this._boss !== name) {
       this._boss = name;
       this.show("#boss", visible);
-      $("#quest").style.opacity = visible ? "0" : "";
+      $("#quest").classList.toggle("suppressed", visible);
       $("#boss-n").textContent = name || "";
     }
     const pct = visible && Number.isFinite(k) ? Math.max(0,Math.min(100,k*100)) : 0;
     if (pct !== this._bossPct) { this._bossPct = pct; $("#boss-hp").style.width = pct+"%"; }
   }
   clearCombat() {
-    this.boss(null); this.setUse(null);
+    this.boss(null); this.setUse(null); this.bark(null);
     for (let i=this.labels.length-1; i>=0; i--) if (this.labels[i].once) this.removeLabel(this.labels[i]);
   }
-  toast(text) { const t = el("div", "toast pn dark", text); $("#toasts").appendChild(t); setTimeout(() => t.remove(), 2600); while ($("#toasts").children.length > 4) $("#toasts").firstChild.remove(); }
+  toast(text) {
+    const host = $("#toasts"), t = el("div", "toast", text);
+    host.appendChild(t);
+    if (host.children.length > 2) host.firstElementChild.remove();
+    setTimeout(() => t.remove(), 2600);
+  }
   zone(name, sub) { const z = $("#zone"); z.innerHTML = name + (sub ? `<small>${sub}</small>` : ""); z.classList.add("on"); clearTimeout(this._zoneT); this._zoneT = setTimeout(() => z.classList.remove("on"), 2400); }
   fade(on) { $("#fade").classList.toggle("on", on); return new Promise((r) => setTimeout(r, 520)); }
 
   /* ---------- 对话 ---------- */
   talk(who, lines, ops, onEnd) {
+    this.input.reset(); this.bark(null); this.root.classList.add("in-dlg");
     this.dlgOpen = true; this.dlg.classList.remove("hide");
     this.dlg.querySelector(".who").textContent = who;
     this._face = (this.portraitFor && this.portraitFor(who)) || null; this._faceK = ""; this.dlg.classList.toggle("f", !!this._face); this._drawFace("idle");
@@ -207,25 +255,51 @@ export class UI {
   }
   closeTalk(silent) {
     if (this._typing) { clearInterval(this._typing); this._typing = null; }
-    this.dlgOpen = false; this.dlg.classList.add("hide"); this.dlg.querySelector(".ops").innerHTML = "";
+    this.dlgOpen = false; this.root.classList.remove("in-dlg"); this.dlg.classList.add("hide"); this.dlg.querySelector(".ops").innerHTML = "";
     const end = this._end; this._end = null; if (!silent && end) end();
   }
 
   /* ---------- 面板 ---------- */
-  /** acts：正文里 <button data-i="k"> 的回调表（列表里每行一个按钮时用） */
-  openPanel(title, bodyHtml, buttons, tabs, acts) {
+  /** acts 是正文 data-i 的回调表。仅显式提供 dismiss 的面板允许点击遮罩退出。 */
+  openPanel(title, bodyHtml, buttons, tabs, acts, { dismiss } = {}) {
+    if (!this.panelOpen) { this.input.reset(); this.bark(null); }
+    const same = this.panelOpen && this._panelKey === title;
+    const active = tabs?.findIndex(t => t[2]);
+    const y = same && active === this._activeTab ? this.panel.querySelector(".body").scrollTop : 0;
+    const x = same ? this.panel.querySelector(":scope > .tabs")?.scrollLeft : 0;
+    this._panelKey = title; this._activeTab = active; this._dismiss = dismiss;
+    this.root.classList.add("in-panel");
     this.panelOpen = true; this.mask.classList.remove("hide");
-    const keep = this.panel.querySelector(".body"), y = this._panelKey === title && keep ? keep.scrollTop : 0; this._panelKey = title;
     this.panel.innerHTML = `<h2><span>${title}</span></h2>` + (tabs ? `<div class="tabs"></div>` : "") + `<div class="body">${bodyHtml}</div><div class="foot"></div>`;
+    // 秘境残魂等强制选择没有退出按钮，不额外提供跳过选择的入口。
+    if (buttons?.length || dismiss) {
+      const cross = el("button", "panel-close", "×");
+      cross.setAttribute("aria-label", "关闭面板");
+      cross.onclick = () => { sfx.ui(); if (dismiss) dismiss(); else this.closePanel(); };
+      this.panel.querySelector("h2").appendChild(cross);
+    }
     const add = (host, [label, fn, on]) => { const b = el("button", "op" + (on ? " on" : ""), label); b.addEventListener("click", () => { sfx.ui(); fn(); }); host.appendChild(b); };
-    if (tabs) tabs.forEach((t) => add(this.panel.querySelector(".tabs"), t));
-    (buttons || []).forEach((b) => add(this.panel.querySelector(".foot"), b));
+    const bar = this.panel.querySelector(":scope > .tabs"), foot = this.panel.querySelector(":scope > .foot");
+    if (bar) {
+      bar.style.setProperty("--tab-count", tabs.length);
+      tabs.forEach(t => add(bar, t));
+    }
+    (buttons || []).forEach(b => add(foot, b));
+    if (buttons?.length === 1 && buttons[0][1] === dismiss) foot.classList.add("close-only");
     const body = this.panel.querySelector(".body");
     if (acts) body.querySelectorAll("[data-i]").forEach((b) => b.addEventListener("click", () => { if (b.classList.contains("dis")) return; sfx.ui(); acts[+b.dataset.i](); }));
     body.scrollTop = y;
+    if (bar && bar.scrollWidth > bar.clientWidth) {
+      bar.scrollLeft = x || 0;
+      bar.children[active]?.scrollIntoView({ block:"nearest", inline:"nearest" });
+    }
     return body;
   }
-  closePanel() { this.panelOpen = false; this.mask.classList.add("hide"); const t = $("#title"); if (t) t.style.visibility = ""; }
+  closePanel() {
+    this.panelOpen = false; this._dismiss = null;
+    this.root.classList.remove("in-panel"); this.mask.classList.add("hide");
+    const t = $("#title"); if (t) t.style.visibility = "";
+  }
   title(ops) {
     const t = $("#title"); t.classList.remove("hide"); const host = t.querySelector(".ops"); host.innerHTML = "";
     for (const [label, fn] of ops) { const b = el("button", "op pn", label); b.addEventListener("click", () => fn()); host.appendChild(b); }
