@@ -1,10 +1,11 @@
 {
   "versionName": "1.1.1",
   "versionCode": 111,
-  "otaVersion": "1.1.1-ota.3",
+  "otaVersion": "1.1.1-ota.4",
   "minNativeCode": 111,
   "force": false,
   "changelog": [
+    "v1.2阶段一去MC化——元气骑士深墨描边色阶、全图手绘像素砖瓦水波、层叠像素树与全员Q版2头身",
     "补充NPC冒泡闲聊词典并精炼横屏任务短句",
     "修复小米14横屏UI挤压重叠并升级触控交互与布局门禁",
     "适配手机双向横屏全面屏沉浸游玩（隐藏系统导航栏并兼容刘海屏）。",
@@ -12,8 +13,8 @@
     "正式接通云端自动更新：后续前端/剧情/美术优化可免重装秒级热更。"
   ],
   "otaZipUrl": "https://github.com/tcbhls/jiutian-xiantu/releases/download/v1.1.1/jiutian-3d-ota-v1.1.1.zip",
-  "otaSha256": "bbc4e28c281b758eac6f5aff8218c058847f0e9193820ecb6a2d3ffd6ec61546",
-  "otaSizeMb": 6.39,
+  "otaSha256": "6a2e9914860ce604d8cff7c165221bca9d86bc88f712422f5ed58901ae54bade",
+  "otaSizeMb": 6.4,
   "apkUrl": "https://github.com/tcbhls/jiutian-xiantu/releases/download/v1.1.1/jiutian-3d-v1.1.1.apk",
   "apkSizeMb": 6.51
 }
