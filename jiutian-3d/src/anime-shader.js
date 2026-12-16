@@ -16,6 +16,32 @@ const lightModel = `
   float nl = dot(n,key);
   float nv = max(dot(n,view),0.);
   vec3 base = diffuseColor.rgb;
+  float rim = 1. - smoothstep(.14,.27 + .07*(uRimBoost-1.),nv);
+  float facing = smoothstep(-.73,.38,nl);
+  float sheen = 0.;
+  if (style == 2 && uHairBandY > 0.) {
+    // 发束高光跟随绑定姿态，不给整身原画、脸或未提供头骨的部件画横线。
+    float y = vBindPos.y + .012*cos(39.*vBindPos.x) + .012*sin(26.*vBindPos.z);
+    #ifdef USE_MAP
+      float band = 1. - smoothstep(0.,.048,abs(y-uHairBandY));
+    #else
+      float band = 1. - smoothstep(.009,.02,abs(y-uHairBandY));
+    #endif
+    sheen = band * smoothstep(-.12,.57,nl) * smoothstep(.08,.48,nv);
+  }
+  #ifdef USE_MAP
+  // Flow 贴图已手绘明暗。仅乘轻冷暖二阶色，不叠日光强度、AO 或加性白边；
+  // 线性空间逐通道限幅，保住深色墨线；受击白闪单独叠加，不参与限幅。
+  float light = smoothstep(-.32,.24,nl);
+  vec3 tone = mix(vec3(.89,.92,.975),vec3(1.035,1.015,.995),light);
+  if (style == 3) tone = vec3(1.);
+  else if (style == 1) tone = mix(vec3(1.),tone,.36);
+  else {
+    tone += uRimColor * rim * (.015 + .025*facing) * uRimBoost;
+    tone += vec3(.025,.03,.045) * sheen;
+  }
+  outgoingLight = base * clamp(tone,vec3(.88),vec3(1.06)) + totalEmissiveRadiance;
+  #else
   // 只在一像素的分界处抗闪，保持三阶色块；暗面用靛青补色。
   float aa = clamp(fwidth(nl)*.52,.008,.045);
   vec3 ramp = mix(vec3(.46,.49,.67),vec3(.79,.80,.92),smoothstep(-.14-aa,-.14+aa,nl));
@@ -28,18 +54,11 @@ const lightModel = `
   } else if (style == 3) {
     lit = base;
   } else {
-    float rim = 1. - smoothstep(.14,.27 + .07*(uRimBoost-1.),nv);
-    float facing = smoothstep(-.73,.38,nl);
     lit += uRimColor * rim * (.035 + .145*facing) * uRimBoost;
-    if (style == 2) {
-      // 绑定姿态下的发束横带，随头骨转动而非粘在屏幕上。
-      float y = vBindPos.y + .012*cos(39.*vBindPos.x) + .012*sin(26.*vBindPos.z);
-      float band = 1. - smoothstep(.009,.02,abs(y-1.571));
-      float sheen = band * smoothstep(-.12,.57,nl) * smoothstep(.08,.48,nv);
-      lit += (vec3(.114,.122,.17) + base*.12) * sheen;
-    }
+    lit += (vec3(.114,.122,.17) + base*.12) * sheen;
   }
   outgoingLight = lit * sun + totalEmissiveRadiance;
+  #endif
 `;
 
 function styleFor(role) {
@@ -49,7 +68,7 @@ function styleFor(role) {
 }
 
 /** 原材质的贴图优先于换色；不同角色共享程序，不共享白闪、自发光和套装共鸣状态。 */
-export function animeMaterial(source, color, role, rim = defaultRim, palette = null) {
+export function animeMaterial(source, color, role, rim = defaultRim, palette = null, hairBandY = 0) {
   const map = source.map || null;
   const mat = new THREE.MeshToonMaterial({
     map, color: map ? 0xffffff : color, vertexColors: !!source.vertexColors,
@@ -57,9 +76,12 @@ export function animeMaterial(source, color, role, rim = defaultRim, palette = n
     alphaMap: source.alphaMap || null, depthWrite: source.depthWrite, side: source.side
   });
   mat.name = role;
-  Object.assign(mat.userData, { anime: true, rigOwned: true, role });
+  Object.assign(mat.userData, { anime: true, rigOwned: true, role, hairBandY });
   mat.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, { uRimColor:rim.c, uRimBoost:rim.b, uStyle:{value:styleFor(role)} });
+    Object.assign(sh.uniforms, { uRimColor:rim.c, uRimBoost:rim.b, uStyle:{value:styleFor(role)}, uHairBandY:{value:hairBandY} });
+    // 贴图颜色不再乘烘焙顶点色，但保留顶点透明度供镂空发梢使用。
+    if (map) sh.fragmentShader = sh.fragmentShader.replace("#include <color_fragment>",
+      "#ifdef USE_COLOR_ALPHA\n diffuseColor.a *= vColor.a;\n#endif");
     let declarations = "varying vec3 vBindPos;\n", inputs = "", assign = "", tint = "int style = uStyle;";
     if (palette) {
       sh.uniforms.uPalette = { value:palette };
@@ -70,10 +92,10 @@ export function animeMaterial(source, color, role, rim = defaultRim, palette = n
     }
     sh.vertexShader = declarations + inputs + sh.vertexShader.replace("#include <begin_vertex>",
       "#include <begin_vertex>\nvBindPos = position; " + assign);
-    sh.fragmentShader = declarations + "uniform vec3 uRimColor; uniform float uRimBoost; uniform int uStyle;\n" +
+    sh.fragmentShader = declarations + "uniform vec3 uRimColor; uniform float uRimBoost, uHairBandY; uniform int uStyle;\n" +
       sh.fragmentShader.replace("#include <opaque_fragment>", tint + lightModel + "\n#include <opaque_fragment>");
   };
-  mat.customProgramCacheKey = () => palette ? "anime-dyes-v21" : "anime-v21";
+  mat.customProgramCacheKey = () => palette ? "anime-dyes-v22" : "anime-v22";
   return mat;
 }
 
@@ -87,8 +109,8 @@ function inkMaterial(kind) {
   const mat = new THREE.ShaderMaterial({
     name: "anime-ink-" + kind, side:THREE.BackSide, depthWrite:false, depthTest:true,
     uniforms: {
-      uHeight:cssHeight, uWidth:{ value:prop ? .49 : kind === "weapon" ? .68 : .84 },
-      uInk:{ value:new THREE.Color(prop ? 0x433036 : 0x1b1418) }
+      uHeight:cssHeight, uWidth:{ value:prop ? .48 : kind === "weapon" ? .88 : 1.10 },
+      uInk:{ value:new THREE.Color(prop ? 0x433036 : 0x181216) }
     },
     vertexShader:`
       uniform float uHeight, uWidth;
@@ -108,7 +130,7 @@ function inkMaterial(kind) {
         // 避开 BackSide 在 defaultnormal_vertex 内的反号，取朝外且已蒙皮的法线。
         vec3 dir = normalMatrix * objectNormal;
         float meters = 2. * gl_Position.w / (uHeight * projectionMatrix[1][1]);
-        float width = min(.032, meters * uWidth * clamp(pow(.024/max(meters,.00001),.28),.88,2.2));
+        float width = min(.044, meters * uWidth * clamp(pow(.024/max(meters,.00001),.28),.96,2.2));
         mvPosition.xyz += dir * (width * inversesqrt(max(dot(dir,dir),1e-9)));
         gl_Position = projectionMatrix * mvPosition;
       }`,

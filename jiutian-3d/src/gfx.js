@@ -262,7 +262,7 @@ export class Gfx {
     this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
     this.cam.layers.enable(LAYER_FX);
     this.target = new THREE.Vector3();
-    this.viewHalf = 4.9;                 // 屏幕短边一半对应的世界长度
+    this.viewHalf = 4.55;                // 屏幕短边一半对应的世界长度
     this.shake = 0; this.zoom = 1; this.focus = 1;
     // 正交相机离目标恒为六十米。雾以目标平面为起点，在现有深度合成里计算，
     // 避免全场景雾化冲淡主角、模板剪影和近身的命中特效。

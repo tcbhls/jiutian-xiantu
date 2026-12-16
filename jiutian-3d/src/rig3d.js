@@ -58,6 +58,7 @@ export function loadRigTemplate(url = RIG_URL) {
         if (o.isMesh) { o.geometry.userData.sharedGeo = true; }
       });
       tpl.rest = rest;
+      tpl.partMap = indexParts(gltf.scene);
       tpl.state = "ready";
       for (const [ok] of tpl.waiters.splice(0)) ok(tpl);
     }).catch((e) => {
@@ -69,7 +70,7 @@ export function loadRigTemplate(url = RIG_URL) {
 
 // 贴图和透明度沿用原始 GLB；仅无图图元使用角色染色或合批调色板。
 function rigMat(source, color, role, rig, palette) {
-  const m = animeMaterial(source, palette ? 0xffffff : color, role, rig.rim, palette);
+  const m = animeMaterial(source, palette ? 0xffffff : color, role, rig.rim, palette, rig.hairBandY);
   if (/^(robe|robe2|cape)$/.test(role)) m.side = THREE.DoubleSide;
   if (rig.L.ghost) { m.transparent = true; m.opacity *= .62; m.depthWrite = false; }
   return m;
@@ -114,9 +115,49 @@ export function roleColor(role, L) {
   }
 }
 
-/** 由外观推导 5 部位换装部件（6 槽装备 meshKey 优先；模板尚无该部件时回落到同槽默认件，永不光身） */
-export function partsForLook(L, has = null, hero = true) {
+// GLTFLoader 会把多材质槽拆成同名前缀的子网格。只登记最外层，整模的子网格不能再被摘走。
+function indexParts(root) {
+  const parts = Object.create(null);
+  function visit(o) {
+    if (/^P_(?:body$|[a-z]+_)/.test(o.name)) parts[o.name] = o;
+    else for (const child of o.children) visit(child);
+  }
+  visit(root);
+  return parts;
+}
+
+// 只克隆选中槽及公共骨架，未选中的高分辨率整模不参与实例化。
+function cloneSelection(T, selected) {
+  const detached = [];
+  try {
+    for (const [key, part] of Object.entries(T.partMap)) {
+      if (selected.includes(key)) continue;
+      detached.push([part, part.parent]);
+      part.removeFromParent();
+    }
+    return SkeletonUtils.clone(T.gltf.scene);
+  } finally {
+    for (const [part, parent] of detached) parent.add(part);
+  }
+}
+
+// 四个防具槽独立于武器和法宝。早期散件没有 meshKey，靠外观区分门服、染色袍和皮甲。
+function defaultOutfit(L, kind) {
+  return (!L.meshHead || L.meshHead === "P_head_h_cloth") &&
+    (!L.meshLegs || L.meshLegs === "P_legs_l_cloth") &&
+    (!L.meshFeet || L.meshFeet === "P_feet_f_cloth") &&
+    (!L.meshA || L.meshA === "P_a_cloth") && !L.armor && !L.cape &&
+    (L.robe == null || L.robe === (kind === "hero_sect" ? 0xeef3f5 : 0xf2f0ea));
+}
+
+/** 专属整模与拼装部件互斥；缺件时仍逐槽回落，不吞掉武器和法宝。 */
+export function partsForLook(L, has = null, hero = true, kind = hero ? "hero" : null) {
   const ok = (k) => !!k && (!has || has.has(k));
+  if (has && kind && (!hero || defaultOutfit(L,kind))) {
+    const boss = L.special === "kugu" ? "kugu_gen" : kind === "ironpuppet" && L.weapon === "blades" ? "yanmo_boss" : null;
+    const whole = "P_char_" + (boss && ok("P_char_" + boss) ? boss : kind);
+    if (ok(whole)) return { parts: [whole], whole };
+  }
   const long = L.skirt !== "mid" && L.skirt !== "none";
   const autoA = L.armor ? (long ? "P_a_long_armor" : "P_a_mid_armor") : (long ? (L.sleeve === "narrow" ? "P_a_long_armor" : "P_a_long_wide") : "P_a_mid_narrow");
   const pick = (...keys) => keys.find(ok);
@@ -143,18 +184,19 @@ export function partsForLook(L, has = null, hero = true) {
   return { parts, long, armorless: !L.armor && L.sleeve === "narrow" && long };
 }
 
-/* ---------- 程序化关节 → 骨骼插槽（世界对齐帧）映射：pos 为 Three 模型空间关节枢轴 ---------- */
+/* ---------- 以母骨架的实际绑定点为基准；不把旧成人比例的绝对坐标带到 Q 版骨架 ---------- */
 const SOCKETS = {
-  pelvis: ["Hips", [0, 0.84, 0], 1],
-  chest: ["Chest", [0, 1.0, 0], 1],
-  head: ["Head", [0, 1.375, 0.004], 0.66],
-  armL: ["UpperArmL", [-0.168, 1.30, 0], 1], armR: ["UpperArmR", [0.168, 1.30, 0], 1],
-  foreL: ["ForearmL", [-0.174, 1.035, 0], 1], foreR: ["ForearmR", [0.174, 1.035, 0], 1],
-  legL: ["ThighL", [-0.088, 0.84, 0], 1], legR: ["ThighR", [0.088, 0.84, 0], 1],
-  shinL: ["ShinL", [-0.092, 0.46, 0.004], 1], shinR: ["ShinR", [0.092, 0.46, 0.004], 1],
-  cape: ["Cape1", [0, 1.31, -0.11], 1]
+  pelvis:"Hips", chest:"Chest", head:"Head", cape:"Cape1",
+  armL:"UpperArmL", armR:"UpperArmR", foreL:"ForearmL", foreR:"ForearmR",
+  legL:"ThighL", legR:"ThighR", shinL:"ShinL", shinR:"ShinR"
 };
-const HAND_SOCKET = { L: ["HandL", [-0.179, 0.752, 0.024]], R: ["HandR", [0.179, 0.752, 0.024]] };
+function proportions(rest) {
+  const span = rest.UpperArmL.P.distanceTo(rest.UpperArmR.P);
+  const trunk = rest.Head.P.distanceTo(rest.Hips.P);
+  // 肩宽相对躯干越大，武器越接近 1.25 倍；手臂长度另算，不把大头算进握点偏移。
+  const weapon = THREE.MathUtils.clamp(1.14 + .08 * span / Math.max(.01,trunk), 1.18, 1.25);
+  return { weapon, span, width:THREE.MathUtils.clamp(span / .336, .65, 1.8) };
+}
 /** 逐类兵刃校准表：grip = 握持点相对拳心微调（世界对齐帧，米），back = 背负时从握持点到兵刃中点的回缩长度 */
 export const WEAPON_CALIB = {
   sword: { grip: [0, 0, 0.004] }, saber: { grip: [0, -0.004, 0.006] }, greatsaber: { grip: [0, -0.01, 0.008] },
@@ -181,27 +223,23 @@ export function attachRig3D(A, L, bodyMeshes) {
 
 function buildRig(rig) {
   const { A, L, bodyMeshes } = rig;
-  // 只克隆当前换装选中的部件：模板上暂时摘下其余 40+ 套装件，克隆后原样挂回（换装重建零冗余克隆）
-  const scene = tpl.gltf.scene;
-  if (!tpl.partMap) {
-    tpl.partMap = {};
-    scene.traverse((o) => { if (/^P_[a-z]+_/.test(o.name) && !/_\d+$/.test(o.name)) tpl.partMap[o.name] = o; });
+  rig.isHero = A.kind === "hero" || A.kind === "hero_sect";
+  const available = new Set(Object.keys(tpl.partMap));
+  let sel = partsForLook(L, available, rig.isHero, A.kind);
+  if (sel.whole && !tpl.partMap[sel.whole].getObjectByProperty("isSkinnedMesh", true)) {
+    available.delete(sel.whole); // 美工预留的空槽不能盖住有效拼装体
+    sel = partsForLook(L, available, rig.isHero, A.kind);
   }
-  const sel = partsForLook(L, new Set(Object.keys(tpl.partMap)), /^hero/.test(A.kind || "hero"));
   rig.sel = sel;
-  rig.isHero = /^hero/.test(A.kind || "hero");
-  const detached = [];
-  for (const k in tpl.partMap) if (!sel.parts.includes(k)) { const o = tpl.partMap[k]; detached.push([o, o.parent]); o.parent.remove(o); }
-  let root;
-  try { root = SkeletonUtils.clone(scene); }
-  finally { for (const [o,p] of detached) p.add(o); }
+  const root = cloneSelection(tpl,sel.parts);
   root.updateMatrixWorld(true);
   root.name = "rig3d";
   root.userData.isRig3D = true;
   const bones = {};
   root.traverse((o) => { if (o.isBone) bones[o.name] = o; });
-  const parts = {};
-  root.traverse((o) => { if (/^P_[a-z]+_/.test(o.name) && !/_\d+$/.test(o.name)) parts[o.name] = o; });
+  const parts = indexParts(root);
+  const headY = tpl.rest.Head.P.y, hairY = tpl.rest.HairRoot?.P.y;
+  rig.hairBandY = headY + (hairY > headY ? (hairY - headY) * .8 : (headY - tpl.rest.Neck.P.y) * 2);
   // 统一母骨架：所有部件重绑到同一 Skeleton（单骨骼纹理 + 单次矩阵更新）
   let master = null;
   const mats = {}, meshes = [], entries = [], hidden = [];
@@ -229,7 +267,7 @@ function buildRig(rig) {
     o.boundingSphere = new THREE.Sphere(new THREE.Vector3(0,1,0), 2.5);
     o.castShadow = !m.transparent; o.receiveShadow = false;
     o.userData.sharedGeo = o.userData.rigMesh = true;
-    o.userData.sil = !m.transparent && !m.alphaTest && /^(body|robe|robe2|skin|face|hair|armor|boots|pants|pants_hi|cape)$/.test(role);
+    o.userData.sil = !m.transparent && !m.alphaTest && (!!sel.whole || /^(body|robe|robe2|skin|face|hair|armor|boots|pants|pants_hi|cape)$/.test(role));
     addAnimeOutline(o);
     meshes.push(o);
   });
@@ -254,18 +292,21 @@ function buildRig(rig) {
 
   // 插槽：世界对齐（socket 世界朝向 = 程序化关节世界朝向）
   root.updateMatrixWorld(true);
-  const mkSocket = (boneName, pos, scale = 1) => {
-    const b = bones[boneName];
-    const s = new THREE.Group();
+  const rest = tpl.rest, size = proportions(rest);
+  rig.weaponScale = size.weapon;
+  const mkSocket = (boneName, anchor = boneName, scale = 1) => {
+    const b = bones[boneName], s = new THREE.Group();
     s.name = "sock_" + boneName;
-    s.position.copy(b.worldToLocal(_v.set(pos[0], pos[1], pos[2])));
+    // 用绑定阶段的模型坐标，在世界对齐帧内转为骨骼局部坐标。握点跟手，而非跟躯干。
+    s.position.copy(b.worldToLocal(_v.copy(rest[anchor].P)));
     s.quaternion.copy(rig.C[boneName]).invert();
     s.scale.setScalar(scale);
     b.add(s);
     return s;
   };
   rig.sockets = {};
-  A.onRigReady?.(sel);
+  // 整模已包含眼罩、风镜和帽饰，通知旧外观清理回调不要再叠加程序化替代件。
+  A.onRigReady?.(sel.whole ? { parts:["P_extra_blindfold","P_extra_eyepatch","P_extra_goggles","P_head_merchant_cap","P_head_turban"] } : sel);
   const tracked = new Set(bodyMeshes);
   const isBodyOnly = (o) => {
     let any = false, foreign = false;
@@ -279,8 +320,8 @@ function buildRig(rig) {
   for (const side of ["L", "R"]) {
     const hand = side === "R" ? handR : handL;
     if (!hand) continue;
-    const [bn, pos] = HAND_SOCKET[side];
-    const s = rig.sockets["hand" + side] = mkSocket(bn, pos);
+    const bn = "Hand" + side, grip = "WeaponSocket" + side;
+    const s = rig.sockets["hand" + side] = mkSocket(bn, rest[grip] ? grip : bn, size.weapon);
     s.add(hand); hand.position.set(0, 0, 0); hand.quaternion.identity();
     const cal = side === "R" && WEAPON_CALIB[L.weapon];
     if (cal) hand.position.fromArray(cal.grip);
@@ -296,37 +337,74 @@ function buildRig(rig) {
       if (c.isMesh && tracked.has(c)) continue;
       if (!c.isMesh && isBodyOnly(c)) continue;
       if (!c.isMesh && c.children.length === 0) continue;
-      if (!s) { const [bn, pos, sc] = SOCKETS[k]; s = rig.sockets[k] = mkSocket(bn, pos, sc); }
+      if (!s) s = rig.sockets[k] = mkSocket(SOCKETS[k]);
       s.add(c);
     }
   }
-  // 5.5 头身英雄比例下的收纳挂点校准：Q 版宽腰/厚背体素的剑鞘、刀鞘、葫芦、剑匣贴回真 3D 腰背
-  const pel = rig.sockets.pelvis;
-  if (pel) for (const c of pel.children) { c.position.x *= 0.55; c.position.y += 0.06; c.position.z -= 0.01; }
-  const back = rig.sockets.chest;
-  if (back) for (const c of back.children) if (c.position.z < -0.12) c.position.z += 0.085;
-  // M3 逐件校准：养剑葫改为右腰斜挎、剑匣居中贴背并按 5.5 头身缩放、拳铠前臂按纤细臂围收窄
-  if (A.gourd) {
-    const s = rig.sockets.pelvis || (rig.sockets.pelvis = mkSocket(...SOCKETS.pelvis));
-    s.add(A.gourd);
-    A.gourd.position.set(0.17, 0.02, -0.03); A.gourd.scale.setScalar(0.72);
-    A.gourd.userData.baseRot = [0.08, 0.35, 0.22];
+  // 背、腰挂点均直接取绑定骨。缩放只加在插槽，避免覆盖武打层逐帧的伸缩和收拔动画。
+  const backAnchor = rest.BackSocket ? "BackSocket" : "Chest";
+  const backSocket = () => rig.backSock ||= mkSocket(backAnchor, backAnchor, size.weapon);
+  rig.backClearance = (L.cape ? .12 : .06) * size.width;
+  if (A.sheath && L.weapon === "sword") {
+    const waist = rest.WaistSocketL ? "WaistSocketL" : "Hips";
+    const s = rig.sockets.pelvis = mkSocket(waist, waist, size.weapon);
+    s.add(A.sheath);
+    A.sheath.position.set(waist === "Hips" ? -.56 * size.span : -.022 * size.width, 0, .015);
+    // 腰低的短腿角色将剑鞘稍微放平，鞘尾不扎地。
+    rig.sheathPitch = Math.asin(THREE.MathUtils.clamp((rest[waist].P.y - .09) / (.61 * size.weapon), 0, Math.sin(.88)));
+  } else if (A.sheath) {
+    backSocket().add(A.sheath);
+    A.sheath.position.set(.30 * size.span, 0, -rig.backClearance);
   }
-  if (A.swordBoxObj) { const b = A.swordBoxObj.box; b.position.x = 0; b.position.y = 0.21; b.rotation.set(0.06, 0, 0.08); b.scale.setScalar(0.7); }
+  if (A.gourd) {
+    const waist = rest.WaistSocketR ? "WaistSocketR" : "Hips";
+    const s = rig.sockets.waistR = mkSocket(waist, waist, size.weapon);
+    s.add(A.gourd);
+    A.gourd.position.set(waist === "Hips" ? .56 * size.span : .03 * size.width, 0, -.03);
+    A.gourd.scale.setScalar(.72);
+    A.gourd.userData.baseRot = [.08,.35,.22];
+  }
+  if (A.swordBoxObj) {
+    const b = A.swordBoxObj.box;
+    backSocket().add(b);
+    b.position.set(0, 0, -rig.backClearance - .04);
+    b.rotation.set(.06, 0, .08); b.scale.setScalar(.7);
+  }
   for (const side of ["L", "R"]) {
     const s = rig.sockets["fore" + side];
-    if (s) for (const c of s.children) c.scale.set(0.74, 1, 0.74);
+    if (!s) continue;
+    const length = rest["Forearm" + side].P.distanceTo(rest["Hand" + side].P);
+    s.scale.set(.74 * size.weapon, length / .235, .74 * size.weapon);
   }
   // 脱战背负：灵杖/长枪/三叉戟/1~5 阶金箍棒斜背背脊（六阶保留耳际金针）
   const W0 = L.weapon;
   rig.backStow = !!A.weapon && (W0 === "mage_staff" || W0 === "spear" || W0 === "trident" || W0 === "staff" || (W0 === "ruyi" && (L.rodStage || 1) <= 5));
   if (rig.backStow) {
     rig.weaponHome = A.weapon.parent;
-    rig.backSock = mkSocket("BackSocket", [0, 1.12, -0.16]);
-    rig.backLen = (WEAPON_CALIB[W0] && WEAPON_CALIB[W0].back) || 0.35;
+    backSocket();
+    // 兵器以握点为原点，杖尾和枪尖长度并不对称。只在装配时测实体，不把光效算进长度。
+    const geo = A.weapon.children.find(c => c.isMesh && c.layers.isEnabled(0))?.geometry;
+    if (geo && !geo.boundingBox) geo.computeBoundingBox();
+    const bounds = geo?.boundingBox;
+    const center = bounds && !bounds.isEmpty() ? (bounds.max.z + bounds.min.z) * .5 : WEAPON_CALIB[W0]?.back ?? .35;
+    const half = bounds ? (bounds.max.z - bounds.min.z) * .5 : 0;
+    const rise = THREE.MathUtils.clamp((rest[backAnchor].P.y - .14) / Math.max(.01, half * size.weapon), .12, .78);
+    const direction = new THREE.Vector3(-Math.sqrt(1 - rise * rise), rise, -.045).normalize();
+    rig.backRotation = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,0,1), direction);
+    rig.backOffset = direction.multiplyScalar(-center);
+    rig.backOffset.z -= rig.backClearance;
     rig.stowedNow = false;
   }
-  for (const k of ["head","chest"]) rig.sockets[k] ||= mkSocket(...SOCKETS[k]);
+  for (const k of ["head","chest"]) rig.sockets[k] ||= mkSocket(SOCKETS[k]);
+  rig.sockets.head.scale.setScalar(.66 * size.width);
+  if (sel.whole && !rig.isHero) {
+    // 首领脚本可能先于或晚于 GLB 挂上旧冠甲。整模只保留其光效和动态附件。
+    const cover = o => { if (o.isMesh && o.userData.sil && o.material === A.mat) o.visible = false; };
+    for (const s of [rig.sockets.head, rig.sockets.chest]) {
+      s.children.forEach(cover);
+      s.addEventListener("childadded", e => cover(e.child));
+    }
+  }
   for (const m of bodyMeshes) m.visible = false;
   const equipment = [];
   root.traverse(o => { if (o.isMesh && !o.isSkinnedMesh && !tracked.has(o)) equipment.push(o); });
@@ -401,13 +479,16 @@ export function updateRig(A, st, dt) {
   const holding = !!(L.weapon && (!A.sheathable || A.drawn > 0.5)) && !st.sit && !st.dead && !stowNow;
   const drawing = A.sheathable && A.drawn > 0 && A.drawn < 1 && !st.attack;
   const act = !!(st.attack || st.cast || st.aim || drawing) && !st.dead && !st.sit;
-  const npcPose = !rig.isHero && sp < 0.1 && !st.dead && !st.sit && !st.fly;
+  const walking = tgt.Run + tgt.Walk > 0;
+  const npcPose = !rig.isHero && !walking && !st.dead && !st.sit && !st.fly && !st.dash;
   const wUp = st.dead || st.sit ? 0 : act || holding || npcPose ? 1 : st.talk ? 0.85 : 0;
   const wLow = act && !st.fly ? (st.attack ? 1 : 0.35) : npcPose ? 0.5 : 0;
   const wSpine = act || npcPose ? 1 : holding && sp < 0.1 ? 0.4 : 0;
   const wHead = act || st.talk || st.look || npcPose ? 1 : 0;
   const blendRate = dt / 0.08;
-  rig.wUp = approach(rig.wUp, wUp, blendRate); rig.wLow = approach(rig.wLow, wLow, blendRate);
+  // 移动首帧就交还整条髋腿链；后摇、收拔、上身施法均不能再混入站立姿态。
+  rig.wUp = approach(rig.wUp, wUp, blendRate);
+  rig.wLow = walking ? 0 : approach(rig.wLow, wLow, blendRate);
   rig.wSpine = approach(rig.wSpine, wSpine, blendRate); rig.wHead = approach(rig.wHead, wHead, blendRate);
   if (rig.wUp + rig.wLow + rig.wSpine + rig.wHead > 0.002) applyProcedural(rig, A);
 
@@ -416,15 +497,37 @@ export function updateRig(A, st, dt) {
   if (!rig.emi.equals(e)) { rig.emi.copy(e); for (const k in rig.mats) rig.mats[k].emissive.copy(e); }
 
   rigExtras(rig, A, st, dt, v);
+  // 焚沙左刀可能在骨架就绪后才挂到旧前臂。保留装备树与独立出招旋转，用一层局部变换跟随左手。
+  const twin = A.cityGear?.twin;
+  if (twin && twin.parent !== A.handL) {
+    if (!rig.twinSocket) {
+      const socket = rig.twinSocket = new THREE.Group();
+      socket.matrixAutoUpdate = false;
+      twin.parent.add(socket);
+      socket.add(twin);
+      twin.position.set(0,0,0);
+      for (const child of twin.children) addAnimeOutline(child, "weapon");
+    }
+    const socket = rig.twinSocket;
+    socket.parent.updateWorldMatrix(true, false);
+    A.handL.updateWorldMatrix(true, false);
+    socket.matrix.copy(socket.parent.matrixWorld).invert().multiply(A.handL.matrixWorld);
+    socket.matrixWorldNeedsUpdate = true;
+  }
   // 5) 武器双态：长兵脱战斜背背脊，入战/施法/御剑回到手骨插槽
+  if (A.sheath) {
+    if (L.weapon === "sword") {
+      if (!st.sit) A.sheath.rotation.x = -rig.sheathPitch;
+    } else A.sheath.position.y = st.sit ? .045 : 0;
+  }
   if (rig.backStow && A.weapon) {
     const stow = stowNow;
     if (stow !== rig.stowedNow) { rig.stowedNow = stow; (stow ? rig.backSock : rig.weaponHome).add(A.weapon); }
     if (A.earPin) A.earPin.visible = false;
     if (stow) {
       A.weapon.visible = true;
-      A.weapon.quaternion.copy(BACK_Q);
-      A.weapon.position.copy(BACK_DIR).multiplyScalar(-rig.backLen);
+      A.weapon.quaternion.copy(rig.backRotation);
+      A.weapon.position.copy(rig.backOffset);
       A.weapon.scale.set(1, 1, 1);
     }
   }
@@ -459,8 +562,6 @@ function rigExtras(rig, A, st, dt, v) {
     }
   }
 }
-const BACK_DIR = new THREE.Vector3(-0.62, 0.78, -0.06).normalize();
-const BACK_Q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), BACK_DIR);
 
 const GROUP = {
   Hips: "low", Spine: "spine", Chest: "spine", Neck: "head", Head: "head", HairRoot: null,
@@ -537,7 +638,10 @@ export function attachBeastRig(A, pal, bodyMeshes) {
 }
 function buildBeast(rig) {
   const { A, L, bodyMeshes } = rig, T = store(BEAST_URL);
-  const root = SkeletonUtils.clone(T.gltf.scene);
+  const whole = "P_char_" + A.kind;
+  const dedicated = T.partMap[whole]?.getObjectByProperty("isSkinnedMesh", true);
+  const parts = dedicated ? [whole] : Object.keys(T.partMap).filter(k => !k.startsWith("P_char_"));
+  const root = cloneSelection(T, parts);
   root.name = "rig3d-beast";
   const bones = {};
   root.traverse((o) => { if (o.isBone) bones[o.name] = o; });
@@ -551,7 +655,7 @@ function buildBeast(rig) {
     const m = mats[key] || (mats[key] = rigMat(o.material, col, role, rig));
     o.material = m; o.frustumCulled = false; o.castShadow = true;
     o.userData.sharedGeo = true; o.userData.rigMesh = true;
-    o.userData.sil = role === "fur" || role === "furback";
+    o.userData.sil = !!dedicated || role === "fur" || role === "furback";
   });
   const meshes = [];
   root.traverse(o => { if (o.isSkinnedMesh) meshes.push(o); });
