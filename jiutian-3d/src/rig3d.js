@@ -4,7 +4,7 @@
 // - 克隆：SkeletonUtils.clone 后把全部部件重绑到同一副母骨架（单骨骼纹理、单 AnimationMixer 驱动全部换装件）
 // - 动作：Blender 动画层（待机/走/跑/闪/御剑/打坐/受击/倒地）+ actor-motions.js 程序化武打层按骨骼组 0.08s 交叉混合
 // - 挂点：程序化骨架上的武器/剑鞘/葫芦/剑匣/耳针等全部"世界对齐"转挂到骨骼插槽，战斗时武器严丝合缝握于 HandR 随骨骼挥砍
-import { THREE, gradTex, getGfxStyle } from "./gfx.js";
+import { THREE, gradTex, getGfxStyle, LAYER_FX } from "./gfx.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import * as SkeletonUtils from "three/examples/jsm/utils/SkeletonUtils.js";
 
@@ -69,18 +69,19 @@ export function loadRigTemplate(url = RIG_URL) {
 
 /* ---------- 材质：多阶赛璐珞 Toon + 视线轮辋高光（Rim Light） ---------- */
 const RIM = { value: new THREE.Color(0xfff2d8) };
-function rigMat(color, role) {
+function rigMat(color, role, rim = null) {
   const m = new THREE.MeshToonMaterial({ color, gradientMap: gradTex });
   m.userData.rigOwned = true;
   m.userData.role = role;
   const rimK = role === "eye" || role === "mouth" || role === "white" ? 0.0 : role === "hair" ? 0.42 : 0.55;
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.uRimColor = RIM;
+    sh.uniforms.uRimColor = rim ? rim.c : RIM;
     sh.uniforms.uRimK = { value: rimK };
-    sh.fragmentShader = "uniform vec3 uRimColor; uniform float uRimK;\n" + sh.fragmentShader.replace("#include <opaque_fragment>",
+    sh.uniforms.uRimBoost = rim ? rim.b : { value: 1 };
+    sh.fragmentShader = "uniform vec3 uRimColor; uniform float uRimK, uRimBoost;\n" + sh.fragmentShader.replace("#include <opaque_fragment>",
       `{ vec3 vd = isOrthographic ? vec3(0.0, 0.0, 1.0) : normalize(vViewPosition);
          float rim = 1.0 - clamp(dot(normalize(normal), vd), 0.0, 1.0);
-         outgoingLight += uRimColor * smoothstep(0.58, 0.96, rim) * uRimK; }
+         outgoingLight += uRimColor * smoothstep(0.58 - 0.12 * (uRimBoost - 1.0), 0.96, rim) * uRimK * uRimBoost; }
        #include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => "rig-rim-" + rimK;
@@ -198,7 +199,8 @@ function buildRig(rig) {
     else o.bind(master, o.bindMatrix);
     const role = o.material.name || "robe";
     if (role === "pants_hi" && sel.long) { o.visible = false; }
-    const m = mats[role] || (mats[role] = rigMat(roleColor(role, L), role));
+    rig.rim = rig.rim || { c: { value: new THREE.Color(0xfff2d8) }, b: { value: 1 } };
+    const m = mats[role] || (mats[role] = rigMat(roleColor(role, L), role, rig.rim));
     m.side = role === "robe" || role === "cape" || role === "robe2" ? THREE.DoubleSide : THREE.FrontSide;
     o.material = m;
     o.frustumCulled = false;
@@ -384,6 +386,7 @@ export function updateRig(A, st, dt) {
   const e = A.mat.emissive;
   if (!rig.emi.equals(e)) { rig.emi.copy(e); for (const k in rig.mats) rig.mats[k].emissive.copy(e); }
 
+  rigExtras(rig, A, st, dt, v);
   // 5) 武器双态：长兵脱战斜背背脊，入战/施法/御剑回到手骨插槽
   if (rig.backStow && A.weapon) {
     const stow = stowNow;
@@ -394,6 +397,36 @@ export function updateRig(A, st, dt) {
       A.weapon.quaternion.copy(BACK_Q);
       A.weapon.position.copy(BACK_DIR).multiplyScalar(-rig.backLen);
       A.weapon.scale.set(1, 1, 1);
+    }
+  }
+}
+function rigExtras(rig, A, st, dt, v) {
+  // 6) 齐套觉醒全身共鸣：轮辋高光换成套装色并呼吸脉动 + 脚下套装法阵光环
+  rig.clock = (rig.clock || 0) + dt;
+  const glow = A.setGlow;
+  if (glow && rig.rim) {
+    if (!rig.aura) {
+      const g = new THREE.Group(), mk = (geo, op) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: glow, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); m.rotation.x = -Math.PI / 2; m.layers.set(LAYER_FX); g.add(m); return m; };
+      rig.auraRing = mk(new THREE.RingGeometry(0.46, 0.56, 36), 0.55); rig.auraDisc = mk(new THREE.CircleGeometry(0.46, 28), 0.14);
+      g.position.y = 0.025; g.name = "set-aura"; A.root.add(g); rig.aura = g;
+    }
+    rig.rim.c.value.setHex(glow); rig.rim.b.value = 1.7 + 0.5 * Math.sin(rig.clock * 3.2);
+    rig.aura.visible = !st.dead && !st.fly;
+    rig.auraRing.material.color.setHex(glow); rig.auraDisc.material.color.setHex(glow);
+    rig.auraRing.rotation.z = rig.clock * 1.4;
+    rig.aura.scale.setScalar(1 + 0.06 * Math.sin(rig.clock * 3.2));
+  } else if (rig.rim && rig.rim.b.value !== 1) {
+    rig.rim.c.value.setHex(0xfff2d8); rig.rim.b.value = 1;
+    if (rig.aura) rig.aura.visible = false;
+  }
+  // 7) 战靴足迹：脚踝骨落地（滞回判定）时回调，主角落尘并在齐套时溅起套装色灵光
+  if (A.onFootstep && v > 0.5 && !st.fly && !st.dead && !st.sit) {
+    const y0 = A.root.position.y;
+    for (const s of ["L", "R"]) {
+      rig.bones["Foot" + s].getWorldPosition(_v);
+      const h = _v.y - y0, k = "up" + s;
+      if (h > 0.13) rig[k] = true;
+      else if (h < 0.1 && rig[k]) { rig[k] = false; A.onFootstep(_v.x, y0, _v.z, s); }
     }
   }
 }

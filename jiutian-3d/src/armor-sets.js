@@ -159,6 +159,12 @@ export function isSetFull(S, EQUIP, setId) {
   const s = ARMOR_SETS[setId];
   return !!s && (setProgress(S, EQUIP)[setId] || 0) >= s.pieces.length;
 }
+/** 当前齐套主题套装的共鸣色（无齐套返回 null） */
+export function fullSetColor(S, EQUIP) {
+  const prog = setProgress(S, EQUIP);
+  for (const id in prog) if (prog[id] >= ARMOR_SETS[id].pieces.length) return parseInt(ARMOR_SETS[id].color.slice(1), 16);
+  return null;
+}
 export function armorEffects(S, EQUIP) {
   const key = S?.eq ? GEAR_SLOTS.map((k) => S.eq[k] || "").join("|") : "";
   if (key === cacheKey && cacheVal) return cacheVal;

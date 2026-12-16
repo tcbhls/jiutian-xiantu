@@ -38,7 +38,7 @@ import { buildOpenTalk, injectNpcOps, openWorldSpots } from "./open-world.js";
 import { createPanels } from "./panels.js";
 import { createDevTools } from "./dev-panel.js";
 import { disposeRig, rigStats, loadRigTemplate } from "./rig3d.js";
-import { ARMOR_SETS, ALL_ARMOR, armorEffects, setProgress, isSetFull } from "./armor-sets.js";
+import { ARMOR_SETS, ALL_ARMOR, armorEffects, setProgress, isSetFull, fullSetColor } from "./armor-sets.js";
 import { spiritLocked } from "./special-weapons.js";
 
 import { owns, rnd, angDiff, finite, clamp, resetPlayer, stepPlayer, clearCombo, finishCombo, nextAttack } from "./runtime.js";
@@ -91,6 +91,9 @@ function setHeroLook(kind, force) {
   const faceChanged = heroKind !== k;
   const old = hero; hero = makeHumanoid(k, over); heroKind = k; heroSig = sig;
   if (over) mountCityGear(hero,over);
+  // v2.0 M5：齐套觉醒全身共鸣色 + 战靴落地足迹
+  hero.setGlow = S ? fullSetColor(S, EQUIP) : null;
+  hero.onFootstep = (x, y, z) => { fx.dust(x, y + 0.02, z, 2); if (hero.setGlow) fx.sparkle(x, y + 0.06, z, hero.setGlow, 3); };
   addSilhouette(hero, 0x9fd8ff, 1); gfx.scene.add(hero.root);
   if (old) { hero.root.position.copy(old.root.position); hero.root.rotation.y = old.root.rotation.y; hero.root.visible = old.root.visible; hero.drawn = hero.sheathable ? old.drawn : 1; gfx.scene.remove(old.root); }
   const sid = S ? curStyleId(S) : "sword";
@@ -644,7 +647,7 @@ function updatePlayer(dt) {
       if (speed > 0.2 && Math.random() < dt * 28) fx.add({ x: P.x - Math.sin(P.face) * 0.8 + (Math.random() - 0.5) * 0.35, y: P.y + 0.05, z: P.z - Math.cos(P.face) * 0.8 + (Math.random() - 0.5) * 0.35, vx: 0, vy: 0.2, vz: 0, life: 0.45, size: 0.12, color: Math.random() < 0.5 ? 0xffffff : 0x8be8ff, glow: 1, shrink: true });
     } else {
       fx.pushRibbon(flyRibbon, P.x, P.y, P.z, P.face, false, dt);
-      if (speed > 0.3) { P.stepT -= dt * speed; if (P.stepT <= 0) { P.stepT = 0.3; sfx.step(); if (Math.random() < 0.5) fx.dust(P.x, P.y + 0.05, P.z, 1); } }
+      if (speed > 0.3) { P.stepT -= dt * speed; if (P.stepT <= 0) { P.stepT = 0.3; sfx.step(); if (!hero.rig?.ready && Math.random() < 0.5) fx.dust(P.x, P.y + 0.05, P.z, 1); } }
     }
   }
   if (P.rootT > 0) P.vx = P.vz = 0;

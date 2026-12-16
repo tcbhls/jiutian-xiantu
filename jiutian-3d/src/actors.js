@@ -1421,8 +1421,10 @@ export function animateHumanoid(A, dt, st) {
     const want = st.armed || st.attack || st.cast ? 1 : 0;
     if (st.dead) { /* 倒地时保持原样 */ }
     else if (st.attack) A.drawn = 1;
-    else A.drawn = clamp01(A.drawn + (want ? 1 : -1) * dt / 0.32);
+    else A.drawn = clamp01(A.drawn + (want ? 1 : -1) * dt / (want ? 0.32 : 0.46)); // 归鞘稍慢，留出挽剑花时间
   }
+  const sheathing = A._lastDrawn !== undefined && A.drawn < A._lastDrawn;
+  A._lastDrawn = A.drawn;
   const armed = A.drawn > 0.5;
   demeanor(p, A, T, armed && A.sheathable);
 
@@ -1483,6 +1485,11 @@ export function animateHumanoid(A, dt, st) {
     } else {
       p.rsx = lerp(p.rsx, -0.48, k); p.rsz = lerp(p.rsz, -0.64, k); p.rex = lerp(p.rex, -0.88, k); p.rez = lerp(p.rez, -0.24, k);
       p.wx = lerp(p.wx, 1.18, k); p.wy = lerp(p.wy, -0.16, k); p.tw = lerp(p.tw, 0.25, k);
+      if (sheathing) {
+        // v2.0 M5 脱战挽剑花：手腕绕剑脊整周翻转一圈后顺势入鞘，腿部微收、身段微拧
+        const f = Math.sin(A.drawn * Math.PI * 2);
+        p.wz += f * 2.2 * k; p.wy += Math.cos(A.drawn * Math.PI * 2) * 0.5 * k; p.rsx = lerp(p.rsx, -0.9, k * 0.6); p.tw += f * 0.12;
+      }
     }
   }
 
