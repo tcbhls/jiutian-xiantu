@@ -1,20 +1,20 @@
 {
   "versionName": "1.2.0",
   "versionCode": 120,
-  "otaVersion": "1.2.0-ota.4",
+  "otaVersion": "1.2.0-ota.5",
   "minNativeCode": 120,
   "force": false,
   "changelog": [
+    "v2.0-M4: 18位核心NPC与道侣真3D骨骼+8种发型3种胡须+16骨四足妖兽蒙皮骨架",
     "v2.0-M3: 35件套装真3D蒙皮部件+按需克隆换装+武器握持/背负/归鞘逐类校准",
     "v2.0-M2: 六槽装备+8套主题套装+6件传奇散件+单件独门妙用+神器阶梯解放+装备面板与调试台试穿",
     "v2.0-M1: 真3D母骨架30骨+60fps骨骼动画+废除2D纸片+高清3D渲染+武器双态挂点",
     "画风蜕变：全面转向《元气骑士》2.5D 高精 Q 版仙侠像素风（15 套 Flow 精灵 + 像素砖瓦水波 + 层叠像素树 + 荧光刀光弹幕）。",
-    "横屏 UI 重构：彻底修复小米 14 等手机横屏弹窗挤压吃字、滑不动与 HUD 重叠，升级圆润双环虚拟摇杆。",
-    "新增全 5 章 NPC/道侣头顶冒泡闲聊、首领喝词与打击顿帧白闪反馈。"
+    "横屏 UI 重构：彻底修复小米 14 等手机横屏弹窗挤压吃字、滑不动与 HUD 重叠，升级圆润双环虚拟摇杆。"
   ],
-  "otaZipUrl": "https://github.com/tcbhls/jiutian-xiantu/releases/download/v1.2.0/jiutian-3d-ota-v1.2.0-ota.4.zip",
-  "otaSha256": "f373d6814459c6f2ddadc8d7e8d01beb731cffd704168ec14d538712105af467",
-  "otaSizeMb": 6.84,
+  "otaZipUrl": "https://github.com/tcbhls/jiutian-xiantu/releases/download/v1.2.0/jiutian-3d-ota-v1.2.0-ota.5.zip",
+  "otaSha256": "19b60055af0c8d9052f310093c9383d722c0bd3ecb2e9c59f2af61e3aff9fd9e",
+  "otaSizeMb": 6.89,
   "apkUrl": "https://github.com/tcbhls/jiutian-xiantu/releases/download/v1.2.0/jiutian-3d-v1.2.0.apk",
   "apkSizeMb": 6.6
 }
