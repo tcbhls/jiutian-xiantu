@@ -106,7 +106,7 @@ function render3D(renderer, kind) {
   let out = null;
   try {
     if (!scene) setup();
-    const a = makeHumanoid(kind);
+    const a = makeHumanoid(kind, { noRig: true }); // 头像沿用 Q 版取景，真 3D 骨骼只用于场景实机
     if (a.weapon) a.weapon.visible = false;
     a.root.rotation.y = 0.42;                 // 微侧向右（朝对话文字一侧）
     scene.add(a.root);

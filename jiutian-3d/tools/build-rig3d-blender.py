@@ -74,7 +74,7 @@ BI = {n: i for i, n in enumerate(BONE_NAMES)}
 assert 26 <= len(BONES) <= 30, len(BONES)
 
 MATS = ["skin", "hair", "robe", "robe2", "sash", "pants", "boots", "inner", "eye", "white", "gold", "blush",
-        "mouth", "ribbon", "armor", "trim", "cape", "pants_hi", "sole"]
+        "mouth", "ribbon", "armor", "trim", "cape", "pants_hi", "sole", "crown", "beard", "apron"]
 class _MatIndex(dict):
     """材质槽索引：未登记的 fix_RRGGBB 固定色材质按需自动创建（运行时不随 LOOKS 重着色）。"""
 
@@ -92,7 +92,7 @@ MI = _MatIndex({n: i for i, n in enumerate(MATS)})
 MAT_PREVIEW = {
     "skin": 0xf3cfa8, "hair": 0x23201e, "robe": 0xf2f0ea, "robe2": 0x4a7fb5, "sash": 0x2f5f8f, "pants": 0x3b4a5c,
     "boots": 0x2a2420, "inner": 0xfbf7ee, "eye": 0x1c1816, "white": 0xffffff, "gold": 0xcaa23a, "blush": 0xf2a08e,
-    "mouth": 0xb4504a, "ribbon": 0x4a7fb5, "armor": 0x6f7780, "trim": 0xcaa23a, "cape": 0x2f3a6a, "pants_hi": 0x3b4a5c, "sole": 0xf2ede0,
+    "mouth": 0xb4504a, "ribbon": 0x4a7fb5, "armor": 0x6f7780, "trim": 0xcaa23a, "cape": 0x2f3a6a, "pants_hi": 0x3b4a5c, "sole": 0xf2ede0, "crown": 0xcaa23a, "beard": 0xe0dcd4, "apron": 0xf2e6cc,
 }
 
 
@@ -631,6 +631,9 @@ parts = [build_body(), build_hair_bun(), build_head_cloth(),
 objs_src = os.path.join(os.path.dirname(os.path.abspath(__file__)), "rig3d_armor_parts.py")
 exec(compile(open(objs_src, encoding="utf-8").read(), objs_src, "exec"), globals())
 parts += [fn() for fn in ARMOR_PARTS]
+npc_src = os.path.join(os.path.dirname(os.path.abspath(__file__)), "rig3d_npc_parts.py")
+exec(compile(open(npc_src, encoding="utf-8").read(), npc_src, "exec"), globals())
+parts += [fn() for fn in NPC_PARTS]
 objs = [p.finalize(arm_obj) for p in parts]
 tri_total = {}
 for o in objs:
@@ -882,3 +885,7 @@ if PREVIEW_DIR:
     preview("Meditate", 0, os.path.join(PREVIEW_DIR, "meditate.png"), base, yaw=0.5)
     preview("Idle", 0, os.path.join(PREVIEW_DIR, "armor_mid.png"),
             ["P_body_base", "P_hair_bun", "P_a_mid_armor", "P_legs_l_cloth", "P_feet_f_cloth", "P_cape_default"], yaw=0.6)
+
+# ---------------------------------------------------------------- 四足妖兽母骨架（独立 GLB）
+beast_src = os.path.join(os.path.dirname(os.path.abspath(__file__)), "rig3d_beast_parts.py")
+exec(compile(open(beast_src, encoding="utf-8").read(), beast_src, "exec"), globals())

@@ -11,7 +11,7 @@ import { getCh5MeshGeo } from "./ch5-meshes.js";
 import { getSwordBladeGeo } from "./vfx-meshes.js";
 import { applyWeaponIdlePose, applyWeaponMovePose, applyWeaponFlyPose, applyWeaponDashPose, driveWeaponAttack } from "./actor-motions.js";
 import { attachPixelSprite, updatePixelSprite, createSpriteSilhouetteMat } from "./pixel-sprites.js";
-import { attachRig3D, updateRig, RIG_KINDS } from "./rig3d.js";
+import { attachRig3D, updateRig, RIG_KINDS, attachBeastRig, updateBeastRig } from "./rig3d.js";
 
 const _wFloatPos = new THREE.Vector3(), _wFloatEuler = new THREE.Euler(), _wFloatQuat = new THREE.Quaternion(), _wBodyQuat = new THREE.Quaternion(), _wHandQuat = new THREE.Quaternion();
 
@@ -1551,7 +1551,7 @@ export function animateHumanoid(A, dt, st) {
     const shS = st.dead ? 1.15 : Math.max(0.76, 1 - Math.max(0, p.bob) * 1.45);
     A.shadow.scale.setScalar(shS);
   }
-  const leanK = rigOn && !busy && !st.fly && !st.dead ? 0 : 1;
+  const leanK = rigOn && A.rig.isHero && !busy && !st.fly && !st.dead ? 0 : 1;
   A.body.rotation.set(p.brx + p.lean * leanK, 0, p.brz * leanK);
   A.pelvis.rotation.set(0, p.tw * 0.3, 0);
   A.chest.rotation.set(p.cx, p.tw, p.cz);
@@ -1905,7 +1905,9 @@ export function makeWolf(variant = false) {
   const wolfBodyMeshes = [];
   body.traverse((o) => { if (o.isMesh) wolfBodyMeshes.push(o); });
   const A = { root, body, torso, neck, head, jaw, tail: [t1, t2, t3], legs, shadow, mat, scale: sc, kind: rat ? "rat" : "wolf", t: Math.random() * 10, clock: Math.random() * 10, flash: 0, hitFlash: 0 };
-  if (!alpha && !corrupt && !rat && !fox && !tiger && !leo && getGfxStyle() !== "hd") {
+  // v2.0 M4：高清 3D 下妖兽/灵兽换装为 Blender 16 骨四足蒙皮骨架（灵鼠体型差异大，保留程序化多关节身体）
+  if (getGfxStyle() === "hd") { if (!rat) attachBeastRig(A, { fur, furback: back, belly, eyeCol: eye }, wolfBodyMeshes); }
+  else if (!alpha && !corrupt && !rat && !fox && !tiger && !leo) {
     attachPixelSprite(A, "wolf", wolfBodyMeshes);
   }
   return A;
@@ -1955,6 +1957,7 @@ export function animateWolf(A, dt, st) {
     A.mat.emissive.setScalar(0);
   }
   updatePixelSprite(A, st, t, sp);
+  if (A.rig) updateBeastRig(A);
 }
 
 /* ---------- 御剑飞行用的飞剑（平放，剑尖朝 +z） ---------- */

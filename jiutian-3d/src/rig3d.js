@@ -9,10 +9,14 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import * as SkeletonUtils from "three/examples/jsm/utils/SkeletonUtils.js";
 
 export const RIG_URL = "./models/rig-hero.glb";
-/** 首批接入真 3D 骨骼的外观（M4 再扩展到核心 NPC 与道侣） */
-export const RIG_KINDS = { hero: 1, hero_sect: 1 };
+/** 接入真 3D 骨骼的外观：主角 + 全 5 章核心 NPC / 道侣 / 首领（其余路人保留真实迈腿的程序化 3D 身体，控制手机端绘制批次） */
+export const RIG_KINDS = { hero: 1, hero_sect: 1, ycs: 1, ay: 1, lsn: 1, jxm: 1, zfy: 1, qx: 1, sm: 1, boss: 1, licang: 1, blood_lord: 1, hc: 1, lzw: 1, chzr: 1, syq: 1, lpp: 1, gqh: 1, ql: 1, han: 1 };
+const HAIR = { bun: "P_hair_bun", long: "P_hair_long", saintess: "P_hair_saintess", pony: "P_hair_pony", crown: "P_hair_crown", loose: "P_hair_loose",
+  wild: "P_hair_wild", topknot: "P_hair_topknot", scholar: "P_hair_topknot", wood_bun: "P_hair_lowbun", iron_bun: "P_hair_lowbun", updo: "P_hair_lowbun", kerchief: "P_hair_lowbun" };
 
-const tpl = { state: "idle", gltf: null, rest: null, clips: null, waiters: [], error: "" };
+const STORES = {};
+const store = (url) => STORES[url] || (STORES[url] = { url, state: "idle", gltf: null, rest: null, clips: null, waiters: [], error: "" });
+const tpl = store("./models/rig-hero.glb");
 const stats = { loads: 0, attached: 0, live: 0, errors: 0 };
 export function rigStats() { return { ...stats, state: tpl.state, error: tpl.error }; }
 
@@ -31,14 +35,15 @@ export function xhrArrayBuffer(url) {
   });
 }
 
-/** 加载并解析母骨架模板（全局只解析一次） */
-export function loadRigTemplate() {
+/** 加载并解析母骨架模板（每个 GLB 全局只解析一次；默认人形母骨架，妖兽传 BEAST_URL） */
+export function loadRigTemplate(url = RIG_URL) {
+  const tpl = store(url);
   if (tpl.state === "ready") return Promise.resolve(tpl);
   if (tpl.state === "loading") return new Promise((res, rej) => tpl.waiters.push([res, rej]));
   tpl.state = "loading"; stats.loads++;
   return new Promise((res, rej) => {
     tpl.waiters.push([res, rej]);
-    xhrArrayBuffer(RIG_URL).then((buf) => new Promise((ok, bad) => new GLTFLoader().parse(buf, "", ok, bad))).then((gltf) => {
+    xhrArrayBuffer(url).then((buf) => new Promise((ok, bad) => new GLTFLoader().parse(buf, "", ok, bad))).then((gltf) => {
       tpl.gltf = gltf;
       tpl.clips = {};
       for (const c of gltf.animations) {
@@ -105,19 +110,27 @@ export function roleColor(role, L) {
     case "armor": return L.armor ?? 0x6f7780;
     case "cape": return L.cape ?? 0x2f3a6a;
     case "sole": return 0xf2ede0;
+    case "crown": return L.crown ?? L.ribbon ?? GOLD;
+    case "beard": return L.beard || L.hair || 0xe0dcd4;
+    case "apron": return L.apron ?? 0xf2e6cc;
     default: return role.startsWith("fix_") ? parseInt(role.slice(4), 16) : 0xffffff;
   }
 }
 
 /** 由外观推导 5 部位换装部件（6 槽装备 meshKey 优先；模板尚无该部件时回落到同槽默认件，永不光身） */
-export function partsForLook(L, has = null) {
+export function partsForLook(L, has = null, hero = true) {
   const ok = (k) => !!k && (!has || has.has(k));
   const long = L.skirt !== "mid" && L.skirt !== "none";
   const autoA = L.armor ? (long ? "P_a_long_armor" : "P_a_mid_armor") : (long ? (L.sleeve === "narrow" ? "P_a_long_armor" : "P_a_long_wide") : "P_a_mid_narrow");
   const a = ok(L.meshA) ? L.meshA : autoA;
   const pick = (k, def) => (ok(k) ? k : def);
-  const parts = ["P_body_base", pick(L.meshHair, "P_hair_bun"), pick(L.meshHead, "P_head_h_cloth"), a, pick(L.meshLegs, "P_legs_l_cloth"), pick(L.meshFeet, "P_feet_f_cloth")];
+  const hair = L.style === "bald" || L.style === "none" ? null : pick(L.meshHair || HAIR[L.style], "P_hair_bun");
+  const head = hero ? pick(L.meshHead, "P_head_h_cloth") : (ok(L.meshHead) ? L.meshHead : null);
+  const parts = ["P_body_base", hair, head, a, pick(L.meshLegs, "P_legs_l_cloth"), pick(L.meshFeet, "P_feet_f_cloth")].filter(Boolean);
   if (L.cape) parts.push(pick(L.meshCape, "P_cape_default"));
+  const beard = L.fullBeard ? "P_beard_full" : L.beard ? "P_beard_long" : L.mustache ? "P_beard_mustache" : null;
+  if (beard && ok(beard)) parts.push(beard);
+  if (L.apron && ok("P_extra_apron")) parts.push("P_extra_apron");
   return { parts, long, armorless: !L.armor && L.sleeve === "narrow" && long };
 }
 
@@ -162,8 +175,9 @@ function buildRig(rig) {
     tpl.partMap = {};
     scene.traverse((o) => { if (/^P_[a-z]+_/.test(o.name) && !/_\d+$/.test(o.name)) tpl.partMap[o.name] = o; });
   }
-  const sel = partsForLook(L, new Set(Object.keys(tpl.partMap)));
+  const sel = partsForLook(L, new Set(Object.keys(tpl.partMap)), /^hero/.test(A.kind || "hero"));
   rig.sel = sel;
+  rig.isHero = /^hero/.test(A.kind || "hero");
   const detached = [];
   for (const k in tpl.partMap) if (!sel.parts.includes(k)) { const o = tpl.partMap[k]; detached.push([o, o.parent]); o.parent.remove(o); }
   const root = SkeletonUtils.clone(scene);
@@ -300,8 +314,7 @@ export function disposeRig(A) {
   if (!rig || rig.disposed) return;
   rig.disposed = true;
   if (rig.ready) {
-    rig.mixer.stopAllAction();
-    rig.mixer.uncacheRoot(rig.root);
+    if (rig.mixer) { rig.mixer.stopAllAction(); rig.mixer.uncacheRoot(rig.root); }
     rig.skeleton?.dispose();
     stats.live = Math.max(0, stats.live - 1);
   }
@@ -357,10 +370,11 @@ export function updateRig(A, st, dt) {
   const holding = !!(L.weapon && (!A.sheathable || A.drawn > 0.5)) && !st.sit && !st.dead && !stowNow;
   const drawing = A.sheathable && A.drawn > 0 && A.drawn < 1 && !st.attack;
   const act = !!(st.attack || st.cast || st.aim || drawing) && !st.dead && !st.sit;
-  const wUp = st.dead || st.sit ? 0 : act || holding ? 1 : st.talk ? 0.85 : 0;
-  const wLow = act && !st.fly ? (st.attack ? 1 : 0.35) : 0;
-  const wSpine = act ? 1 : holding && sp < 0.1 ? 0.4 : 0;
-  const wHead = act || st.talk || st.look ? 1 : 0;
+  const npcPose = !rig.isHero && sp < 0.1 && !st.dead && !st.sit && !st.fly;
+  const wUp = st.dead || st.sit ? 0 : act || holding || npcPose ? 1 : st.talk ? 0.85 : 0;
+  const wLow = act && !st.fly ? (st.attack ? 1 : 0.35) : npcPose ? 0.5 : 0;
+  const wSpine = act || npcPose ? 1 : holding && sp < 0.1 ? 0.4 : 0;
+  const wHead = act || st.talk || st.look || npcPose ? 1 : 0;
   const blendRate = dt / 0.08;
   rig.wUp = approach(rig.wUp, wUp, blendRate); rig.wLow = approach(rig.wLow, wLow, blendRate);
   rig.wSpine = approach(rig.wSpine, wSpine, blendRate); rig.wHead = approach(rig.wHead, wHead, blendRate);
@@ -444,4 +458,79 @@ function applyProcedural(rig, A) {
     qw.copy(parentW).multiply(b.quaternion);
     world.set(b, qw);
   }
+}
+
+/* ================================================================ 四足妖兽真 3D 蒙皮骨架（M4） ================================================================ */
+export const BEAST_URL = "./models/rig-beast.glb";
+const BEAST_ROLE = { fur: "fur", furback: "furback", belly: "belly" };
+/** 为 makeWolf 系妖兽 / 灵兽挂接蒙皮骨架：pal = { fur, furback, belly, eyeCol }；模板未就绪时先保留程序化多关节身体 */
+export function attachBeastRig(A, pal, bodyMeshes) {
+  if (getGfxStyle() !== "hd") return null;
+  const rig = A.rig = { ready: false, beast: true, A, L: pal, bodyMeshes, disposed: false };
+  const go = () => { if (!rig.disposed && A.root) buildBeast(rig); };
+  const st = store(BEAST_URL);
+  if (st.state === "ready") go(); else loadRigTemplate(BEAST_URL).then(go).catch(() => {});
+  return rig;
+}
+function buildBeast(rig) {
+  const { A, L, bodyMeshes } = rig, T = store(BEAST_URL);
+  const root = SkeletonUtils.clone(T.gltf.scene);
+  root.name = "rig3d-beast";
+  const bones = {};
+  root.traverse((o) => { if (o.isBone) bones[o.name] = o; });
+  let master = null; const mats = {};
+  root.traverse((o) => {
+    if (!o.isSkinnedMesh) return;
+    if (!master) master = o.skeleton; else o.bind(master, o.bindMatrix);
+    const role = o.material.name || "fur";
+    const col = BEAST_ROLE[role] ? L[role] : roleColor(role, L);
+    const m = mats[role] || (mats[role] = rigMat(col, role));
+    o.material = m; o.frustumCulled = false; o.castShadow = true;
+    o.userData.sharedGeo = true; o.userData.rigMesh = true;
+    o.userData.sil = role === "fur" || role === "furback";
+  });
+  rig.root = root; rig.bones = bones; rig.mats = mats; rig.skeleton = master;
+  rig.C = {}; for (const n in bones) rig.C[n] = T.rest[n].C;
+  rig.order = [];
+  const visit = (b) => { rig.order.push(b); for (const c of b.children) if (c.isBone) visit(c); };
+  visit(bones.Root);
+  rig.emi = new THREE.Color(0, 0, 0);
+  for (const m of bodyMeshes) m.visible = false;
+  A.body.add(root);
+  root.position.y = 0.006;
+  rig.ready = true;
+  stats.attached++; stats.live++;
+}
+const LEG_KEYS = ["FL", "FR", "BL", "BR"];
+const _BJ = {};
+/** 每帧在 animateWolf 末尾调用：对角小跑 / 蓄势伏低 / 扑咬 / 倒地的程序化关节 → 骨骼（世界对齐帧无损重定向） */
+export function updateBeastRig(A) {
+  const rig = A.rig;
+  if (!rig || !rig.ready || !rig.beast) return;
+  const J = _BJ, set = (n, q) => (J[n] || (J[n] = new THREE.Quaternion())).copy(q);
+  const qT = A.torso.quaternion;
+  set("Root", _q.identity()); set("Torso", qT);
+  _q.copy(qT).multiply(A.neck.quaternion); set("Neck", _q);
+  _q.multiply(A.head.quaternion); set("Head", _q);
+  _q.multiply(A.jaw.quaternion); set("Jaw", _q);
+  _q.copy(qT);
+  for (let i = 0; i < 3; i++) { _q.multiply(A.tail[i].quaternion); set("Tail" + (i + 1), _q); }
+  for (let i = 0; i < 4; i++) {
+    _q2.copy(qT).multiply(A.legs[i].hip.quaternion); set("Hip" + LEG_KEYS[i], _q2);
+    _q2.multiply(A.legs[i].knee.quaternion); set("Knee" + LEG_KEYS[i], _q2);
+  }
+  const world = rig._world || (rig._world = new Map());
+  const base = rig._base || (rig._base = new THREE.Quaternion());
+  base.identity();
+  const chain = []; let p = rig.bones.Root.parent;
+  while (p && p !== rig.root) { chain.push(p); p = p.parent; }
+  for (let i = chain.length - 1; i >= 0; i--) base.multiply(chain[i].quaternion);
+  for (const b of rig.order) {
+    const parentW = b.parent && b.parent.isBone ? world.get(b.parent) : base;
+    if (J[b.name]) b.quaternion.copy(_q3.copy(parentW).invert().multiply(J[b.name]).multiply(rig.C[b.name]));
+    const qw = world.get(b) || new THREE.Quaternion();
+    qw.copy(parentW).multiply(b.quaternion); world.set(b, qw);
+  }
+  const e = A.mat.emissive;
+  if (!rig.emi.equals(e)) { rig.emi.copy(e); for (const k in rig.mats) rig.mats[k].emissive.copy(e); }
 }
