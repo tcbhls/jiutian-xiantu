@@ -79,7 +79,10 @@ assert 26 <= len(BONES) <= 30, len(BONES)
 
 MATS = ["skin", "face", "iris", "lash", "hair", "robe", "robe2", "sash", "pants", "boots", "inner", "eye", "white", "gold", "blush",
         "mouth", "ribbon", "armor", "trim", "cape", "pants_hi", "sole", "crown", "beard", "apron",
-        "tex_dasheng_armor", "tex_duanyue_armor", "tex_bihai_robe", "tex_xuelian_robe", "tex_wuya_robe", "tex_brocade"]
+        "hood", "mask", "blindfold", "eyepatch",
+        "tex_dasheng_armor", "tex_duanyue_armor", "tex_qingming_cloth", "tex_bihai_robe",
+        "tex_wuya_robe", "tex_brocade", "tex_longhun_robe", "tex_zhenhai_armor",
+        "tex_xuelian_robe", "tex_tianji_robe"]
 class _MatIndex(dict):
     """材质槽索引：未登记的 fix_RRGGBB 固定色材质按需自动创建（运行时不随 LOOKS 重着色）。"""
 
@@ -100,8 +103,11 @@ MAT_PREVIEW = {
     "boots": 0x2a2420, "inner": 0xfbf7ee, "eye": 0x1c1816, "white": 0xffffff, "gold": 0xcaa23a, "blush": 0xf2a08e,
     "mouth": 0xb4504a, "ribbon": 0x4a7fb5, "armor": 0x6f7780, "trim": 0xcaa23a, "cape": 0x2f3a6a,
     "pants_hi": 0x3b4a5c, "sole": 0xf2ede0, "crown": 0xcaa23a, "beard": 0xe0dcd4, "apron": 0xf2e6cc,
-    "tex_dasheng_armor": 0xf2c249, "tex_duanyue_armor": 0x343440, "tex_bihai_robe": 0xeaf6ff,
-    "tex_xuelian_robe": 0x6a1828, "tex_wuya_robe": 0xeef4fa, "tex_brocade": 0x2f5888,
+    "hood": 0x3f4a2e, "mask": 0x262228, "blindfold": 0x3a342c, "eyepatch": 0x1e1a1c,
+    "tex_dasheng_armor": 0xf2c249, "tex_duanyue_armor": 0x343440, "tex_qingming_cloth": 0x16383a,
+    "tex_bihai_robe": 0xeaf6ff, "tex_wuya_robe": 0xeef4fa, "tex_brocade": 0x2f5888,
+    "tex_longhun_robe": 0x2a2a5a, "tex_zhenhai_armor": 0x1e5a6a, "tex_xuelian_robe": 0x6a1828,
+    "tex_tianji_robe": 0x2a2236,
 }
 
 
@@ -348,10 +354,14 @@ MAT_TEXTURES = {
     "lash": "lash_ink.jpg",
     "tex_dasheng_armor": "armor_dasheng_gold.jpg",
     "tex_duanyue_armor": "armor_duanyue_obsidian.jpg",
+    "tex_qingming_cloth": "cloth_qingming_stealth.jpg",
     "tex_bihai_robe": "cloth_bihai_silk.jpg",
-    "tex_xuelian_robe": "cloth_xuelian_crimson.jpg",
     "tex_wuya_robe": "cloth_robe_cloud.jpg",
     "tex_brocade": "cloth_brocade_trim.jpg",
+    "tex_longhun_robe": "cloth_longhun_thunder.jpg",
+    "tex_zhenhai_armor": "armor_zhenhai_turtle.jpg",
+    "tex_xuelian_robe": "cloth_xuelian_crimson.jpg",
+    "tex_tianji_robe": "cloth_tianji_star.jpg",
 }
 
 
@@ -871,6 +881,14 @@ VRM_HAIR_OVERRIDES = {
     "P_hair_crown": lambda: vrmlib.build_vrm_hair_part(
         "P_hair_crown", "HairSample_Male.glb", arm_obj, BONE_NAMES, MATERIALS,
         keep_slots={0}, decimate_ratio=0.28, add_crown="tall"
+    ),
+    "P_hair_wild": lambda: vrmlib.build_vrm_hair_part(
+        "P_hair_wild", "HairSample_Male.glb", arm_obj, BONE_NAMES, MATERIALS,
+        keep_slots={0}, decimate_ratio=0.30, wild_spikes=True, add_back_strands=True
+    ),
+    "P_hair_lowbun": lambda: vrmlib.build_vrm_hair_part(
+        "P_hair_lowbun", "AvatarSample_A.glb", arm_obj, BONE_NAMES, MATERIALS,
+        keep_slots={0, 1, 2, 3}, decimate_ratio=0.26, low_bun=True, scale_adjust=1.01, z_offset=-0.002
     ),
 }
 for _hname, _hfn in VRM_HAIR_OVERRIDES.items():

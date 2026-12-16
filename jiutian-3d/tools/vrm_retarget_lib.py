@@ -729,6 +729,8 @@ def build_vrm_hair_part(
     add_ponytail=False,
     add_hairpins=False,
     add_back_strands=False,
+    wild_spikes=False,
+    low_bun=False,
     scale_adjust=1.0,
     z_offset=0.0,
 ):
@@ -768,12 +770,46 @@ def build_vrm_hair_part(
             t_eye = 1.0 - abs(v.co.x) / 0.068
             v.co.z += 0.016 * t_eye
             v.co.y -= 0.004 * t_eye
+    # 狂放不羁刺发模式（P_hair_wild）：外围发梢柔和向外张扬拉锋，尽显火影反派/山贼狂侠张力
+    if wild_spikes:
+        center = Vector((0.0, 0.010, 1.490))
+        for v in me.vertices:
+            rel = v.co - center
+            r = rel.length
+            if r > 0.096 and v.co.z > 1.38:
+                t_out = min(1.0, (r - 0.096) / 0.065)
+                # 绕头周按角向起伏形成 7 组锐利大发刺轮廓
+                ang = math.atan2(rel.y, rel.x)
+                spike = 0.5 + 0.5 * math.sin(ang * 5.0 + rel.z * 28.0)
+                push = (0.018 + 0.036 * spike) * t_out
+                v.co += rel.normalized() * push
+                v.co.z += 0.014 * spike * t_out
+    # 贴颅低髻模式（P_hair_lowbun）：压顺颅顶并收薄两侧垂发与前额齐刘海，绝不遮脸或穿出斗笠/铁盔/员外帽
+    if low_bun:
+        for v in me.vertices:
+            if v.co.z > 1.560:
+                v.co.z = 1.560 + (v.co.z - 1.560) * 0.20
+            # 前额与脸颊侧刘海向上/向后轻拢，清晰露出五官（尤其白发老妇绝不像倒扣碗！）
+            if v.co.y < -0.025 and v.co.z < 1.515:
+                v.co.z += 0.022 * max(0.0, min(1.0, (1.515 - v.co.z) / 0.08))
+                v.co.y += 0.014
+            if v.co.z > 1.47 and (v.co.x * v.co.x + v.co.y * v.co.y) > 0.0082:
+                r_xy = math.hypot(v.co.x, v.co.y)
+                if r_xy > 0.092:
+                    k = (0.092 + (r_xy - 0.092) * 0.30) / r_xy
+                    v.co.x *= k
+                    v.co.y *= k
     me.update()
     bm = bmesh.new()
     bm.from_mesh(me)
     if keep_slots is not None:
         kill = [f for f in bm.faces if f.material_index not in keep_slots]
         bmesh.ops.delete(bm, geom=kill, context="FACES")
+    if low_bun:
+        # 裁去肩下长发垂段，留精致贴颈短发基底配脑后温婉低发髻
+        kill_low = [f for f in bm.faces if f.calc_center_median().z < 1.355]
+        if kill_low:
+            bmesh.ops.delete(bm, geom=kill_low, context="FACES")
     if strip_mode != "all":
         _remove_small_or_high_ear_islands(bm, strip_mode)
 
@@ -912,6 +948,17 @@ def build_vrm_hair_part(
             bmesh.ops.rotate(bm2, matrix=Matrix.Rotation(0.45, 3, "X"), verts=tie)
             bmesh.ops.translate(bm2, vec=(0, y_root - 0.005, z_root + 0.005), verts=tie)
             add_prim(tie, "ribbon")
+
+    # 5) 温婉脑后低发髻 + 横簪（P_hair_lowbun：坐落枕骨后方 y=+0.105, z=1.425，绝不干涉头顶斗笠/铁盔/官帽）
+    if low_bun:
+        bun = bmesh.ops.create_uvsphere(bm2, u_segments=14, v_segments=8, radius=1.0)["verts"]
+        bmesh.ops.scale(bm2, vec=(0.046, 0.038, 0.042), verts=bun)
+        bmesh.ops.translate(bm2, vec=(0, 0.108, 1.428), verts=bun)
+        add_prim(bun, "hair")
+        pin = bmesh.ops.create_cone(bm2, cap_ends=True, cap_tris=False, segments=8, radius1=0.0045, radius2=0.0038, depth=0.135)["verts"]
+        bmesh.ops.rotate(bm2, matrix=Matrix.Rotation(math.pi * 0.5 - 0.22, 3, "Y"), verts=pin)
+        bmesh.ops.translate(bm2, vec=(0, 0.118, 1.430), verts=pin)
+        add_prim(pin, "crown")
 
     bm2.to_mesh(me)
     bm2.free()
