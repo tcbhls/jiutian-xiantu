@@ -817,25 +817,18 @@ def build_hero_rig_glb():
     mat_hero_face = make_textured_mat("face__hero", hero_img)
     mat_hero_robe = make_textured_mat("robe__hero", hero_img)
 
-    # 将主角完整无损切分为 6 个默认槽（合体时边界 0 缝隙 100% 还原 Flow 3D 主角！）
-    def is_hero_headband(x, y, z, yn):
-        # 顶髻发带与脑后飘出青丝带（不吃掉头顶黑发）
-        return (yn >= 0.855 and abs(x) < 0.12) or (z < -0.22 and yn >= 0.56 and yn <= 0.84)
-
+    # 将主角完整无损切分为 6 个默认槽（P_hair_bun 保持 100% 完整无洞，避免换上其他头冠后脑勺出现缺口；
+    # P_body_base 仅保留头部/五官/颈部，杜绝青白广袖在暗色重甲外侧穿帮！）
     def is_hero_hair(x, y, z, yn):
         if yn < 0.485:
             return False
-        # 保留正面脸颊/五官/双耳给 P_body_base，其余头顶/后脑/发髻归 P_hair_bun
+        # 保留正面脸颊/五官/双耳给 P_body_base，其余整个头顶/后脑/发髻 100% 完整归 P_hair_bun（不挖洞！）
         in_face_oval = (z > 0.04) and (abs(x) < 0.24) and (0.49 <= yn <= 0.76)
         return not in_face_oval
 
     def is_hero_body_base(x, y, z, yn):
-        # 脸部/耳朵/脖颈 + 外侧双手归基础素体 P_body_base
-        if yn >= 0.485:
-            return True
-        if 0.21 <= yn <= 0.34 and abs(x) > 0.255:
-            return True
-        return False
+        # 仅保留脸部/耳朵/脖颈归基础素体 P_body_base；双臂与广袖完整留在衣甲槽 P_a_* 中，换装零串色！
+        return yn >= 0.485
 
     def is_hero_feet(x, y, z, yn):
         return yn < 0.085
@@ -849,7 +842,6 @@ def build_hero_rig_glb():
     hero_parts = split_mesh_by_predicate(
         hero_src,
         [
-            ("P_head_h_cloth", is_hero_headband),
             ("P_hair_bun", is_hero_hair),
             ("P_body_base", is_hero_body_base),
             ("P_feet_f_cloth", is_hero_feet),
@@ -858,7 +850,6 @@ def build_hero_rig_glb():
         ],
         arm_obj,
         {
-            "P_head_h_cloth": mat_hero_robe,
             "P_hair_bun": mat_hero_face,
             "P_body_base": mat_hero_face,
             "P_a_long_wide": mat_hero_robe,
@@ -867,6 +858,27 @@ def build_hero_rig_glb():
         },
         H=H_HERO,
     )
+
+    # 默认布巾发带槽 P_head_h_cloth：从完整主角发髻顶端独立切出并微扩（不挖坏 P_hair_bun 后脑！）
+    headband_split = split_mesh_by_predicate(
+        hero_src,
+        [
+            ("P_head_h_cloth", lambda x, y, z, yn: yn >= 0.865 and abs(x) < 0.115),
+            ("_drop_hb", lambda x, y, z, yn: True),
+        ],
+        arm_obj,
+        {"P_head_h_cloth": mat_hero_robe, "_drop_hb": mat_hero_robe},
+        H=H_HERO,
+    )
+    if "_drop_hb" in headband_split:
+        bpy.data.objects.remove(headband_split["_drop_hb"], do_unlink=True)
+    hb_obj = headband_split["P_head_h_cloth"]
+    for v in hb_obj.data.vertices:
+        x, y, z = to_three(v.co)
+        v.co = V3(x * 1.02, y + 0.004, z * 1.02)
+    hb_obj.data.update()
+    bind_humanoid_weights(hb_obj, arm_obj, H=H_HERO)
+    hero_parts["P_head_h_cloth"] = hb_obj
 
     # 把源 hero_src 转为完整整模 P_char_hero
     hero_src.name = "P_char_hero"
@@ -908,38 +920,90 @@ def build_hero_rig_glb():
     mat_hood = make_solid_mat("hood", 0x3f4a2e)
     mat_gold = make_solid_mat("gold", 0xcaa23a)
 
-    # 8 套防具（含头/衣/裤/靴槽名集合）
-    set_needs_head = {"dasheng", "duanyue", "bihai", "wuya", "longhun", "xuelian"}
+    # 8 套主题套装（阶段二自动检测 armor_<set>.glb，按头冠高出比例精确对齐主角颈/腰/脚世界高度切分！）
+    # (set_key, total_height_mul, head_mode)  head_mode: None / "crown" / "helm"
+    ARMOR_CFG = [
+        ("dasheng",  1.18, "crown"),  # 凤翅紫金冠双长翎高出基础发髻 18%
+        ("duanyue",  1.06, "helm"),   # 黑鳞红角龙首战盔（露主角萌眼）
+        ("qingming", 1.00, None),     # 幽青刺客劲装（无头冠槽，头冠留给混搭）
+        ("bihai",    1.03, "crown"),  # 沧澜玉簪冠 + 飘逸青丝带
+        ("wuya",     1.05, "crown"),  # 剑心道冠 + 金色长发带
+        ("longhun",  1.08, "crown"),  # 雷龙双角法冠 + 垂玉流苏
+        ("zhenhai",  1.00, None),     # 玄武重甲（无头冠槽，头冠留给混搭）
+        ("xuelian",  1.06, "crown"),  # 绽放红宝石血莲魔冠
+    ]
+    # 各头冠下沿精准切除线（杜绝后颈杂色碎边，同时 100% 保留大圣长翎、碧海/无涯垂带、龙魂玉穗、血莲花瓣！）
+    CROWN_CUTS = {
+        "dasheng": (1.155, 0.90, 1.06),  # (top_y, side_y, back_y)
+        "bihai":   (1.155, 0.94, 0.85),
+        "wuya":    (1.155, 0.94, 0.85),
+        "longhun": (1.140, 0.90, 0.96),
+        "xuelian": (1.140, 0.98, 0.98),
+    }
     set_needs_feet = {"dasheng", "duanyue", "qingming", "wuya", "longhun", "zhenhai", "xuelian"}
-    for sk in ARMOR_SET_KEYS:
+
+    for sk, h_mul, head_mode in ARMOR_CFG:
         armor_fp = os.path.join(ARGS.raw_dir, f"armor_{sk}.glb")
         if os.path.exists(armor_fp):
-            a_obj, a_img = load_flow_mesh(armor_fp, H_HERO)
+            a_obj, a_img = load_flow_mesh(armor_fp, H_HERO * h_mul)
             m_af = make_textured_mat(f"face__armor_{sk}", a_img)
             m_ar = make_textured_mat(f"robe__armor_{sk}", a_img)
             preds = []
             mats = {}
-            if sk in set_needs_head:
-                preds.append((f"P_head_{sk}", lambda x, y, z, yn: yn >= 0.78 or (yn >= 0.56 and z < -0.22)))
+            if head_mode == "helm":
+                # 黑鳞战盔：保留整个战盔与红角，仅镂空正面萌脸窗，下沿齐颈 0.76m 防压领
+                preds.append((f"P_head_{sk}", lambda x, y, z, yn: y >= 0.76 and not (z > 0.11 and abs(x) < 0.205 and 0.76 <= y <= 1.11)))
+                mats[f"P_head_{sk}"] = m_af
+            elif head_mode == "crown":
+                top_y, side_y, back_y = CROWN_CUTS[sk]
+                # 头冠/发冠/凤翎/龙角/血莲冠/垂侧丝带（各套精确截断后颈，绝不削掉主角脸且后颈零碎边！）
+                preds.append((
+                    f"P_head_{sk}",
+                    lambda x, y, z, yn, ty=top_y, sy=side_y, by=back_y: (
+                        (y >= ty)
+                        or (y >= sy and abs(x) > 0.255)
+                        or (y >= by and z < -0.220)
+                    ),
+                ))
                 mats[f"P_head_{sk}"] = m_af
             if sk in set_needs_feet:
-                preds.append((f"P_feet_{sk}", lambda x, y, z, yn: yn < 0.095))
+                preds.append((f"P_feet_{sk}", lambda x, y, z, yn: y < 0.135))
                 mats[f"P_feet_{sk}"] = m_ar
-            preds.append((f"P_legs_{sk}", lambda x, y, z, yn: 0.085 <= yn < 0.185))
+            preds.append((f"P_legs_{sk}", lambda x, y, z, yn: 0.125 <= y < 0.255))
             mats[f"P_legs_{sk}"] = m_ar
-            preds.append((f"P_a_{sk}", lambda x, y, z, yn: yn < 0.495))
+            # 衣甲槽：y ∈ [0.240, 0.725]，完整保留该套装专属护腕/广袖/手套（绝不漏主角素体青袖！）
+            preds.append((f"P_a_{sk}", lambda x, y, z, yn: y < 0.725))
             mats[f"P_a_{sk}"] = m_ar
             preds.append(("_discard_head", lambda x, y, z, yn: True))
             mats["_discard_head"] = m_af
+
             cut_res = split_mesh_by_predicate(a_obj, preds, arm_obj, mats, H=H_HERO)
-            # 删除临时整模与被替换的重复脸部壳
             if "_discard_head" in cut_res:
                 bpy.data.objects.remove(cut_res["_discard_head"], do_unlink=True)
             bpy.data.objects.remove(a_obj, do_unlink=True)
-            print(f"[ARMOR] 已切分 Flow 3D 换装套装: set_{sk}")
+
+            # 头冠/战盔微扩防穿模，并确保 100% 锁定 Head=1.0
+            hd_key = f"P_head_{sk}"
+            if hd_key in cut_res:
+                ho = cut_res[hd_key]
+                sx_h, sz_h = (1.07, 1.08) if head_mode == "helm" else (1.03, 1.03)
+                for v in ho.data.vertices:
+                    x, y, z = to_three(v.co)
+                    v.co = V3(x * sx_h, y + 0.008, z * sz_h)
+                ho.data.update()
+                bind_humanoid_weights(ho, arm_obj, H=H_HERO)
+            # 衣甲槽微扩 1.025 严密包覆素体不露缝
+            a_key = f"P_a_{sk}"
+            if a_key in cut_res:
+                ao = cut_res[a_key]
+                for v in ao.data.vertices:
+                    x, y, z = to_three(v.co)
+                    v.co = V3(x * 1.025, y, z * 1.025)
+                ao.data.update()
+                bind_humanoid_weights(ao, arm_obj, H=H_HERO)
+            print(f"[ARMOR] 已切分 Flow 3D 换装套装: set_{sk} (h_mul={h_mul}, head={head_mode})")
         else:
-            # 阶段一保底：从 2 头身主角版型派生可实时着色部件，确保穿脱不光身、回归全绿、比例 100% 统一
-            if sk in set_needs_head:
+            if head_mode is not None:
                 clone_part_with_mat(hero_parts["P_head_h_cloth"], f"P_head_{sk}", mat_crown, arm_obj, scale_xyz=(1.08, 1.15, 1.08), offset_three=(0, 0.02, 0))
             clone_part_with_mat(hero_parts["P_a_long_wide"], f"P_a_{sk}", mat_armor if sk in ("dasheng", "duanyue", "zhenhai") else mat_robe, arm_obj, scale_xyz=(1.03, 1.0, 1.03))
             clone_part_with_mat(hero_parts["P_legs_l_cloth"], f"P_legs_{sk}", mat_pants, arm_obj, scale_xyz=(1.02, 1.0, 1.02))
@@ -1001,8 +1065,8 @@ def build_hero_rig_glb():
         else:
             clone_part_with_mat(hero_parts["P_head_h_cloth"], hdname, mat_crown, arm_obj, scale_xyz=(1.1, 1.1, 1.1))
 
-    # 轻量粘土人配饰（胡须/围裙/披风/眼罩/面具，严格对齐 2 头身大头坐标！）
-    make_chibi_accessory_box("P_cape_default", (0, 0.44, -0.22), (0.34, 0.46, 0.04), mat_cape, arm_obj, {"Cape1": 0.6, "Cape2": 0.4})
+    # 轻量粘土人配饰（胡须/围裙/眼罩/面具，严格对齐 2 头身大头坐标；P_cape_default 内收于后背衣领内，杜绝穿透龙魂/血莲自带的 Flow 3D 华丽大披风！）
+    make_chibi_accessory_box("P_cape_default", (0, 0.48, -0.055), (0.10, 0.12, 0.015), mat_cape, arm_obj, {"Cape1": 0.6, "Cape2": 0.4})
     make_chibi_accessory_box("P_beard_long", (0, 0.72, 0.24), (0.14, 0.22, 0.06), mat_beard, arm_obj, {"Head": 1.0})
     make_chibi_accessory_box("P_beard_full", (0, 0.78, 0.23), (0.24, 0.14, 0.08), mat_beard, arm_obj, {"Head": 1.0})
     make_chibi_accessory_box("P_beard_mustache", (0, 0.85, 0.26), (0.16, 0.04, 0.04), mat_beard, arm_obj, {"Head": 1.0})

@@ -58,12 +58,13 @@ export async function sets({ j, P, G, EQ, start, wear, ok, tick }) {
   wear("w_zhenhai_gauntlet"); P.hp = 20; P.shield = 0; P.inv = 0; EQ.armor.reset();
   G.hurtPlayer(99999, P.x + 1, P.z);
   ok(!P.dead && P.hp > 0 && P.shield > 0, "镇海玄水护盾免死");
-  // 6) 真 3D 换装：部件切换与实时着色（缺资产时回落同槽默认件）
+  // 6) 真 3D 换装：部件切换与贴图保真/实时着色（v2.2 贴图件保留 0xffffff 原画色，无贴图件按外观实时染色）
   wear("a_qingming_coat");
   const rig = j.hero.rig;
   if (rig && rig.ready) {
     ok(rig.sel.parts.some((k) => k.startsWith("P_a_")) && rig.sel.parts.length >= 6, "换装部件齐全不光身");
-    ok(rig.mats.robe && rig.mats.robe.color.getHex() === E.a_qingming_coat.look.robe, "衣甲实时着色");
+    const expectedRobe = rig.mats.robe && rig.mats.robe.map ? 0xffffff : E.a_qingming_coat.look.robe;
+    ok(rig.mats.robe && rig.mats.robe.color.getHex() === expectedRobe, "衣甲贴图保真或实时着色");
   } else ok(true, "像素风跳过 3D 换装");
   // 7) 章节投放：读档按进度补发
   s = await start({ flags: { fly: 1, chapter1: 1, chapter2: 1 } });
