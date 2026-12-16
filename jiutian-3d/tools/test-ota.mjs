@@ -94,7 +94,8 @@ try {
     return {ok:true,text:async()=>JSON.stringify(count===2?{}:meta)};
   });
   assert.deepEqual(found,meta); assert.equal(count,3);
-  const mirrors=[meta,forOta(9,{otaSha256:""}),forOta(8)];
+  // 镜像样本独立于自动递增的发布版本：剔除摘要无效的 9，再从 7 和 8 里选 8。
+  const mirrors=[forOta(7),forOta(9,{otaSha256:""}),forOta(8)];
   let i=0;
   const best=await fetchManifest(mine,async()=>{const m=mirrors[i++];return {ok:true,text:async()=>JSON.stringify(m)};});
   assert.equal(best.otaVersion,mirrors[2].otaVersion);
