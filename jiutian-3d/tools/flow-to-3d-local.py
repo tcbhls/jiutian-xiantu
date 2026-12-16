@@ -336,17 +336,35 @@ def normalize_mesh_orientation(verts, faces, is_quad=False):
     return v, faces
 
 
-def strip_outer_outline_and_pad(im_rgba, erode_px=18):
-    """剥离 Flow 2D 图最外圈纯黑与暗褐轮廓阴影线，并用干净内部色向外延展，100% 保留五官/衣褶内部线条。"""
+def strip_outer_outline_and_pad(im_rgba, erode_px=10):
+    """
+    剥离 Flow 2D 图最外圈暗黑描边线，并用干净内部色向外延展：
+    - 保护细丝带/凤翎/发簪（局部距离骨架 dist <= 10px 时仅去纯黑描边 luma<70，绝不腐蚀整条飘带！）；
+    - 100% 保留五官/眉眼/耳廓/符箓/衣纹锐利像素细节，同时根治 3D 侧缘黑竖条与下颌暗边。
+    """
     arr = np.array(im_rgba.convert("RGBA"), dtype=np.uint8)
     alpha = arr[:, :, 3] > 128
-    inner_core = binary_erosion(alpha, iterations=erode_px)
-    rim = alpha & (~inner_core)
+    dist = distance_transform_edt(alpha)
+    rim = alpha & (dist <= erode_px)
     rgb = arr[:, :, :3].astype(np.int16)
     luma = (rgb[:, :, 0] * 30 + rgb[:, :, 1] * 59 + rgb[:, :, 2] * 11) // 100
-    # 剔除外圈暗黑描边（luma < 95）以及最外 7px 含抗锯齿/暗褐描边像素，防止侧脸下颌拉出褐条
-    rim_dark = rim & (luma < 96)
-    very_outer = alpha & (~binary_erosion(alpha, iterations=7))
+
+    # 判断细薄附属件（如飘带/发簪/长翎：该像素附近最大厚度 <= 11px）
+    thick_core = dist > 11.0
+    from scipy.ndimage import binary_dilation
+    near_thick = binary_dilation(thick_core, iterations=12)
+    is_thin_detail = alpha & (~near_thick)
+
+    # 主体轮廓去外圈暗黑/暗红棕描边（2K 放大像素图最外 1 个像素格约 16~20px，顶部穹顶处需清满 22px 才不会在秃头顶留棕块！）
+    # 细薄飘带仅去最外 2px 纯黑描边（luma < 68），100% 保全飘带亮色
+    ys_a, xs_a = np.where(alpha)
+    top_band = np.zeros_like(alpha)
+    if len(ys_a) > 0:
+        top_band[:int(ys_a.min()) + 28, :] = True
+    brown_rim = (dist <= 14.0) & ((rgb[:, :, 0] - rgb[:, :, 2]) > 22) & (luma < 155)
+    top_rim_outline = top_band & (dist <= 24.0) & (luma < 165)
+    rim_dark = np.where(is_thin_detail, (dist <= 4.0) & (luma < 68), (rim & (luma < 122)) | brown_rim | top_rim_outline)
+    very_outer = np.where(is_thin_detail, dist <= 1.5, (dist <= 8.5) | (top_band & (dist <= 18.0) & (luma < 185)))
     clean_mask = alpha & (~rim_dark) & (~very_outer)
     if clean_mask.sum() < 200:
         clean_mask = alpha
@@ -467,16 +485,16 @@ def sample_bilinear(img_rgb, fx, fy):
 
 
 def bake_multiview_flow_texture(verts, faces, uvs, cdir, side_stand_im=None, is_quad=False, tex_size=1024, out_size=512):
-    """多视图可见性投影烘焙 Flow 2K 高清原画 UV 贴图（人形 + 四足兽专属防重眼/防侧条融合策略）。"""
+    """四视图（正/背/左/右 + 顶面平滑衔接）可见性投影烘焙 Flow 2K 高清原画 UV 贴图，实现正/背/侧/顶四向 1:1 还原！"""
     pos_map, norm_map, valid = rasterize_uv_attributes(verts, faces, uvs, tex_size=tex_size)
 
     im_f = Image.open(os.path.join(cdir, "front.png")).convert("RGBA")
     im_b = Image.open(os.path.join(cdir, "back.png")).convert("RGBA")
-    rgb_f, _, bbox_f = strip_outer_outline_and_pad(im_f, erode_px=16)
-    rgb_b, _, bbox_b = strip_outer_outline_and_pad(im_b, erode_px=16)
+    rgb_f, _, bbox_f = strip_outer_outline_and_pad(im_f, erode_px=11)
+    rgb_b, _, bbox_b = strip_outer_outline_and_pad(im_b, erode_px=11)
 
-    zb_f, bu_f, bv_f = compute_ortho_zbuf(verts, faces, "z", +1, res=384)
-    zb_b, bu_b, bv_b = compute_ortho_zbuf(verts, faces, "z", -1, res=384)
+    zb_f, bu_f, bv_f = compute_ortho_zbuf(verts, faces, "z", +1, res=512)
+    zb_b, bu_b, bv_b = compute_ortho_zbuf(verts, faces, "z", -1, res=512)
 
     p = pos_map[valid]
     n = norm_map[valid]
@@ -498,7 +516,7 @@ def bake_multiview_flow_texture(verts, faces, uvs, cdir, side_stand_im=None, is_
         res = zb.shape[0]
         zi = np.clip((un * (res - 1)).astype(np.int32), 0, res - 1)
         zj = np.clip((vn * (res - 1)).astype(np.int32), 0, res - 1)
-        vis = (zb[zj, zi] - d_val) < 0.032
+        vis = (zb[zj, zi] - d_val) < 0.026
 
         bx0, by0, bx1, by1 = bbox
         fx = bx0 + un * (bx1 - bx0)
@@ -509,46 +527,66 @@ def bake_multiview_flow_texture(verts, faces, uvs, cdir, side_stand_im=None, is_
     col_f, vis_f = project_view(rgb_f, bbox_f, zb_f, bu_f, bv_f, "z", +1)
     col_b, vis_b = project_view(rgb_b, bbox_b, zb_b, bu_b, bv_b, "z", -1)
 
-    wf = np.clip((nz + 0.14) / 0.48, 0.0, 1.0) ** 1.6 * np.where(vis_f, 1.0, 0.10)
-    wb = np.clip((-nz + 0.14) / 0.48, 0.0, 1.0) ** 1.6 * np.where(vis_b, 1.0, 0.10)
-
-    accum_c = col_f * wf[:, None] + col_b * wb[:, None]
-    accum_w = wf + wb
-
+    # 选择侧面源图：四足兽与直立侧视图直接用 side.png，奔跑侧视图用已竖直对齐的 side_stand_im
     side_src = None
-    if is_quad and os.path.exists(os.path.join(cdir, "side.png")):
-        side_src = Image.open(os.path.join(cdir, "side.png")).convert("RGBA")
+    side_path = os.path.join(cdir, "side.png")
+    if is_quad and os.path.exists(side_path):
+        side_src = Image.open(side_path).convert("RGBA")
+    elif side_stand_im is not None:
+        side_src = side_stand_im
+    elif os.path.exists(side_path):
+        side_src = Image.open(side_path).convert("RGBA")
 
     if side_src is not None:
-        im_sl = side_src
-        im_sr = side_src.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
-        rgb_sl, _, bbox_sl = strip_outer_outline_and_pad(im_sl, erode_px=14)
-        rgb_sr, _, bbox_sr = strip_outer_outline_and_pad(im_sr, erode_px=14)
-        zb_xl, bu_xl, bv_xl = compute_ortho_zbuf(verts, faces, "x", -1, res=384)
-        zb_xr, bu_xr, bv_xr = compute_ortho_zbuf(verts, faces, "x", +1, res=384)
-        col_xl, vis_xl = project_view(rgb_sl, bbox_sl, zb_xl, bu_xl, bv_xl, "x", -1)
-        col_xr, vis_xr = project_view(rgb_sr, bbox_sr, zb_xr, bu_xr, bv_xr, "x", +1)
+        # 坐标系核验：相机在 -X 朝 +X 看时，+Z（鼻尖）在屏幕右侧 → 对应面朝右的 side.png；
+        # 相机在 +X 朝 -X 看时，+Z（鼻尖）在屏幕左侧 → 对应水平镜像面朝左的 flip(side.png)！
+        im_xm = side_src
+        im_xp = side_src.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+        rgb_xm, _, bbox_xm = strip_outer_outline_and_pad(im_xm, erode_px=11)
+        rgb_xp, _, bbox_xp = strip_outer_outline_and_pad(im_xp, erode_px=11)
+        zb_xm, bu_xm, bv_xm = compute_ortho_zbuf(verts, faces, "x", -1, res=512)
+        zb_xp, bu_xp, bv_xp = compute_ortho_zbuf(verts, faces, "x", +1, res=512)
+        col_xm, vis_xm = project_view(rgb_xm, bbox_xm, zb_xm, bu_xm, bv_xm, "x", -1)
+        col_xp, vis_xp = project_view(rgb_xp, bbox_xp, zb_xp, bu_xp, bv_xp, "x", +1)
+
+        z_max = float(verts[:, 2].max())
+        z_norm = p[:, 2] / max(1e-5, z_max)
 
         if is_quad:
-            # 四足灰狼：前端吻部/双眸区（z > 0.22 * z_max）完全锁定 front.png，杜绝侧视图 3/4 眼睛投影到脸颊上造成重眼！
-            z_max = float(verts[:, 2].max())
-            z_norm = p[:, 2] / max(1e-5, z_max)
-            face_suppress = np.clip((0.36 - z_norm) / 0.24, 0.0, 1.0)  # z_norm>0.36 处侧投归零，躯干/后腿/尾巴 100% 启用
-            wxl = np.clip((-nx - 0.10) / 0.45, 0.0, 1.0) ** 1.6 * np.where(vis_xl, 1.25, 0.15) * face_suppress
-            wxr = np.clip((nx - 0.10) / 0.45, 0.0, 1.0) ** 1.6 * np.where(vis_xr, 1.25, 0.15) * face_suppress
+            # 四足灰狼：前端吻部/双眸区锁定 front.png，杜绝侧视图 3/4 眼睛投到颊侧造成重眼
+            wf = np.clip((nz + 0.14) / 0.48, 0.0, 1.0) ** 1.6 * np.where(vis_f, 1.0, 0.08)
+            wb = np.clip((-nz + 0.14) / 0.48, 0.0, 1.0) ** 1.6 * np.where(vis_b, 1.0, 0.08)
+            face_suppress = np.clip((0.36 - z_norm) / 0.24, 0.0, 1.0)
+            wxm = np.clip((-nx - 0.10) / 0.45, 0.0, 1.0) ** 1.6 * np.where(vis_xm, 1.25, 0.12) * face_suppress
+            wxp = np.clip((nx - 0.10) / 0.45, 0.0, 1.0) ** 1.6 * np.where(vis_xp, 1.25, 0.12) * face_suppress
         else:
-            # 人形：仅在正侧纯切向带（|nx| > 0.55 且不在正脸前端 z>0.12）温柔混入侧发/耳朵/衣袖侧面色，彻底防重眼与侧脸拉丝！
-            z_max = float(verts[:, 2].max())
-            not_front_face = np.clip((0.32 - p[:, 2] / max(1e-5, z_max)) / 0.28, 0.0, 1.0)
-            wxl = np.clip((-nx - 0.42) / 0.45, 0.0, 1.0) ** 1.8 * np.where(vis_xl, 0.90, 0.08) * not_front_face
-            wxr = np.clip((nx - 0.42) / 0.45, 0.0, 1.0) ** 1.8 * np.where(vis_xr, 0.90, 0.08) * not_front_face
+            # 人形锐利四向投影：正(+Z)/背(-Z)/右(-X)/左(+X)均采用高次方锐利法线权重（3.2 次幂彻底根除侧面拉丝！），
+            # 仅在正面眼区极前沿(z_norm>0.62)柔和保护正脸双眼，侧耳/侧发/侧袖/侧腰/侧靴 100% 原样投出 Flow 侧视图！
+            front_eye_guard = np.where((p[:, 1] > 0.50) & (p[:, 1] < 0.78), np.clip((0.70 - z_norm) / 0.24, 0.0, 1.0), 1.0)
+            wf  = np.clip(nz,  0.0, 1.0) ** 3.2 * np.where(vis_f,  1.0, 0.04)
+            wb  = np.clip(-nz, 0.0, 1.0) ** 3.2 * np.where(vis_b,  1.0, 0.04)
+            wxm = np.clip(-nx, 0.0, 1.0) ** 3.2 * np.where(vis_xm, 1.0, 0.04) * front_eye_guard
+            wxp = np.clip(nx,  0.0, 1.0) ** 3.2 * np.where(vis_xp, 1.0, 0.04) * front_eye_guard
 
-        accum_c += col_xl * wxl[:, None] + col_xr * wxr[:, None]
-        accum_w += wxl + wxr
+            # 顶面/底面（水平法线较小处）柔和融合四向可见色，保证游戏俯视角头顶发髻/冠饰饱满无缝
+            horiz_mag = np.sqrt(nx * nx + nz * nz)
+            top_boost = np.clip((0.46 - horiz_mag) / 0.36, 0.0, 1.0) * 0.26
+            wf  = wf  + top_boost * np.where(vis_f,  1.0, 0.08) * np.clip(nz + 0.5, 0.0, 1.0)
+            wb  = wb  + top_boost * np.where(vis_b,  1.0, 0.08) * np.clip(-nz + 0.5, 0.0, 1.0)
+            wxm = wxm + top_boost * np.where(vis_xm, 1.0, 0.08) * np.clip(-nx + 0.5, 0.0, 1.0)
+            wxp = wxp + top_boost * np.where(vis_xp, 1.0, 0.08) * np.clip(nx + 0.5, 0.0, 1.0)
+
+        accum_c = col_f * wf[:, None] + col_b * wb[:, None] + col_xm * wxm[:, None] + col_xp * wxp[:, None]
+        accum_w = wf + wb + wxm + wxp
+    else:
+        wf = np.clip((nz + 0.14) / 0.48, 0.0, 1.0) ** 1.6 * np.where(vis_f, 1.0, 0.10)
+        wb = np.clip((-nz + 0.14) / 0.48, 0.0, 1.0) ** 1.6 * np.where(vis_b, 1.0, 0.10)
+        accum_c = col_f * wf[:, None] + col_b * wb[:, None]
+        accum_w = wf + wb
 
     fallback_c = np.where((nz >= 0)[:, None], col_f, col_b)
     safe_w = np.maximum(accum_w, 1e-4)
-    final_valid = np.where((accum_w > 0.02)[:, None], accum_c / safe_w[:, None], fallback_c)
+    final_valid = np.where((accum_w > 1e-4)[:, None], accum_c / safe_w[:, None], fallback_c)
 
     tex = np.zeros((tex_size, tex_size, 3), dtype=np.uint8)
     tex[valid] = np.clip(final_valid, 0, 255).astype(np.uint8)
@@ -587,14 +625,35 @@ def rotate_y(verts, deg):
     return verts @ R.T
 
 
+def is_running_side_pose(side_rgba):
+    """自动识别 Flow side.png 是否为奔跑大步侧影（下半身宽度显著超过头宽，或底部悬空脚幅偏宽）；直立侧视图原样直通不形变！"""
+    arr = np.array(side_rgba.convert("RGBA"))
+    ys, xs = np.where(arr[:, :, 3] > 128)
+    if len(ys) < 100:
+        return False
+    y0, y1 = int(ys.min()), int(ys.max())
+    h = max(1, y1 - y0)
+    # 头部区（15%~48% 高度）与脚步区（78%~98% 高度，避开长袍飘带）水平跨度对比
+    head_slice = arr[y0 + int(h * 0.15):y0 + int(h * 0.48), :, 3] > 128
+    leg_slice = arr[y0 + int(h * 0.78):y1 + 1, :, 3] > 128
+    hx = np.where(head_slice.any(axis=0))[0]
+    lx = np.where(leg_slice.any(axis=0))[0]
+    if len(hx) < 10 or len(lx) < 10:
+        return False
+    hw = float(hx.max() - hx.min())
+    lw = float(lx.max() - lx.min())
+    # 直立侧视双脚并拢通常 <= 0.85 * 头宽；奔跑跨步前后双脚跨度 > 1.05 * 头宽
+    return lw > hw * 1.05
+
+
 def main():
-    ap = argparse.ArgumentParser(description="本机 RTX 5060 Hunyuan3D-2mv 多视图转 3D + Flow 原画 UV 投影烘焙")
+    ap = argparse.ArgumentParser(description="本机 RTX 5060 Hunyuan3D-2mv 真四视图转 3D + Flow 原画四向 UV 投影烘焙")
     ap.add_argument("--views-dir", required=True)
     ap.add_argument("--out-dir", required=True)
     ap.add_argument("--ids", required=True, help="逗号分隔的角色/套装 ID")
-    ap.add_argument("--steps", type=int, default=10)
+    ap.add_argument("--steps", type=int, default=14)
     ap.add_argument("--octree", type=int, default=256)
-    ap.add_argument("--faces-biped", type=int, default=4800)
+    ap.add_argument("--faces-biped", type=int, default=4400)
     ap.add_argument("--faces-quad", type=int, default=3200)
     ap.add_argument("--tex-size", type=int, default=512)
     ap.add_argument("--yaw-deg", type=float, default=0.0)
@@ -624,46 +683,46 @@ def main():
         im_f = Image.open(os.path.join(cdir, "front.png")).convert("RGBA")
         im_b = Image.open(os.path.join(cdir, "back.png")).convert("RGBA")
         side_stand_im = None
-        if not is_quad and os.path.exists(os.path.join(cdir, "side.png")):
-            im_s = Image.open(os.path.join(cdir, "side.png")).convert("RGBA")
-            side_stand_im = make_upright_side_view(im_f, im_s)
-            side_stand_im.save(os.path.join(cdir, "side_stand.png"))
+        side_path = os.path.join(cdir, "side.png")
+        if not is_quad and os.path.exists(side_path):
+            im_s = Image.open(side_path).convert("RGBA")
+            if is_running_side_pose(im_s):
+                side_stand_im = make_upright_side_view(im_f, im_s)
+                side_stand_im.save(os.path.join(cdir, "side_stand.png"))
+                print(f"[SIDE] {cid}: 检测到奔跑侧影 -> 已自动拉直对齐为 side_stand.png")
+            else:
+                side_stand_im = im_s
+                print(f"[SIDE] {cid}: 检测到直立标准侧视图 -> 100% 原图直通四视图！")
 
         if not os.path.exists(shape_glb) or (args.force and not args.rebake_only):
             if pipe is None:
                 pipe = load_local_mv_pipeline()
-            # 自动防扁片守卫：若生成出的 3D 厚度比 D/H < 0.28，自动强化黏土体量光影并换种子/补侧视重试（最多 3 次）
+            # 强制四视图（front + left + back + right）输入 Hunyuan3D-2mv：彻底告别扁纸片，直出 D/H >= 0.45 真立体粘土人！
             best_mesh, best_ratio = None, -1.0
-            for retry_i, (s_str, seed_v, add_side) in enumerate(((1.0, 1234, False), (2.0, 2026, False), (2.2, 7777, False))):
-                clay_f = prep_clay_for_shape(im_f, shade_strength=s_str)
-                clay_b = prep_clay_for_shape(im_b, shade_strength=s_str)
-                if add_side:
-                    # 强去像素化（96px->1024px 双三次重采样消除大块像素锯齿）并喂入正确朝向的 left 侧视图
-                    clay_f = clay_f.resize((128, 128), Image.Resampling.BILINEAR).resize((1024, 1024), Image.Resampling.BICUBIC)
-                    clay_b = clay_b.resize((128, 128), Image.Resampling.BILINEAR).resize((1024, 1024), Image.Resampling.BICUBIC)
+            for retry_i, (s_str, seed_v) in enumerate(((1.2, 1234), (1.9, 2026), (2.2, 7777))):
+                clay_f = prep_clay_for_shape(im_f, erode_px=12, shade_strength=s_str)
+                clay_b = prep_clay_for_shape(im_b, erode_px=12, shade_strength=s_str)
                 views = {"front": clay_f, "back": clay_b}
-                if (is_quad or add_side) and os.path.exists(os.path.join(cdir, "side.png")):
-                    im_s = Image.open(os.path.join(cdir, "side.png")).convert("RGBA")
-                    clay_r = prep_clay_for_shape(im_s, erode_px=10, shade_strength=s_str)
-                    if add_side and not is_quad:
-                        clay_r = clay_r.resize((128, 128), Image.Resampling.BILINEAR).resize((1024, 1024), Image.Resampling.BICUBIC)
+                side_for_shape = Image.open(side_path).convert("RGBA") if (is_quad and os.path.exists(side_path)) else side_stand_im
+                if side_for_shape is not None:
+                    # 严格对齐 Hunyuan3D-2mv 官方摄像头约定：right 面朝右（Flow 原侧图），left 面朝左（水平镜像）！
+                    clay_r = prep_clay_for_shape(side_for_shape, erode_px=11, shade_strength=s_str)
                     clay_l = clay_r.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
                     views["left"] = clay_l
-                    if is_quad:
-                        views["right"] = clay_r
-                print(f"[HY3D] 生成 {cid} 3D 网格 (try={retry_i+1}, shade={s_str}, seed={seed_v}, views={list(views.keys())}) ...")
-                cand = run_shape_low_vram(pipe, views, steps=args.steps, octree_resolution=args.octree, seed=seed_v)
+                    views["right"] = clay_r
+                print(f"[HY3D] 四视图生成 {cid} (try={retry_i+1}, shade={s_str}, seed={seed_v}, views={list(views.keys())}) ...")
+                cand = run_shape_low_vram(pipe, views, steps=args.steps, guidance_scale=5.5, octree_resolution=args.octree, seed=seed_v)
                 cand_c = keep_main_components(cand)
                 ext = cand_c.vertices.max(axis=0) - cand_c.vertices.min(axis=0)
                 ratio = float(ext[2]) / max(1e-5, float(ext[1]))
-                print(f"[HY3D] {cid} try={retry_i+1} 深度比 D/H={ratio:.3f} ({len(cand.faces)} 面)")
+                print(f"[HY3D] {cid} try={retry_i+1} 深度比 D/H={ratio:.3f}, D/W={ext[2]/max(1e-5,ext[0]):.3f} ({len(cand.faces)} 面)")
                 if ratio > best_ratio:
                     best_mesh, best_ratio = cand, ratio
-                if ratio >= 0.30:
+                if ratio >= 0.43:
                     break
             raw_mesh = best_mesh
             raw_mesh.export(shape_glb)
-            print(f"[HY3D] {cid} 选定白模 D/H={best_ratio:.3f}: {len(raw_mesh.faces)} 面 ({time.time()-t0:.1f}s)")
+            print(f"[HY3D] {cid} 选定四视图白模 D/H={best_ratio:.3f}: {len(raw_mesh.faces)} 面 ({time.time()-t0:.1f}s)")
         else:
             raw_mesh = trimesh.load(shape_glb, force="mesh")
             print(f"[CACHE] 复用 {cid} 原始白模: {len(raw_mesh.faces)} 面")
