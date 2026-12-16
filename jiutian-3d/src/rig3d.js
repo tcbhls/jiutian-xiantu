@@ -4,36 +4,36 @@
 // - 克隆：SkeletonUtils.clone 后把全部部件重绑到同一副母骨架（单骨骼纹理、单 AnimationMixer 驱动全部换装件）
 // - 动作：Blender 动画层（待机/走/跑/闪/御剑/打坐/受击/倒地）+ actor-motions.js 程序化武打层按骨骼组 0.08s 交叉混合
 // - 挂点：程序化骨架上的武器/剑鞘/葫芦/剑匣/耳针等全部"世界对齐"转挂到骨骼插槽，战斗时武器严丝合缝握于 HandR 随骨骼挥砍
-import { THREE, gradTex, getGfxStyle, LAYER_FX } from "./gfx.js";
-import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { THREE, getGfxStyle, LAYER_FX, onTreeDispose, parsePack } from "./gfx.js";
+import { animeMaterial, addAnimeOutline, batchRigMeshes } from "./anime-shader.js";
+export { xhrArrayBuffer, loadPropPack } from "./gfx.js";
 import * as SkeletonUtils from "three/examples/jsm/utils/SkeletonUtils.js";
 
 export const RIG_URL = "./models/rig-hero.glb";
-/** 接入真 3D 骨骼的外观：主角 + 全 5 章核心 NPC / 道侣 / 首领（其余路人保留真实迈腿的程序化 3D 身体，控制手机端绘制批次） */
-export const RIG_KINDS = { hero: 1, hero_sect: 1, ycs: 1, ay: 1, lsn: 1, jxm: 1, zfy: 1, qx: 1, sm: 1, boss: 1, licang: 1, blood_lord: 1, hc: 1, lzw: 1, chzr: 1, syq: 1, lpp: 1, gqh: 1, ql: 1, han: 1 };
-const HAIR = { bun: "P_hair_bun", long: "P_hair_long", saintess: "P_hair_saintess", pony: "P_hair_pony", crown: "P_hair_crown", loose: "P_hair_loose",
-  wild: "P_hair_wild", topknot: "P_hair_topknot", scholar: "P_hair_topknot", wood_bun: "P_hair_lowbun", iron_bun: "P_hair_lowbun", updo: "P_hair_lowbun", kerchief: "P_hair_lowbun" };
+/** 已有外观名录供预览与检查使用；不再当作白名单，后续章节新增人形也走同一母骨架。 */
+export const RIG_KINDS = {
+  hero: 1, hero_sect: 1, lsn: 1, swl: 1, zdc: 1, wxz: 1, zzs: 1, ycs: 1, han: 1, bandit: 1, archer: 1, boss: 1,
+  lxc: 1, ys: 1, gqh: 1, ql: 1, gl: 1, qx: 1, sm: 1, jsh: 1, sy: 1, dm: 1, df: 1, puppet: 1, ironpuppet: 1,
+  shadow: 1, puppetking: 1, tideboss: 1, xinmo: 1, ysr: 1, wts: 1, hsl: 1, wth: 1, hss: 1, wsx: 1, msz: 1, ay: 1, sxc: 1,
+  jwy: 1, chzr: 1, dsou: 1, jxm: 1, lzw: 1, scout_blood: 1, tianji_enf: 1, heisha_hunter: 1, siren_gen: 1,
+  syq: 1, qgs: 1, lpp: 1, dyq: 1, agu: 1, hc: 1, zfy: 1, licang: 1, blood_lord: 1
+};
+// 优先同名专用部件；旧版 GLB 中以低髻避开帽檐，配合既有斗笠、道冠、战盔和发带。
+const HAIR = {
+  wood_bun: "lowbun", iron_bun: "lowbun", updo: "lowbun", kerchief: "lowbun", scholar: "topknot",
+  helmet: "lowbun", hat: "lowbun", straw_hat: "lowbun", merchant_cap: "lowbun", turban: "lowbun",
+  bandana: "topknot", hood: "loose", siren_crown: "long"
+};
+const HEADWEAR = {
+  hat: "P_head_drunk", straw_hat: "P_head_drunk", helmet: "P_head_duanyue", scholar: "P_head_wuya",
+  bandana: "P_head_h_cloth", kerchief: "P_head_h_cloth", siren_crown: "P_head_longhun"
+};
 
 const STORES = {};
 const store = (url) => STORES[url] || (STORES[url] = { url, state: "idle", gltf: null, rest: null, clips: null, waiters: [], error: "" });
 const tpl = store("./models/rig-hero.glb");
 const stats = { loads: 0, attached: 0, live: 0, errors: 0 };
 export function rigStats() { return { ...stats, state: tpl.state, error: tpl.error }; }
-
-/** Android WebView 兼容的二进制读取（file:// 下 status 为 0） */
-export function xhrArrayBuffer(url) {
-  return new Promise((resolve, reject) => {
-    const x = new XMLHttpRequest();
-    x.open("GET", url, true);
-    x.responseType = "arraybuffer";
-    x.onload = () => {
-      if ((x.status === 200 || x.status === 0) && x.response && x.response.byteLength > 12) resolve(x.response);
-      else reject(new Error("GLB 读取失败 status=" + x.status));
-    };
-    x.onerror = () => reject(new Error("GLB 网络错误 " + url));
-    x.send();
-  });
-}
 
 /** 加载并解析母骨架模板（每个 GLB 全局只解析一次；默认人形母骨架，妖兽传 BEAST_URL） */
 export function loadRigTemplate(url = RIG_URL) {
@@ -43,7 +43,7 @@ export function loadRigTemplate(url = RIG_URL) {
   tpl.state = "loading"; stats.loads++;
   return new Promise((res, rej) => {
     tpl.waiters.push([res, rej]);
-    xhrArrayBuffer(url).then((buf) => new Promise((ok, bad) => new GLTFLoader().parse(buf, "", ok, bad))).then((gltf) => {
+    parsePack(url).then((gltf) => {
       tpl.gltf = gltf;
       tpl.clips = {};
       for (const c of gltf.animations) {
@@ -67,24 +67,11 @@ export function loadRigTemplate(url = RIG_URL) {
   });
 }
 
-/* ---------- 材质：多阶赛璐珞 Toon + 视线轮辋高光（Rim Light） ---------- */
-const RIM = { value: new THREE.Color(0xfff2d8) };
-function rigMat(color, role, rim = null) {
-  const m = new THREE.MeshToonMaterial({ color, gradientMap: gradTex });
-  m.userData.rigOwned = true;
-  m.userData.role = role;
-  const rimK = role === "eye" || role === "mouth" || role === "white" ? 0.0 : role === "hair" ? 0.42 : 0.55;
-  m.onBeforeCompile = (sh) => {
-    sh.uniforms.uRimColor = rim ? rim.c : RIM;
-    sh.uniforms.uRimK = { value: rimK };
-    sh.uniforms.uRimBoost = rim ? rim.b : { value: 1 };
-    sh.fragmentShader = "uniform vec3 uRimColor; uniform float uRimK, uRimBoost;\n" + sh.fragmentShader.replace("#include <opaque_fragment>",
-      `{ vec3 vd = isOrthographic ? vec3(0.0, 0.0, 1.0) : normalize(vViewPosition);
-         float rim = 1.0 - clamp(dot(normalize(normal), vd), 0.0, 1.0);
-         outgoingLight += uRimColor * smoothstep(0.58 - 0.12 * (uRimBoost - 1.0), 0.96, rim) * uRimK * uRimBoost; }
-       #include <opaque_fragment>`);
-  };
-  m.customProgramCacheKey = () => "rig-rim-" + rimK;
+// 贴图和透明度沿用原始 GLB；仅无图图元使用角色染色或合批调色板。
+function rigMat(source, color, role, rig, palette) {
+  const m = animeMaterial(source, palette ? 0xffffff : color, role, rig.rim, palette);
+  if (/^(robe|robe2|cape)$/.test(role)) m.side = THREE.DoubleSide;
+  if (rig.L.ghost) { m.transparent = true; m.opacity *= .62; m.depthWrite = false; }
   return m;
 }
 
@@ -93,7 +80,7 @@ function darken(hex, k) { const c = new THREE.Color(hex); c.multiplyScalar(k); r
 /** 配色角色 → LOOKS 外观色（换装 = 部件切换 + 实时重着色） */
 export function roleColor(role, L) {
   switch (role) {
-    case "skin": return L.skin || SKIN;
+    case "face": case "skin": return L.skin ?? SKIN;
     case "hair": return L.hair ?? 0x23201e;
     case "robe": return L.robe ?? 0xf2f0ea;
     case "robe2": return L.robe2 ?? 0x4a7fb5;
@@ -107,13 +94,22 @@ export function roleColor(role, L) {
     case "trim": return L.armorTrim ?? (L.armorKind === "royal" ? GOLD : 0x8c6a3a);
     case "blush": return BLUSH;
     case "mouth": return 0xb4504a;
-    case "ribbon": return L.ribbon ?? L.robe2 ?? 0x4a7fb5;
+    case "ribbon":
+      if (L.ribbon != null) return L.ribbon;
+      if (L.style !== "bandana" && L.style !== "kerchief") return L.robe2 ?? 0x4a7fb5;
+    case "bandana": case "kerchief": return L.mask || L.sash || L.robe2 || 0x8a2f25;
+    case "hood": return L.hoodCol ?? L.robe ?? 0x3f4a2e;
+    case "hat": case "straw": return 0xc8a868;
+    case "mask": return L.mask || L.sash || 0x34232b;
+    case "blindfold": return 0x3a342c;
+    case "eyepatch": return 0x1e1a1c;
     case "armor": return L.armor ?? 0x6f7780;
     case "cape": return L.cape ?? 0x2f3a6a;
     case "sole": return 0xf2ede0;
     case "crown": return L.crown ?? L.ribbon ?? GOLD;
-    case "beard": return L.beard || L.hair || 0xe0dcd4;
+    case "beard": case "mustache": return L.beard || L.mustache || L.hair || 0xe0dcd4;
     case "apron": return L.apron ?? 0xf2e6cc;
+    case "fix_f2f0ea": return L.mask || (L.puppet && L.skin) || 0xf2f0ea;
     default: return role.startsWith("fix_") ? parseInt(role.slice(4), 16) : 0xffffff;
   }
 }
@@ -123,15 +119,27 @@ export function partsForLook(L, has = null, hero = true) {
   const ok = (k) => !!k && (!has || has.has(k));
   const long = L.skirt !== "mid" && L.skirt !== "none";
   const autoA = L.armor ? (long ? "P_a_long_armor" : "P_a_mid_armor") : (long ? (L.sleeve === "narrow" ? "P_a_long_armor" : "P_a_long_wide") : "P_a_mid_narrow");
-  const a = ok(L.meshA) ? L.meshA : autoA;
-  const pick = (k, def) => (ok(k) ? k : def);
-  const hair = L.style === "bald" || L.style === "none" ? null : pick(L.meshHair || HAIR[L.style], "P_hair_bun");
-  const head = hero ? pick(L.meshHead, "P_head_h_cloth") : (ok(L.meshHead) ? L.meshHead : null);
-  const parts = ["P_body_base", hair, head, a, pick(L.meshLegs, "P_legs_l_cloth"), pick(L.meshFeet, "P_feet_f_cloth")].filter(Boolean);
-  if (L.cape) parts.push(pick(L.meshCape, "P_cape_default"));
-  const beard = L.fullBeard ? "P_beard_full" : L.beard ? "P_beard_long" : L.mustache ? "P_beard_mustache" : null;
-  if (beard && ok(beard)) parts.push(beard);
-  if (L.apron && ok("P_extra_apron")) parts.push("P_extra_apron");
+  const pick = (...keys) => keys.find(ok);
+  const style = L.style || "bun";
+  const hat = pick(L.meshHead, has && "P_head_" + style, HEADWEAR[style], hero && "P_head_h_cloth");
+  const low = hat === "P_head_drunk" || hat === "P_head_duanyue";
+  const hair = style === "none" || style === "bald" ? pick(has && "P_hair_" + style)
+    : pick(L.meshHair, has && !low && "P_hair_" + style,
+      "P_hair_" + (low ? "lowbun" : HAIR[style] || style), "P_hair_bun");
+  const parts = [pick("P_body_base", "P_body"), hair, hat, pick(L.meshA, autoA, "P_a_long_wide"),
+    pick(L.meshLegs, "P_legs_l_cloth"), pick(L.meshFeet, "P_feet_f_cloth")].filter(Boolean);
+  const add = (...keys) => { const part = pick(...keys); if (part && !parts.includes(part)) parts.push(part); };
+  if (L.cape) add(L.meshCape, "P_cape_default");
+  if (L.apron) add("P_extra_apron");
+  if (L.fullBeard) add("P_beard_full", "P_beard_long");
+  else if (L.beard) add("P_beard_long", "P_beard_full");
+  else if (L.mustache) add("P_beard_mustache");
+  else if (L.stubble) add(has && "P_beard_stubble");
+  if (L.puppet) add(has && "P_head_puppet", "P_head_ghost");
+  else if (L.mask) add(has && "P_extra_mask", has && "P_head_mask", "P_head_ghost");
+  if (L.blind) add(has && "P_extra_blindfold", has && "P_head_blindfold");
+  if (L.eyepatch) add(has && "P_extra_eyepatch", has && "P_head_eyepatch");
+  if (L.smithGear) add(has && "P_extra_goggles");
   return { parts, long, armorless: !L.armor && L.sleeve === "narrow" && long };
 }
 
@@ -162,9 +170,12 @@ const _pw = new THREE.Quaternion();
 export function attachRig3D(A, L, bodyMeshes) {
   if (getGfxStyle() !== "hd") return null;
   const rig = A.rig = { ready: false, A, L, bodyMeshes, disposed: false };
+  onTreeDispose(A.root, () => disposeRig(A));
   const go = () => { if (!rig.disposed && A.root) buildRig(rig); };
   if (tpl.state === "ready") go();
-  else loadRigTemplate().then(go).catch(() => { /* 资产缺失：保留程序化身体兜底 */ });
+  else loadRigTemplate().then(go, () => {
+    if (!rig.disposed) { A.body.visible = true; delete A.onRigReady; }
+  });
   return rig;
 }
 
@@ -181,8 +192,10 @@ function buildRig(rig) {
   rig.isHero = /^hero/.test(A.kind || "hero");
   const detached = [];
   for (const k in tpl.partMap) if (!sel.parts.includes(k)) { const o = tpl.partMap[k]; detached.push([o, o.parent]); o.parent.remove(o); }
-  const root = SkeletonUtils.clone(scene);
-  for (const [o, p] of detached) p.add(o);
+  let root;
+  try { root = SkeletonUtils.clone(scene); }
+  finally { for (const [o,p] of detached) p.add(o); }
+  root.updateMatrixWorld(true);
   root.name = "rig3d";
   root.userData.isRig3D = true;
   const bones = {};
@@ -191,26 +204,36 @@ function buildRig(rig) {
   root.traverse((o) => { if (/^P_[a-z]+_/.test(o.name) && !/_\d+$/.test(o.name)) parts[o.name] = o; });
   // 统一母骨架：所有部件重绑到同一 Skeleton（单骨骼纹理 + 单次矩阵更新）
   let master = null;
-  const mats = {};
-  const meshes = [];
-  root.traverse((o) => {
+  const mats = {}, meshes = [], entries = [], hidden = [];
+  rig.rim = { c: { value: new THREE.Color(0xfff2d8) }, b: { value: 1 } };
+  root.traverse(o => {
     if (!o.isSkinnedMesh) return;
-    if (!master) master = o.skeleton;
-    else o.bind(master, o.bindMatrix);
     const role = o.material.name || "robe";
-    if (role === "pants_hi" && sel.long) { o.visible = false; }
-    rig.rim = rig.rim || { c: { value: new THREE.Color(0xfff2d8) }, b: { value: 1 } };
-    const m = mats[role] || (mats[role] = rigMat(roleColor(role, L), role, rig.rim));
-    m.side = role === "robe" || role === "cape" || role === "robe2" ? THREE.DoubleSide : THREE.FrontSide;
+    if (role === "pants_hi" && sel.long) { hidden.push(o); return; }
+    if (!master) master = o.skeleton;
+    entries.push({ mesh:o, role, color:roleColor(role,L) });
+  });
+  for (const o of hidden) o.removeFromParent();
+  const materials = new Map();
+  batchRigMeshes(entries, rig, ({mesh:o, color}, role, palette) => {
+    if (o.skeleton !== master) o.bind(master, o.bindMatrix);
+    const key = o.material.uuid + ":" + role + ":" + color;
+    let m = palette ? null : materials.get(key);
+    if (!m) {
+      m = rigMat(o.material, color, role, rig, palette);
+      if (!palette) materials.set(key, m);
+      mats[mats[role] ? role + "_" + m.id : role] = m;
+    }
     o.material = m;
-    o.frustumCulled = false;
-    o.castShadow = true; o.receiveShadow = false;
-    o.userData.sharedGeo = true;
-    o.userData.rigMesh = true;
-    o.userData.sil = role === "robe" || role === "skin" || role === "hair" || role === "armor" || role === "boots";
+    o.frustumCulled = !rig.isHero;
+    o.boundingSphere = new THREE.Sphere(new THREE.Vector3(0,1,0), 2.5);
+    o.castShadow = !m.transparent; o.receiveShadow = false;
+    o.userData.sharedGeo = o.userData.rigMesh = true;
+    o.userData.sil = !m.transparent && !m.alphaTest && /^(body|robe|robe2|skin|face|hair|armor|boots|pants|pants_hi|cape)$/.test(role);
+    addAnimeOutline(o);
     meshes.push(o);
   });
-  rig.root = root; rig.bones = bones; rig.parts = parts; rig.mats = mats; rig.meshes = meshes; rig.skeleton = master;
+  Object.assign(rig,{ root, bones, parts, mats, meshes, skeleton:master });
   // 骨骼静止世界朝向（模型空间），用于程序化姿态无损重定向：local = inv(parentWorld)·J·C
   rig.C = {}; for (const n in bones) rig.C[n] = tpl.rest[n].C;
   rig.order = []; // 自顶向下骨骼顺序
@@ -242,6 +265,7 @@ function buildRig(rig) {
     return s;
   };
   rig.sockets = {};
+  A.onRigReady?.(sel);
   const tracked = new Set(bodyMeshes);
   const isBodyOnly = (o) => {
     let any = false, foreign = false;
@@ -302,7 +326,11 @@ function buildRig(rig) {
     rig.backLen = (WEAPON_CALIB[W0] && WEAPON_CALIB[W0].back) || 0.35;
     rig.stowedNow = false;
   }
+  for (const k of ["head","chest"]) rig.sockets[k] ||= mkSocket(...SOCKETS[k]);
   for (const m of bodyMeshes) m.visible = false;
+  const equipment = [];
+  root.traverse(o => { if (o.isMesh && !o.isSkinnedMesh && !tracked.has(o)) equipment.push(o); });
+  for (const o of equipment) addAnimeOutline(o,"weapon");
   if (A.pixelSprite) A.pixelSprite.mesh.visible = false;
   A.body.add(root);
   root.position.y = 0.008; // 脚底离地 8mm，杜绝跑动蹬地时脚尖穿入地面被误判为遮挡剪影
@@ -315,6 +343,7 @@ export function disposeRig(A) {
   const rig = A && A.rig;
   if (!rig || rig.disposed) return;
   rig.disposed = true;
+  for (const release of rig.releaseBatches || []) release();
   if (rig.ready) {
     if (rig.mixer) { rig.mixer.stopAllAction(); rig.mixer.uncacheRoot(rig.root); }
     rig.skeleton?.dispose();
@@ -500,6 +529,7 @@ const BEAST_ROLE = { fur: "fur", furback: "furback", belly: "belly" };
 export function attachBeastRig(A, pal, bodyMeshes) {
   if (getGfxStyle() !== "hd") return null;
   const rig = A.rig = { ready: false, beast: true, A, L: pal, bodyMeshes, disposed: false };
+  onTreeDispose(A.root, () => disposeRig(A));
   const go = () => { if (!rig.disposed && A.root) buildBeast(rig); };
   const st = store(BEAST_URL);
   if (st.state === "ready") go(); else loadRigTemplate(BEAST_URL).then(go).catch(() => {});
@@ -517,12 +547,16 @@ function buildBeast(rig) {
     if (!master) master = o.skeleton; else o.bind(master, o.bindMatrix);
     const role = o.material.name || "fur";
     const col = BEAST_ROLE[role] ? L[role] : roleColor(role, L);
-    const m = mats[role] || (mats[role] = rigMat(col, role));
+    const key = o.material.uuid;
+    const m = mats[key] || (mats[key] = rigMat(o.material, col, role, rig));
     o.material = m; o.frustumCulled = false; o.castShadow = true;
     o.userData.sharedGeo = true; o.userData.rigMesh = true;
     o.userData.sil = role === "fur" || role === "furback";
   });
-  rig.root = root; rig.bones = bones; rig.mats = mats; rig.skeleton = master;
+  const meshes = [];
+  root.traverse(o => { if (o.isSkinnedMesh) meshes.push(o); });
+  for (const o of meshes) addAnimeOutline(o);
+  Object.assign(rig,{ root, bones, mats, meshes, skeleton:master });
   rig.C = {}; for (const n in bones) rig.C[n] = T.rest[n].C;
   rig.order = [];
   const visit = (b) => { rig.order.push(b); for (const c of b.children) if (c.isBone) visit(c); };

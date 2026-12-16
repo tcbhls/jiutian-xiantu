@@ -1,7 +1,9 @@
 // 渲染管线：低分辨率渲染 + 深度/法线描边 + 最近邻放大（像素 3D），以及建模用的小工具。
 // 描边算法改编自 three.js 示例 RenderPixelatedPass（MIT，作者 Kody King）。
 import * as THREE from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { addAnimeOutline, animeMaterial, setAnimeHeight } from "./anime-shader.js";
 
 export const LAYER_FX = 1;               // 特效层：不参与法线描边
 export const CAM_YAW = 0.3, CAM_PITCH = 0.7;
@@ -37,12 +39,20 @@ export function registerPixelHooks(hooks) {
   if (hooks.propMat) _pixelHooks.propMat = hooks.propMat;
   if (hooks.attachExtras) _pixelHooks.attachExtras = hooks.attachExtras;
 }
+// 不写入 userData：SkeletonUtils.clone 不应继承原对象的释放权。
+const cleanup = new WeakMap();
+export function onTreeDispose(root, fn) {
+  if (!cleanup.has(root)) cleanup.set(root, []);
+  cleanup.get(root).push(fn);
+}
 // 销毁独占的场景树。轮廓与实体共用几何；全局渐变、缓存几何和贴图由资源池持有。
 export function disposeTree(root, ownGeo = true) {
   if (!root) return;
   root.removeFromParent();
   const geometries = new Set(), materials = new Set(), skeletons = new Set();
   function collect(o, own) {
+    const hooks = cleanup.get(o);
+    if (hooks) { cleanup.delete(o); for (const fn of hooks) fn(); }
     // 真 3D 骨骼角色：母骨架骨骼纹理随角色回收（几何体由 GLB 模板共享不销毁）
     if (o.isSkinnedMesh && o.skeleton && !o.userData.sharedSkeleton) skeletons.add(o.skeleton);
     const local = own && !o.userData.sharedGeo;
@@ -61,7 +71,10 @@ export function disposeTree(root, ownGeo = true) {
   for (const m of materials) if (m && m !== vcMat && !m.userData.sharedMat) m.dispose();
   for (const s of skeletons) s.dispose();
 }
-export function makeActorMat() { return new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: gradTex }); }
+export function makeActorMat() {
+  return getGfxStyle() === "hd" ? animeMaterial(vcMat, 0xffffff, "weapon")
+    : new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: gradTex });
+}
 export function glowMat(color, opacity = 1) {
   return new THREE.MeshBasicMaterial({ color, transparent: opacity < 1, opacity, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
 }
@@ -128,6 +141,9 @@ export class VB {
     const useMat = mat === undefined ? (_pixelHooks.propMat || vcMat) : mat;
     const m = new THREE.Mesh(this.geo(), useMat);
     m.castShadow = shadow; m.receiveShadow = true;
+    if (mat === undefined && shadow && getGfxStyle() === "hd" && !this.extras.some(e => e.type === "crown")) {
+      addAnimeOutline(m, "prop");
+    }
     if (this.extras.length && _pixelHooks.attachExtras) {
       _pixelHooks.attachExtras(m, this.extras, shadow);
     }
@@ -135,14 +151,113 @@ export class VB {
   }
 }
 
+/** Android WebView 兼容的二进制读取（file:// 下 status 为 0） */
+export function xhrArrayBuffer(url) {
+  return new Promise((resolve, reject) => {
+    const x = new XMLHttpRequest();
+    x.open("GET", url, true);
+    x.responseType = "arraybuffer";
+    x.onload = () => {
+      if ((x.status === 200 || x.status === 0) && x.response && x.response.byteLength > 12) resolve(x.response);
+      else reject(new Error("GLB 读取失败 status=" + x.status));
+    };
+    x.onerror = () => reject(new Error("GLB 网络错误 " + url));
+    x.send();
+  });
+}
+
+// 内嵌贴图交给 GLTFLoader；WebView 里仅将外链本地文件转成可供解码器读取的 Blob。
+export async function parsePack(url) {
+  const data = await xhrArrayBuffer(url), loader = new GLTFLoader(), blobs = new Map();
+  const base = new URL(url, document.baseURI);
+  if (base.protocol === "file:") loader.register(({ json }) => ({
+    name: "jtLocalAssets",
+    async beforeRoot() {
+      for (const item of [...(json.buffers || []), ...(json.images || [])]) {
+        if (!item.uri || /^(data|blob):/i.test(item.uri)) continue;
+        const src = new URL(item.uri, base);
+        if (src.protocol !== "file:") continue;
+        if (!blobs.has(src.href)) {
+          const bytes = await xhrArrayBuffer(src.href);
+          blobs.set(src.href, URL.createObjectURL(new Blob([bytes], { type: item.mimeType || "" })));
+        }
+        item.uri = blobs.get(src.href);
+      }
+    }
+  }));
+  try {
+    return await new Promise((ok, bad) => loader.parse(data, THREE.LoaderUtils.extractUrlBase(base.href), ok, bad));
+  } finally {
+    for (const blob of blobs.values()) URL.revokeObjectURL(blob);
+  }
+}
+
+/** 地图在 scene.add(tm) 后调用 loadPropPack(undefined, tm) 即可异步替换整批外观，不改碰撞。 */
+export async function loadPropPack(url = "./models/props-town.glb", fallback = null) {
+  const parent = fallback?.parent;
+  if (fallback && (!parent || getGfxStyle() !== "hd")) return null;
+  let cancelled = false;
+  if (fallback) onTreeDispose(fallback, () => { cancelled = true; });
+  const mats = new Map(), textures = new Set();
+  const release = () => {
+    const images = new Set();
+    for (const t of textures) { images.add(t.image); t.dispose(); }
+    for (const image of images) image?.close?.();
+    textures.clear();
+  };
+  const convert = (source) => {
+    if (!mats.has(source)) {
+      for (const v of Object.values(source)) if (v?.isTexture) textures.add(v);
+      mats.set(source, animeMaterial(source, source.color, "prop"));
+    }
+    return mats.get(source);
+  };
+  try {
+    const { scene } = await parsePack(url), meshes = [];
+    scene.traverse(o => { if (o.isMesh) meshes.push(o); });
+
+    for (const mesh of meshes) {
+      const src = mesh.material;
+      mesh.material = Array.isArray(src) ? src.map(convert) : convert(src);
+      mesh.castShadow = Array.isArray(src) ? src.some(m => !m.transparent) : !src.transparent; mesh.receiveShadow = true;
+      addAnimeOutline(mesh, "prop");
+    }
+    onTreeDispose(scene, release);
+    if (!meshes.length || cancelled || (fallback && fallback.parent !== parent)) {
+      disposeTree(scene);
+      return null;
+    }
+    if (fallback) {
+      parent.add(scene);
+      fallback.visible = false;
+      onTreeDispose(scene, () => { if (!cancelled) fallback.visible = true; });
+    }
+    return scene;
+  } catch {
+    release();
+    return null;
+  } finally {
+    for (const source of mats.keys()) source.dispose();
+  }
+}
+
 /* ---------- 渲染器 ---------- */
 export class Gfx {
+  loadPropPack(url, fallback) { return loadPropPack(url, fallback); }
   constructor(canvas) {
     this.canvas = canvas;
     const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, stencil: true, powerPreference: "high-performance" });
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.BasicShadowMap;
     r.autoClear = true;
     this.scene = new THREE.Scene();
+    this.scene.addEventListener("childadded", ({child}) => {
+      if (this.style !== "hd" || !child.isGroup) return;
+      // 仅调整地图的天光色温，保留昼夜系统对太阳、强度和雾色的控制。
+      for (const light of child.children) if (light.isHemisphereLight) {
+        light.color.setHex(0xe3eeff);
+        light.groundColor.setHex(0xb79b90);
+      }
+    });
     this.scene.background = new THREE.Color(0x1a1a2e);
     this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
     this.cam.layers.enable(LAYER_FX);
@@ -258,14 +373,18 @@ export class Gfx {
     this.rtColor = new THREE.WebGLRenderTarget(rw, rh, {
       minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthTexture, stencilBuffer: true
     });
-    this.rtNormal = new THREE.WebGLRenderTarget(rw, rh, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+    this.style = getGfxStyle();
+    const hd = this.style === "hd";
+    setAnimeHeight(h);
+    this.rtNormal = hd ? null : new THREE.WebGLRenderTarget(rw, rh, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
     const u = this.fsMat.uniforms;
-    u.tDiffuse.value = this.rtColor.texture; u.tDepth.value = this.rtColor.depthTexture; u.tNormal.value = this.rtNormal.texture;
+    u.tDiffuse.value = this.rtColor.texture; u.tDepth.value = this.rtColor.depthTexture; u.tNormal.value = this.rtNormal?.texture || null;
     u.res.value.set(rw, rh, 1 / rw, 1 / rh);
     u.scl.value.set(w / px / rw, h / px / rh);
-    // 高清档描边按 CSS 像素宽度采样，避免超采样后墨线过细发虚
-    u.ew.value = Math.max(1, Math.round(1 / px));
-    this.style = getGfxStyle();
+    // 高清档用几何墨线，只保留一像素的浅景深分界，不重复绘制全场法线与阴影。
+    u.normalEdge.value = hd ? 0 : .045;
+    u.depthEdge.value = hd ? .34 : .72;
+    u.ew.value = 1;
     this.w = w; this.h = h; this.portrait = h > w;
     this._frustum();
   }
@@ -322,13 +441,15 @@ export class Gfx {
     r.autoClear = false; this.scene.background = null;
     r.setRenderTarget(this.rtColor); r.setClearColor(bg, 1);
     r.clear(true, true, true); r.render(this.scene, c);
-    // 法线缓冲不画剪影，也不需要模板。
-    c.layers.disable(LAYER_FX);
-    this.scene.overrideMaterial = this.normalMat;
-    r.setRenderTarget(this.rtNormal); r.setClearColor(0x8080ff, 1);
-    r.clear(true, true, false); r.render(this.scene, c);
-    this.scene.overrideMaterial = null; this.scene.background = bg;
-    c.layers.enable(LAYER_FX); r.autoClear = auto;
+    if (this.rtNormal) {
+      c.layers.disable(LAYER_FX);
+      this.scene.overrideMaterial = this.normalMat;
+      r.setRenderTarget(this.rtNormal); r.setClearColor(0x8080ff, 1);
+      r.clear(true, true, false); r.render(this.scene, c);
+      this.scene.overrideMaterial = null;
+      c.layers.enable(LAYER_FX);
+    }
+    this.scene.background = bg; r.autoClear = auto;
     r.setRenderTarget(null); r.render(this.fsScene, this.fsCam);
   }
   /** 世界坐标 → 屏幕 CSS 像素 */

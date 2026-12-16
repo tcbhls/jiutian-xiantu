@@ -1,5 +1,5 @@
-// 角色建模与动画（全部代码生成，无外部素材）
-// 人形：骨盆 / 腰胸 / 颈头 / 上臂-前臂 / 大腿-小腿 分节关节；头部带独立的眼睛与嘴（眨眼、说话口型、受击 / 打坐表情）；
+// 角色外观与动画：高清场景走 GLB 骨骼，复古像素和头像保留分节体素关节与表情。
+// 人形：骨盆 / 腰胸 / 颈头 / 上臂-前臂 / 大腿-小腿 分节关节向骨骼层提供动作；
 //       交领右衽、宽袖、长裙下摆随腿摆动；剑客佩剑鞘，脱战收剑、入战拔剑；
 //       NPC 各有待机神态（叉腰、拢手、负手、抱臂、按剑、拄杖捋须、持枪），对话时有手势、点头与口型。
 // 四足：狼带颈、可张合的下颌、两节腿、三节尾，小跑为对角步态。
@@ -11,7 +11,7 @@ import { getCh5MeshGeo } from "./ch5-meshes.js";
 import { getSwordBladeGeo } from "./vfx-meshes.js";
 import { applyWeaponIdlePose, applyWeaponMovePose, applyWeaponFlyPose, applyWeaponDashPose, driveWeaponAttack } from "./actor-motions.js";
 import { attachPixelSprite, updatePixelSprite, createSpriteSilhouetteMat } from "./pixel-sprites.js";
-import { attachRig3D, updateRig, RIG_KINDS, attachBeastRig, updateBeastRig } from "./rig3d.js";
+import { attachRig3D, updateRig, rigStats, attachBeastRig, updateBeastRig } from "./rig3d.js";
 
 const _wFloatPos = new THREE.Vector3(), _wFloatEuler = new THREE.Euler(), _wFloatQuat = new THREE.Quaternion(), _wBodyQuat = new THREE.Quaternion(), _wHandQuat = new THREE.Quaternion();
 
@@ -100,6 +100,45 @@ function part(vb, mat, parent, x = 0, y = 0, z = 0, flags = "") {
 
 /* ---------- 头部：圆润 Q 版大头 + 脸 + 发型（以颈根为原点，脸朝 +z，前脸平面严守 FZ） ---------- */
 const HW = 0.38, HD = 0.34, FZ = HD / 2;
+// 沿用既有佩饰；新 GLB 有专用部件时让位，不把整颗旧头或发片带到骨架上。
+function headAccents(v, L, parts = []) {
+  const has = id => parts.includes("P_extra_" + id) || parts.includes("P_head_" + id) || parts.includes("P_hair_" + id);
+  if (L.blind && !has("blindfold")) v.box(0, 0.178, FZ + 0.006, HW + 0.03, 0.07, 0.012, 0x3a342c).box(0.09, 0.15, -FZ - 0.02, 0.04, 0.13, 0.02, 0x3a342c);
+  if (L.eyepatch && !has("eyepatch")) {
+    // 独眼老七专属：左眼黑皮眼罩 + 斜贯前额与后脑的玄黑皮绳
+    v.box(-0.086, 0.175, FZ + 0.011, 0.095, 0.082, 0.014, 0x1e1a1c)
+      .box(0.01, 0.215, FZ + 0.009, HW + 0.02, 0.022, 0.012, 0x262022, 0, 0, -0.34)
+      .box(0, 0.215, -FZ - 0.008, HW + 0.02, 0.022, 0.012, 0x262022, 0, 0, 0.24);
+  }
+  if (L.smithGear && !has("goggles")) {
+    // 石小锤专属：额头斜卡的天工城黄铜水晶护目风镜 + 脸颊炉灰印
+    v.box(0, 0.352, 0.005, HW + 0.05, 0.026, HD + 0.058, 0x3b281c)
+      .cyl(-0.082, 0.356, FZ + 0.026, 0.052, 0.052, 0.028, GOLD, 8, Math.PI / 2, 0, 0)
+      .cyl(0.082, 0.356, FZ + 0.026, 0.052, 0.052, 0.028, GOLD, 8, Math.PI / 2, 0, 0)
+      .cyl(-0.082, 0.356, FZ + 0.035, 0.036, 0.036, 0.016, 0x8be4e8, 8, Math.PI / 2, 0, 0)
+      .cyl(0.082, 0.356, FZ + 0.035, 0.036, 0.036, 0.016, 0x8be4e8, 8, Math.PI / 2, 0, 0)
+      .box(0, 0.356, FZ + 0.028, 0.046, 0.02, 0.02, GOLD)
+      .box(-0.125, 0.12, FZ + 0.003, 0.055, 0.026, 0.005, 0x6e5c50, 0, 0, -0.18);
+  }
+  if (L.style === "merchant_cap" && !has(L.style)) {
+    // 钱管事专属：万宝拍卖行黑缎镶金六合员外帽 + 翡翠红宝帽顶珠
+    v.cyl(0, 0.365, -0.005, 0.23, 0.24, 0.075, 0x241c22, 10)
+      .cyl(0, 0.332, -0.005, 0.246, 0.246, 0.028, GOLD, 10)
+      .blob(0, 0.415, -0.005, 0.165, 0x2e222c, 0.52)
+      .blob(0, 0.468, -0.005, 0.036, 0xe03c2e, 0.9)
+      .box(0, 0.345, FZ + 0.026, 0.052, 0.042, 0.018, 0x4ae09a);
+  }
+  if (L.style === "turban" && !has(L.style)) {
+    // 阿古专属：西域防沙厚缠黄沙头巾 + 暗红编织箍绳与垂尾
+    v.cyl(0, 0.382, -0.005, 0.255, 0.235, 0.125, 0xd8b882, 10)
+      .cyl(0, 0.435, -0.01, 0.225, 0.248, 0.07, 0xc4a068, 10)
+      .box(0, 0.352, FZ + 0.018, 0.28, 0.045, 0.035, 0xe4c896, 0, 0, 0.12)
+      .cyl(0, 0.344, 0, 0.252, 0.252, 0.028, 0x9e2c22, 10)
+      .box(0.14, 0.26, -FZ - 0.04, 0.055, 0.16, 0.028, 0xd8b882, 0, 0, -0.32)
+      .box(0.09, 0.25, -FZ - 0.045, 0.036, 0.15, 0.024, 0x9e2c22, 0, 0, -0.18);
+  }
+}
+
 function headVB(L) {
   const v = new VB(), H = L.hair, fem = !!L.fem, SK = L.skin || SKIN, SK2 = L.skin2 || SKIN2;
   v.box(0, 0.02, 0, 0.12, 0.07, 0.12, SK2);                          // 颈
@@ -129,17 +168,11 @@ function headVB(L) {
   const a = L.brow || 0, bc = L.browCol || H, bw = L.longBrow ? 0.12 : 0.08, by = L.longBrow ? 0.238 : 0.25;
   v.box(-0.088, by, FZ + 0.004, bw, 0.024, 0.008, bc, 0, 0, a).box(0.088, by, FZ + 0.004, bw, 0.024, 0.008, bc, 0, 0, -a);
   if (L.longBrow) v.box(-0.15, by - 0.035, FZ + 0.004, 0.03, 0.06, 0.008, bc).box(0.15, by - 0.035, FZ + 0.004, 0.03, 0.06, 0.008, bc);
-  if (L.blind) v.box(0, 0.178, FZ + 0.006, HW + 0.03, 0.07, 0.012, 0x3a342c).box(0.09, 0.15, -FZ - 0.02, 0.04, 0.13, 0.02, 0x3a342c);
+  headAccents(v, L);
   if (L.stubble) v.box(0, 0.065, FZ + 0.001, 0.26, 0.075, 0.004, 0xc9a07e).box(-0.17, 0.12, FZ - 0.02, 0.04, 0.1, 0.04, 0xc9a07e).box(0.17, 0.12, FZ - 0.02, 0.04, 0.1, 0.04, 0xc9a07e);
   if (L.mask) v.box(0, 0.09, FZ + 0.008, HW + 0.02, 0.13, 0.014, L.mask).box(0, 0.09, -FZ - 0.005, HW + 0.02, 0.1, 0.012, L.mask);
   if (L.scar) v.box(0.1, 0.2, FZ + 0.007, 0.022, 0.16, 0.006, 0x9a3a30, 0, 0, 0.35);
   if (L.scarLeft) v.box(-0.088, 0.19, FZ + 0.006, 0.022, 0.18, 0.006, 0x9a342c, 0, 0, -0.14);
-  if (L.eyepatch) {
-    // 独眼老七专属：左眼黑皮眼罩 + 斜贯前额与后脑的玄黑皮绳
-    v.box(-0.086, 0.175, FZ + 0.011, 0.095, 0.082, 0.014, 0x1e1a1c)
-      .box(0.01, 0.215, FZ + 0.009, HW + 0.02, 0.022, 0.012, 0x262022, 0, 0, -0.34)
-      .box(0, 0.215, -FZ - 0.008, HW + 0.02, 0.022, 0.012, 0x262022, 0, 0, 0.24);
-  }
   if (L.mustache) v.box(-0.05, 0.108, FZ + 0.008, 0.085, 0.022, 0.01, L.mustache, 0, 0, 0.22).box(0.05, 0.108, FZ + 0.008, 0.085, 0.022, 0.01, L.mustache, 0, 0, -0.22);
   if (L.beard && !L.fullBeard) {     // 长须
     const B = L.beard;
@@ -218,16 +251,6 @@ function headVB(L) {
         v.box(0, 0.37, -0.01, HW + 0.04, 0.09, HD + 0.05, c).box(0, 0.33, 0.005, HW + 0.045, 0.03, HD + 0.06, 0x5e1f19);
       }
       v.box(0.12, 0.29, -FZ - 0.05, 0.05, 0.17, 0.03, c, 0, 0, -0.45).box(0.05, 0.3, -FZ - 0.05, 0.05, 0.13, 0.03, c, 0, 0, 0.3);
-      if (L.smithGear) {
-        // 石小锤专属：额头斜卡的天工城黄铜水晶护目风镜 + 脸颊炉灰印
-        v.box(0, 0.352, 0.005, HW + 0.05, 0.026, HD + 0.058, 0x3b281c)
-          .cyl(-0.082, 0.356, FZ + 0.026, 0.052, 0.052, 0.028, GOLD, 8, Math.PI / 2, 0, 0)
-          .cyl(0.082, 0.356, FZ + 0.026, 0.052, 0.052, 0.028, GOLD, 8, Math.PI / 2, 0, 0)
-          .cyl(-0.082, 0.356, FZ + 0.035, 0.036, 0.036, 0.016, 0x8be4e8, 8, Math.PI / 2, 0, 0)
-          .cyl(0.082, 0.356, FZ + 0.035, 0.036, 0.036, 0.016, 0x8be4e8, 8, Math.PI / 2, 0, 0)
-          .box(0, 0.356, FZ + 0.028, 0.046, 0.02, 0.02, GOLD)
-          .box(-0.125, 0.12, FZ + 0.003, 0.055, 0.026, 0.005, 0x6e5c50, 0, 0, -0.18);
-      }
       break;
     }
     case "hood": {
@@ -291,13 +314,7 @@ function headVB(L) {
         .box(HW / 2 + 0.045, 0.2, -0.02, 0.08, 0.15, 0.02, 0x48f0e0, 0, 0.35, -0.25);
       break;
     case "merchant_cap":
-      // 钱管事专属：万宝拍卖行黑缎镶金六合员外帽 + 翡翠红宝帽顶珠
       back(H, 0.1); sides();
-      v.cyl(0, 0.365, -0.005, 0.23, 0.24, 0.075, 0x241c22, 10)
-        .cyl(0, 0.332, -0.005, 0.246, 0.246, 0.028, GOLD, 10)
-        .blob(0, 0.415, -0.005, 0.165, 0x2e222c, 0.52)
-        .blob(0, 0.468, -0.005, 0.036, 0xe03c2e, 0.9)
-        .box(0, 0.345, FZ + 0.026, 0.052, 0.042, 0.018, 0x4ae09a);
       break;
     case "iron_bun":
       // 炉婆婆专属：满头苍银盘髻 + 横穿发髻的乌铁锻火长簪（簪头微透炉火赤芒）
@@ -307,14 +324,7 @@ function headVB(L) {
         .blob(-0.175, 0.438, -0.09, 0.028, 0xff6e28, 0.95);
       break;
     case "turban":
-      // 阿古专属：西域防沙厚缠黄沙头巾 + 暗红编织箍绳与垂尾
       back(H, 0.1);
-      v.cyl(0, 0.382, -0.005, 0.255, 0.235, 0.125, 0xd8b882, 10)
-        .cyl(0, 0.435, -0.01, 0.225, 0.248, 0.07, 0xc4a068, 10)
-        .box(0, 0.352, FZ + 0.018, 0.28, 0.045, 0.035, 0xe4c896, 0, 0, 0.12)
-        .cyl(0, 0.344, 0, 0.252, 0.252, 0.028, 0x9e2c22, 10)
-        .box(0.14, 0.26, -FZ - 0.04, 0.055, 0.16, 0.028, 0xd8b882, 0, 0, -0.32)
-        .box(0.09, 0.25, -FZ - 0.045, 0.036, 0.15, 0.024, 0x9e2c22, 0, 0, -0.18);
       break;
     case "saintess":
       // 魔道圣女·祝绯烟专属：乌黑高绾云髻 + 绯红血莲金步摇流苏发簪 + 半掩右眉颊的镂空雕花银面具（留出赤瞳眼窗）
@@ -722,22 +732,12 @@ function buildRelic(kind, mat, body, chest, d) {
   return null;
 }
 
-/* ---------- 人形 ---------- */
-export function makeHumanoid(kind, over) {
-  const L = Object.assign({}, lookOf(kind), over), mat = makeActorMat();
-  if (L.ghost) { mat.transparent = true; mat.opacity = 0.62; }                // 黑影：半透明
-  const root = new THREE.Group(), bodyPivot = new THREE.Group(), body = new THREE.Group();
-  root.add(bodyPivot); bodyPivot.add(body);
-  // 收集角色躯干/头/四肢网格（2.5D 像素精灵就绪后仅隐藏本体体素，保留所有 3D 武器、背饰、剑匣、养剑葫与法器！）
-  const bodyMeshes = [];
-  const trackBody = (grp) => { if (grp) grp.traverse((o) => { if (o.isMesh) bodyMeshes.push(o); }); return grp; };
-  const sc = L.big || 1; body.scale.setScalar(sc);
-  const SK = L.skin || SKIN, SK2 = L.skin2 || SKIN2;
-  const fem = !!L.fem, w = fem ? 0.37 : 0.43, d = fem ? 0.24 : 0.27, none = L.skirt === "none", long = !none && L.skirt !== "mid";
+/* ---------- 复古像素 / 头像 / 模板加载失败时的降级外观 ---------- */
+function legacyBody(L, mat, trackBody, { pelvis, chest, legL, legR, cape, w, d }) {
+  const SK2 = L.skin2 || SKIN2, fem = !!L.fem, none = L.skirt === "none", long = !none && L.skirt !== "mid";
   const pants = L.pants || L.robe2, boots = 0x2a2420;
 
   // 骨盆与下摆（Q 版 2 头身紧凑下肢：pelvis.y = 0.37，圆滚袍摆 + 敦实小短靴）
-  const pelvis = joint(body, 0, 0.37, 0);
   const top = 0.07, bot = long ? -0.32 : -0.17, sh = top - bot, rt = w * (long ? 0.62 : 0.58), rb = w * (long ? 0.88 : 0.68);
   const skirtCol = !long && L.armor ? L.armor : L.robe;
   const sv = new VB().box(0, 0, 0, w - 0.03, 0.13, d - 0.03, pants);
@@ -768,21 +768,17 @@ export function makeHumanoid(kind, over) {
     trackBody(part(fv, mat, flap));
   }
   // 腿：Q 版敦实小短腿 + 圆润小靴子（总长 0.37 精准贴地）
-  const mkLeg = (sx) => {
-    const hip = joint(pelvis, sx * 0.1, 0, 0);
+  for (const { hip, knee } of [legL, legR]) {
     trackBody(part(new VB().box(0, -0.085, 0, 0.145, 0.18, 0.16, pants), mat, hip, 0, 0, 0, "so"));
-    const knee = joint(hip, 0, -0.17, 0);
     const kv = new VB().box(0, -0.075, 0, 0.135, 0.15, 0.15, pants)
       .box(0, -0.14, 0, 0.15, 0.055, 0.165, none ? SK2 : boots)
       .box(0, -0.175, 0.028, 0.155, 0.065, 0.225, none ? SK2 : boots);
     if (none) kv.blob(0, 0, 0, 0.075, SK2);
     trackBody(part(kv, mat, knee));
-    return { hip, knee };
-  };
-  const legL = mkLeg(-1), legR = mkLeg(1);
+  }
 
   // 胸腰（Q 版紧凑圆滚上身）
-  const chest = joint(body, 0, 0.39, 0), fz = d / 2 + 0.006;
+  const fz = d / 2 + 0.006;
   const cv = new VB().box(0, 0.19, 0, w, 0.38, d, L.robe);
   if (!fem) cv.box(0, 0.345, 0, w + 0.04, 0.08, d + 0.01, L.robe);
   if (L.apron && !long) cv.box(0, 0.17, fz + 0.008, w * 0.82, 0.28, 0.02, L.apron);
@@ -887,10 +883,8 @@ export function makeHumanoid(kind, over) {
       .box(0.014, -0.085, d / 2 + 0.034, 0.016, 0.095, 0.014, GOLD, 0, 0, -0.08);
   }
   trackBody(part(cv, mat, chest, 0, 0, 0, "so"));
-  let cape = null;
-  if (L.cape) {
+  if (cape) {
     const hasBackGear = !!(L.swordBox || L.gourd || (L.sheath && (L.weapon === "saber" || L.weapon === "greatsaber")));
-    cape = joint(chest, 0, 0.355, -d / 2 - 0.018);
     // 双肩鎏金披风扣 + 上窄下宽梯形飘逸披帛与底缘镶金滚边
     const cpv = new VB()
       .cyl(-w * 0.38, 0.0, 0.02, 0.036, 0.036, 0.026, GOLD, 8, Math.PI / 2, 0, 0)
@@ -902,6 +896,95 @@ export function makeHumanoid(kind, over) {
     trackBody(part(cpv, mat, cape));
     if (hasBackGear) cape.userData.backOffset = 0.02;
   }
+  return { flap, flapR0 };
+}
+
+function legacyHead(L, mat, trackBody, head) {
+  const fem = !!L.fem;
+  trackBody(part(headVB(L), mat, head, 0, 0, 0, "so"));
+  let eyes = null;
+  if (!L.blind && !L.puppet) {
+    const eh = L.squintEyes ? 0.028 : (fem ? 0.104 : 0.092), ew = L.squintEyes ? 0.078 : (fem ? 0.074 : 0.068), ev = new VB();
+    const EC = L.eyeCol || INK;
+    if (L.squintEyes) {
+      // 钱管事专属：富态笑眯眯弯月眼
+      ev.box(-0.086, 0.008, 0.004, ew, eh, 0.008, EC, 0, 0, 0.14).box(0.086, 0.008, 0.004, ew, eh, 0.008, EC, 0, 0, -0.14);
+    } else {
+      if (!L.eyepatch) {
+        ev.box(-0.086, 0, 0.004, ew, eh, 0.008, EC)
+          .box(-0.072, 0.020, 0.009, 0.028, 0.030, 0.005, WHITE)
+          .box(-0.100, -0.022, 0.009, 0.015, 0.015, 0.005, WHITE);
+      }
+      ev.box(0.086, 0, 0.004, ew, eh, 0.008, EC)
+        .box(0.100, 0.020, 0.009, 0.028, 0.030, 0.005, WHITE)
+        .box(0.072, -0.022, 0.009, 0.015, 0.015, 0.005, WHITE);
+    }
+    if (fem) ev.box(-0.098, 0.056, 0.006, 0.086, 0.020, 0.008, INK, 0, 0, -0.22).box(0.098, 0.056, 0.006, 0.086, 0.020, 0.008, INK, 0, 0, 0.22);
+    eyes = trackBody(part(ev, mat, head, 0, 0.168, FZ, "f"));
+  }
+  const mouth = trackBody(part(new VB().box(0, 0, 0.004, fem ? 0.058 : 0.066, 0.022, 0.008, fem ? 0xc4564c : 0x8a4a3e), mat, head, 0, 0.080, FZ, "f"));
+  if (L.puppet) mouth.visible = false;
+  let ribbon = null, hairBack = null;
+  if (L.ribbon && (L.style === "bun" || L.style === "long" || L.style === "pony" || L.style === "crown")) {
+    const rp = { bun: [0.4, -0.13], long: [0.41, -0.17], pony: [0.41, -FZ - 0.06], crown: [0.45, -0.13] }[L.style];
+    ribbon = joint(head, 0, rp[0], rp[1]);
+    trackBody(part(new VB().box(-0.035, -0.13, 0, 0.045, 0.26, 0.012, L.ribbon).box(0.035, -0.11, 0, 0.045, 0.22, 0.012, L.ribbon).box(0, 0, 0.005, 0.1, 0.04, 0.03, L.ribbon), mat, ribbon));
+  }
+  if (L.style === "long" || L.style === "crown" || L.style === "loose" || L.style === "saintess") {
+    hairBack = joint(head, 0, 0.32, -FZ - 0.02);
+    const wide = L.style === "loose" ? HW + 0.06 : HW + 0.02, len = L.style === "crown" ? 0.46 : 0.6;
+    trackBody(part(new VB().box(0, -len / 2 + 0.01, -0.01, wide, len, 0.05, L.hair).box(0, -len, -0.01, wide * 0.78, 0.06, 0.045, L.hair), mat, hairBack));
+  } else if (L.style === "pony") {
+    hairBack = joint(head, 0, 0.4, -FZ - 0.06);
+    trackBody(part(new VB().box(0, -0.22, -0.02, 0.13, 0.4, 0.08, L.hair).box(0, -0.45, -0.03, 0.09, 0.1, 0.06, L.hair), mat, hairBack));
+  }
+  return { eyes, mouth, ribbon, hairBack };
+}
+
+// 首次异步载入完成时，仅销毁 trackBody 登记的独占体素网格；挂点、武器和共用材质继续使用。
+function prepareRig(A, bodyMeshes, sel) {
+  const L = A.look;
+  for (const mesh of bodyMeshes) {
+    const group = mesh.parent;
+    if (!group?.parent) continue; // 特殊首领可能已经替换并销毁旧头
+    group.removeFromParent();
+    if (!mesh.userData.sharedGeo && !mesh.geometry.userData.sharedGeo) mesh.geometry.dispose();
+  }
+  bodyMeshes.length = 0;
+  for (const key of ["eyes", "mouth", "flap", "ribbon", "hairBack"]) {
+    A[key]?.removeFromParent();
+    A[key] = null;
+  }
+  if (L.blind || L.eyepatch || L.smithGear || L.style === "merchant_cap" || L.style === "turban") {
+    const accents = new VB();
+    headAccents(accents, L, sel.parts);
+    if (accents.g.length) part(accents, A.mat, A.head, 0, 0, L.blind || L.eyepatch ? 0.018 : 0);
+  }
+  A.body.visible = true;
+  delete A.onRigReady;
+}
+
+/* ---------- 人形：两种画风共用程序化关节与武器挂点，高清模板就绪后不再创建体素身体 ---------- */
+export function makeHumanoid(kind, over) {
+  const L = Object.assign({}, lookOf(kind), over), mat = makeActorMat();
+  if (L.ghost) { mat.transparent = true; mat.opacity = 0.62; }
+  const hd = getGfxStyle() === "hd", useRig = hd && !over?.noRig;
+  const legacy = !useRig || rigStats().state !== "ready";
+  const root = new THREE.Group(), bodyPivot = joint(root), body = joint(bodyPivot);
+  const bodyMeshes = [];
+  const trackBody = (grp) => { grp.traverse((o) => { if (o.isMesh) bodyMeshes.push(o); }); return grp; };
+  const sc = L.big || 1; body.scale.setScalar(sc);
+  const SK = L.skin || SKIN, SK2 = L.skin2 || SKIN2;
+  const fem = !!L.fem, w = fem ? 0.37 : 0.43, d = fem ? 0.24 : 0.27;
+  const pelvis = joint(body, 0, 0.37, 0), chest = joint(body, 0, 0.39, 0);
+  const mkLeg = (sx) => {
+    const hip = joint(pelvis, sx * 0.1, 0, 0);
+    return { hip, knee: joint(hip, 0, -0.17, 0) };
+  };
+  const legL = mkLeg(-1), legR = mkLeg(1);
+  const cape = L.cape ? joint(chest, 0, 0.355, -d / 2 - 0.018) : null;
+  const { flap = null, flapR0 = 0 } = legacy ? legacyBody(L, mat, trackBody, { pelvis, chest, legL, legR, cape, w, d }) : {};
+
   // 神兵外观挂点：无涯三十六剑匣（Blender 5.3 精雕古铜玄铁机关匣 + 36 道生死剑痕 + 顶盖微启 + 双肩悬浮小金剑吞吐寒芒）
   let swordBoxObj = null;
   if (L.swordBox) {
@@ -982,50 +1065,12 @@ export function makeHumanoid(kind, over) {
     }
   }
 
-  // 头与五官（元气骑士经典 ~2.0 头身比例：饱满大头 + 亮白双高光像素大眼）
   const head = joint(chest, 0, 0.36, 0);
   head.scale.setScalar(1.38);
-  trackBody(part(headVB(L), mat, head, 0, 0, 0, "so"));
-  let eyes = null;
-  if (!L.blind && !L.puppet) {
-    const eh = L.squintEyes ? 0.028 : (fem ? 0.104 : 0.092), ew = L.squintEyes ? 0.078 : (fem ? 0.074 : 0.068), ev = new VB();
-    const EC = L.eyeCol || INK;
-    if (L.squintEyes) {
-      // 钱管事专属：富态笑眯眯弯月眼
-      ev.box(-0.086, 0.008, 0.004, ew, eh, 0.008, EC, 0, 0, 0.14).box(0.086, 0.008, 0.004, ew, eh, 0.008, EC, 0, 0, -0.14);
-    } else {
-      if (!L.eyepatch) {
-        ev.box(-0.086, 0, 0.004, ew, eh, 0.008, EC)
-          .box(-0.072, 0.020, 0.009, 0.028, 0.030, 0.005, WHITE)
-          .box(-0.100, -0.022, 0.009, 0.015, 0.015, 0.005, WHITE);
-      }
-      ev.box(0.086, 0, 0.004, ew, eh, 0.008, EC)
-        .box(0.100, 0.020, 0.009, 0.028, 0.030, 0.005, WHITE)
-        .box(0.072, -0.022, 0.009, 0.015, 0.015, 0.005, WHITE);
-    }
-    if (fem) ev.box(-0.098, 0.056, 0.006, 0.086, 0.020, 0.008, INK, 0, 0, -0.22).box(0.098, 0.056, 0.006, 0.086, 0.020, 0.008, INK, 0, 0, 0.22);
-    eyes = trackBody(part(ev, mat, head, 0, 0.168, FZ, "f"));
-  }
-  const mouth = trackBody(part(new VB().box(0, 0, 0.004, fem ? 0.058 : 0.066, 0.022, 0.008, fem ? 0xc4564c : 0x8a4a3e), mat, head, 0, 0.080, FZ, "f"));
-  if (L.puppet) mouth.visible = false;
-  let ribbon = null, hairBack = null;
-  if (L.ribbon && (L.style === "bun" || L.style === "long" || L.style === "pony" || L.style === "crown")) {
-    const rp = { bun: [0.4, -0.13], long: [0.41, -0.17], pony: [0.41, -FZ - 0.06], crown: [0.45, -0.13] }[L.style];
-    ribbon = joint(head, 0, rp[0], rp[1]);
-    trackBody(part(new VB().box(-0.035, -0.13, 0, 0.045, 0.26, 0.012, L.ribbon).box(0.035, -0.11, 0, 0.045, 0.22, 0.012, L.ribbon).box(0, 0, 0.005, 0.1, 0.04, 0.03, L.ribbon), mat, ribbon));
-  }
-  if (L.style === "long" || L.style === "crown" || L.style === "loose" || L.style === "saintess") {
-    hairBack = joint(head, 0, 0.32, -FZ - 0.02);
-    const wide = L.style === "loose" ? HW + 0.06 : HW + 0.02, len = L.style === "crown" ? 0.46 : 0.6;
-    trackBody(part(new VB().box(0, -len / 2 + 0.01, -0.01, wide, len, 0.05, L.hair).box(0, -len, -0.01, wide * 0.78, 0.06, 0.045, L.hair), mat, hairBack));
-  } else if (L.style === "pony") {
-    hairBack = joint(head, 0, 0.4, -FZ - 0.06);
-    trackBody(part(new VB().box(0, -0.22, -0.02, 0.13, 0.4, 0.08, L.hair).box(0, -0.45, -0.03, 0.09, 0.1, 0.06, L.hair), mat, hairBack));
-  }
+  const { eyes, mouth, ribbon, hairBack } = legacy ? legacyHead(L, mat, trackBody, head) : {};
 
-  // 手臂：上臂 + 前臂（微外展避开饱满 Q 版大头，广袖 / 窄袖 / 赤膊肌肉臂）+ 手与差异化拳套
-  const mkArm = (sx) => {
-    const sh = joint(chest, sx * (w / 2 + 0.078), 0.32, 0);
+  // 拳套与袖子分离，转挂骨骼时只保留装备，避免复古前臂与蒙皮重叠。
+  const legacyArm = (sx, sh) => {
     const uv = L.bareArms
       ? new VB().box(0, -0.02, 0, 0.13, 0.07, 0.145, L.robe).box(0, -0.12, 0, 0.118, 0.19, 0.132, SK)
       : new VB().box(0, -0.1, 0, 0.12, 0.23, 0.14, L.robe);
@@ -1047,7 +1092,6 @@ export function makeHumanoid(kind, over) {
       else uv.box(sx * 0.01, -0.03, 0, 0.17, 0.11, 0.18, L.armor);
     }
     trackBody(part(uv, mat, sh, 0, 0, 0, "o"));
-    const el = joint(sh, 0, -0.21, 0);
     const fv = new VB();
     if (L.bareArms) {
       fv.box(0, -0.08, 0, 0.108, 0.16, 0.12, SK)
@@ -1069,6 +1113,16 @@ export function makeHumanoid(kind, over) {
       fv.cyl(-0.025, -0.275, 0.055, 0.032, 0.032, 0.010, GOLD, 8, 0, 0.28, 0.2)
         .cyl(0.012, -0.282, 0.062, 0.032, 0.032, 0.010, 0xb83228, 8, 0, -0.18, -0.15);
     }
+    if (L.puppet) fv.blob(0, 0, 0, 0.07, SK2);
+    return fv;
+  };
+  const mkArm = (sx) => {
+    const sh = joint(chest, sx * (w / 2 + 0.078), 0.32, 0);
+    const el = joint(sh, 0, -0.21, 0);
+    const sleeve = legacy && legacyArm(sx, sh);
+    const gloves = L.gauntlet || L.special === "zhenhai";
+    if (sleeve && (useRig || !gloves)) trackBody(part(sleeve, mat, el));
+    const fv = useRig ? new VB() : sleeve;
     if (L.special === "zhenhai") {
       // 奇兵·镇海玄武拳铠：加载 Blender 5.3 精雕沉海仙舟玄武龙龟兽首重水臂铠
       fv.g.push(getV080MeshGeo("zhenhaiGauntlet", true));
@@ -1100,10 +1154,7 @@ export function makeHumanoid(kind, over) {
           .box(0.036, -0.25, 0.088, 0.024, 0.026, 0.036, gt);
       }
     }
-    if (L.puppet) fv.blob(0, 0, 0, 0.07, SK2);
-    // 镇海玄武拳铠等穿戴拳套武器时保留前臂可见，其余情况随本体体素交由 2.5D 像素精灵承载
-    const forePart = part(fv, mat, el);
-    if (!L.gauntlet && L.special !== "zhenhai") trackBody(forePart);
+    if (gloves) part(fv, mat, el);
     const hand = joint(el, 0, -0.235, 0.015);
     return { sh, el, hand };
   };
@@ -1307,12 +1358,19 @@ export function makeHumanoid(kind, over) {
     blink: 1 + Math.random() * 3, drawn: hilt ? 0 : 1, sheathable: !!hilt };
   A.pose = "idle"; A.poseT = 0;
   if (hilt && weapon) weapon.visible = false;
-  // v2.0：高清 3D 风格下废除 2D 纸片精灵，核心角色换装为 Blender 真 3D 蒹皮骨骼模型（其余角色保留真实迈腿的程序化 3D 身体）；
-  // 设置页切到「复古像素」时才恢复 Google Flow 2.5D 像素精灵
-  if (!L.ghost && !over?.noSprite) {
-    if (getGfxStyle() === "hd") { if (RIG_KINDS[kind] && !over?.noRig) attachRig3D(A, L, bodyMeshes); }
-    else attachPixelSprite(A, kind, bodyMeshes);
-  }
+  // noRig 只供头像取景；noSprite 和幽魂不再误伤高清骨骼路径。加载中不展示过渡方块人。
+  if (useRig) {
+    body.visible = false;
+    A.onRigReady = sel => prepareRig(A, bodyMeshes, sel);
+    const rig = attachRig3D(A, L, bodyMeshes);
+    // city-actors 在构造函数返回后才装配首领头盔、胸甲和魔环。异步时由 buildRig 一并迁移。
+    if (rig?.ready && (L.puppet || L.special === "kugu" || kind === "licang" || kind === "blood_lord")) {
+      for (const key of ["head", "chest"]) {
+        const socket = rig.sockets[key];
+        if (socket) A[key].addEventListener("childadded", e => socket.add(e.child));
+      }
+    }
+  } else if (!hd && !L.ghost && !over?.noSprite) attachPixelSprite(A, kind, bodyMeshes);
   return A;
 }
 
@@ -1644,7 +1702,7 @@ export function animateHumanoid(A, dt, st) {
     }
   }
   if (A.eyes) A.eyes.scale.y = Math.max(0.12, p.eye);
-  A.mouth.scale.y = 1 + p.mouth * 1.8;
+  if (A.mouth) A.mouth.scale.y = 1 + p.mouth * 1.8;
   if (A.flap) {
     const legFwd = Math.min(0, Math.min(p.lhx, p.rhx));
     const liftMul = legFwd < -0.55 ? 1.12 : 0.85; // 高抬鞭腿时前摆动态大角掀开，杜绝穿长袍下摆
@@ -1997,11 +2055,12 @@ function bindPartMaterial(mat, owner) {
 }
 
 function onPartAdded(event) {
-  bindPart(event.child, stencilOwner.get(event.target));
+  // 首领附件可能已由前一个监听器转挂骨骼；Three 会复用并清空 childadded 事件。
+  if (event.child) bindPart(event.child, stencilOwner.get(event.target));
 }
 
 function bindPart(node, owner) {
-  if (node.userData.isSilhouette || stencilOwner.get(node) === owner) return;
+  if (node.userData.isAnimeOutline || node.userData.isSilhouette || stencilOwner.get(node) === owner) return;
   stencilOwner.set(node, owner);
   // 子节点事件不冒泡：手腕、背饰挂点以及换装后重新挂接的飞剑都要继承归属。
   node.addEventListener("childadded", onPartAdded);
@@ -2011,16 +2070,18 @@ function bindPart(node, owner) {
     if (node.material !== mat) delete node.userData.sharedMat;
     // 场景先写深度，所有角色再写最近片元的身份，最后统一画剪影。
     node.renderOrder = 2;
-    if (node.userData.sil) {
+    if (node.userData.sil && !(node.isSkinnedMesh && (!node.visible || node.material.transparent))) {
       let proxy = node.children.find(c => c.userData.isSilhouette);
       const isSp = !!node.userData.isPixelSprite;
       const pMat = isSp ? createSpriteSilhouetteMat(node, owner.silMat.color, owner.ref) : owner.silMat;
       if (!proxy) {
         if (node.isSkinnedMesh) {
-          // 真 3D 蒹皮部件：剪影代理共用同一副母骨架，树后/墙后透出的人形轮廓随动作实时变形
+          // 蒙皮部件：剪影代理共用母骨架和包围球，树后/墙后透出的人形轮廓随动作实时变形
           proxy = new THREE.SkinnedMesh(node.geometry, pMat);
+          proxy.bindMode = node.bindMode;
           proxy.bind(node.skeleton, node.bindMatrix);
-          proxy.frustumCulled = false;
+          proxy.boundingSphere = node.boundingSphere;
+          proxy.frustumCulled = node.frustumCulled;
         } else proxy = new THREE.Mesh(node.geometry, pMat);
         proxy.userData.isSilhouette = proxy.userData.sharedGeo = true;
         proxy.renderOrder = 3; proxy.layers.set(LAYER_FX);
