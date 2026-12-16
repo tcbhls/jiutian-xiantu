@@ -1,20 +1,20 @@
 {
   "versionName": "1.2.0",
   "versionCode": 120,
-  "otaVersion": "1.2.0-ota.11",
+  "otaVersion": "1.2.0-ota.12",
   "minNativeCode": 120,
   "force": false,
   "changelog": [
+    "v2.2-全员四视图真3D重制(正背左右顶1比1还原Flow)+青云镇15NPC全覆盖",
     "v2.2-阶段二8套Flow防具套装直转3D六槽换装高帧骨骼模型",
     "v2.2-阶段一15核心Flow原画直转3D高帧骨骼模型(含60fps迈腿与灰狼木傀儡)",
     "修复Flow原画保真与六槽换装热更的OTA镜像测试版本冲突",
     "v2.1阶段一——开源专业动漫底模与火影手绘UV贴图重铸主角与古建",
-    "实装火影赛璐璐蒙皮黑描边引擎并全员统一真3D骨架消灭方块NPC",
-    "v2.0-M5: 挽剑花归鞘过渡+战靴落地足迹+齐套全身共鸣轮辋与法阵光环+武打四组分层融合"
+    "实装火影赛璐璐蒙皮黑描边引擎并全员统一真3D骨架消灭方块NPC"
   ],
-  "otaZipUrl": "https://github.com/tcbhls/jiutian-xiantu/releases/download/v1.2.0/jiutian-3d-ota-v1.2.0-ota.11.zip",
-  "otaSha256": "80a5bdca333d52c0aa361224dd5a35d391333f7343ed5a430792ca8617ba4c22",
-  "otaSizeMb": 12.12,
+  "otaZipUrl": "https://github.com/tcbhls/jiutian-xiantu/releases/download/v1.2.0/jiutian-3d-ota-v1.2.0-ota.12.zip",
+  "otaSha256": "8dd085d390bcf1c0f24ab8378462e333d57ca139e30055ebf1ec75b9e188f8b5",
+  "otaSizeMb": 13.45,
   "apkUrl": "https://github.com/tcbhls/jiutian-xiantu/releases/download/v1.2.0/jiutian-3d-v1.2.0.apk",
   "apkSizeMb": 6.6
 }
