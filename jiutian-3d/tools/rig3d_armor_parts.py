@@ -18,30 +18,41 @@ def head_band(P, y=1.566, r=0.112, mat="gold", tilt=0.16, minor=0.011):
     P.torus((0, y, -0.010), r, minor, mat, WH, seg=14, sseg=4, rot=(tilt, 0, 0))
 
 
-def feather(P, x0, side, mat_a, mat_b, n=6, length=0.52):
-    """凤翅翎羽：自额侧向上后方弯折的锥链。"""
-    x, y, z = x0, 1.62, 0.03
-    seg = length / n
+def feather(P, x0, side, mat_a, mat_b, n=12, length=0.64):
+    """v2.1 大圣凤翅双长翎：优雅细长扁羽，自紫金冠侧向后上方斜扬 45° 后顺风柔韧弧弯后飘（告别兔子耳白棍！）。"""
+    pts = []
+    x, y, z = x0, 1.590, 0.008
+    seg = length / (n - 1)
     for i in range(n):
         t = i / (n - 1)
-        ang_back = 0.15 + 0.95 * t          # 逐节后仰
-        ang_side = side * (0.18 + 0.25 * t)  # 逐节外撇
-        dx, dy, dz = math.sin(ang_side) * seg, math.cos(ang_back) * seg, -math.sin(ang_back) * seg
-        r1 = 0.016 * (1 - 0.7 * t) + 0.004
-        P.cone((x + dx / 2, y + dy / 2, z + dz / 2), r1, r1 * 0.75, seg * 1.05, mat_b if i == n - 1 else mat_a, W(HairRoot=0.4 * t, Head=1 - 0.4 * t),
-               seg=5, rot=(-ang_back, 0, -ang_side))
-        x, y, z = x + dx, y + dy, z + dz
+        # 起势即向后仰 35° 并外飘，中后段优雅顺风弯垂至水平偏下（经典京剧/黑神话齐天大圣双雉鸡翎！）
+        ang_back = 0.60 + 1.15 * (t ** 1.05)
+        ang_side = side * (0.34 + 0.28 * math.sin(t * math.pi * 0.9))
+        r_w = 0.011 * (1.0 - 0.65 * t) + 0.0028
+        r_d = 0.0032 * (1.0 - 0.45 * t) + 0.0014
+        w = W(HairRoot=0.62 * t, Head=1.0 - 0.62 * t)
+        pts.append((x, y, z, r_w, r_d, w))
+        x += math.sin(ang_side) * seg
+        y += math.cos(ang_back) * seg
+        z -= math.sin(ang_back) * seg
+    P.loft(pts[:-2], mat_a, n=8, cap0=True, cap1=False)
+    P.loft(pts[-3:], mat_b, n=8, cap0=False, cap1=True)
 
 
 def build_head_dasheng():
+    """齐天凤翅紫金冠：紧贴颅骨双层莲瓣金冠 + 冲天凤翅护耳 + 额心赤红灵珠 + 飘逸后扬双雉鸡长翎。"""
     P = Part("P_head_dasheng")
-    head_band(P, mat="gold", minor=0.013)
-    P.box((0, 1.598, 0.112), (0.050, 0.046, 0.018), "gold", WH, rot=(-0.25, 0, math.pi / 4))
-    P.ellipsoid((0, 1.598, 0.124), (0.016, 0.016, 0.010), "ribbon", WH, seg=8, rings=5)
+    head_band(P, y=1.525, r=0.100, mat="gold", minor=0.012)
+    head_band(P, y=1.540, r=0.098, mat="trim", minor=0.008)
+    P.box((0, 1.555, 0.104), (0.048, 0.046, 0.018), "gold", WH, rot=(-0.22, 0, math.pi / 4))
+    P.ellipsoid((0, 1.555, 0.114), (0.016, 0.016, 0.010), "ribbon", WH, seg=10, rings=6)
     for sx in (-1, 1):
-        P.ellipsoid((sx * 0.105, 1.585, 0.02), (0.022, 0.030, 0.026), "gold", WH, seg=8, rings=5)
-        feather(P, sx * 0.07, sx, "fix_f6ead0", "fix_3a2a20")
-    P.cone((0, 1.70, -0.03), 0.040, 0.012, 0.07, "gold", WH, seg=8)  # 紫金冠顶
+        P.ellipsoid((sx * 0.096, 1.548, 0.015), (0.022, 0.032, 0.026), "gold", WH, seg=10, rings=6)
+        P.box((sx * 0.112, 1.588, -0.002), (0.014, 0.075, 0.038), "gold", WH, rot=(-0.18, sx * 0.25, -sx * 0.42))
+        feather(P, sx * 0.068, sx, "fix_f6ead0", "fix_5a281c")
+    # 紫金莲瓣冠顶（紧贴颅顶发髻）
+    P.cone((0, 1.635, -0.024), 0.044, 0.018, 0.072, "gold", WH, seg=10)
+    P.torus((0, 1.604, -0.024), 0.044, 0.009, "ribbon", WH, seg=12, sseg=4)
     return P
 
 
@@ -163,13 +174,23 @@ def back_ribbons(P, mat, length=0.75):
 
 
 def build_a_dasheng():
-    P = build_a("P_a_dasheng", False, False, armor=True)
-    scale_rows(P, 1.07, 1.22, "trim", rows=4)
+    """齐天锁子黄金甲：全彩手绘龙鳞黄金胸甲（tex_dasheng_armor UV）+ 护心镜 + 吞肩兽双层金甲 + 朱红翻领 + 分层甲裙。"""
+    P = build_a("P_a_dasheng", False, False, armor=False)
+    # 雕塑级锁子黄金胸甲（专属全彩龙鳞黄金甲 UV 贴图！）
+    P.loft([(0, 1.052, 0.004, 0.132, 0.096, W(Spine=0.5, Chest=0.5)),
+            (0, 1.155, 0.008, 0.152, 0.108, W(Chest=1)),
+            (0, 1.258, 0.006, 0.158, 0.104, W(Chest=1))], "tex_dasheng_armor", n=16, cap0=False, cap1=False, shape=chest_shape)
+    P.loft([(0, 1.305, 0.002, 0.086, 0.072, W(Chest=0.75, Neck=0.25)),
+            (0, 1.358, 0.002, 0.072, 0.062, W(Neck=0.85, Head=0.15))], "ribbon", n=14, cap0=False, cap1=False)
+    P.loft([(0, 1.048, 0.004, 0.136, 0.100, W(Spine=0.5, Chest=0.5)),
+            (0, 1.072, 0.004, 0.138, 0.102, W(Spine=0.45, Chest=0.55))], "gold", n=16, cap0=False, cap1=False, shape=chest_shape)
     for s, sx in (("L", -1), ("R", 1)):
-        pauldron(P, s, sx, "armor", "ribbon", big=1.18)
-    P.ellipsoid((0, 1.155, 0.13), (0.050, 0.050, 0.012), "gold", W(Chest=1), seg=12, rings=6)
-    P.ellipsoid((0, 1.155, 0.137), (0.024, 0.024, 0.008), "ribbon", W(Chest=1), seg=8, rings=5)
-    tassets(P, "armor", "trim", 0.20)
+        pauldron(P, s, sx, "tex_dasheng_armor", "gold", big=1.24, spikes=2)
+        P.cone((sx * 0.210, 1.215, 0.0), 0.016, 0.028, 0.080, "ribbon", W(**{"UpperArm" + s: 1}), seg=8)
+    P.ellipsoid((0, 1.168, 0.118), (0.052, 0.052, 0.014), "gold", W(Chest=1), seg=14, rings=7)
+    P.ellipsoid((0, 1.168, 0.128), (0.024, 0.024, 0.009), "ribbon", W(Chest=1), seg=10, rings=6)
+    P.ellipsoid((0, 1.185, -0.106), (0.112, 0.122, 0.024), "tex_dasheng_armor", W(Chest=1), seg=12, rings=6)
+    tassets(P, "tex_dasheng_armor", "gold", 0.22)
     return P
 
 
@@ -254,13 +275,21 @@ def build_a_tianji():
 
 # ================================================================ 下裳 legs
 def build_legs_dasheng():
+    """齐天大圣虎皮战裙（流畅分片开叉折褶虎皮裙 + 鎏金护膝，彻底告别橘色铁桶粘黑芝麻！）。"""
     P = build_legs("P_legs_dasheng")
-    wfn = skirt_wfn_factory(True)
-    P.loft([(0, 0.99, 0, 0.130, 0.100, W(Hips=1)), (0, 0.80, 0.004, 0.170, 0.140, W(Hips=0.6, ThighR=0.4)),
-            (0, 0.60, 0.008, 0.190, 0.160, W(Hips=0.35, ThighR=0.65))], "fix_e88a2a", n=14, cap0=False, cap1=False, wfn=wfn)
-    for i in range(10):  # 虎纹
-        a = i * (2 * math.pi / 10)
-        P.box((math.cos(a) * 0.180, 0.70 + 0.05 * (i % 2), math.sin(a) * 0.150), (0.030, 0.020, 0.010), "fix_2a1a10", W(Hips=0.45, ThighR=0.55), rot=(0, -a + math.pi / 2, 0.4), wfn=wfn)
+    greaves(P, "gold", "ribbon", thigh=False)
+    wfn_L = _panel_wfn_single("ThighL")
+    wfn_R = _panel_wfn_single("ThighR")
+    rows_t = [
+        (0.965, 0.122, 0.094, 0.0, W(Hips=1.0)),
+        (0.830, 0.148, 0.122, 0.0, W(Hips=0.72)),
+        (0.665, 0.168, 0.140, 0.0, W(Hips=0.42)),
+        (0.585, 0.174, 0.146, 0.0, W(Hips=0.35)),
+    ]
+    _add_draped_panel(P, math.radians(-30), math.radians(78), rows_t, "fix_e28c2c", "fix_4a2614", wfn_R, cols=6, fold_amp=0.010, fold_freq=3.0)
+    _add_draped_panel(P, math.radians(102), math.radians(210), rows_t, "fix_e28c2c", "fix_4a2614", wfn_L, cols=6, fold_amp=0.010, fold_freq=3.0)
+    _add_draped_panel(P, math.radians(215), math.radians(268), rows_t, "fix_e28c2c", "fix_4a2614", wfn_L, cols=5, fold_amp=0.009, fold_freq=2.0)
+    _add_draped_panel(P, math.radians(272), math.radians(325), rows_t, "fix_e28c2c", "fix_4a2614", wfn_R, cols=5, fold_amp=0.009, fold_freq=2.0)
     return P
 
 

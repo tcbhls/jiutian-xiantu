@@ -1,8 +1,9 @@
 // 地图 · 青云镇：镇子 + 镇外山野 + 观云灵台 + 南坡劫修营地 + 北山道（通往青云宗）。全部程序化建模（体素方块风格），无外部模型。
 // 对外只导出 townMap（地图描述）与少量坐标常量；通用的移动碰撞在 world.js。
-import { THREE, VB, vcMat, glowMat, LAYER_FX } from "./gfx.js";
+import { THREE, VB, vcMat, glowMat, LAYER_FX, getGfxStyle } from "./gfx.js";
 import { useEnv, rng, hash, lerp, clamp, sstep, vnoise, C, roof, house, lanternPost, hangLantern, stall, barrel, crate, jar, wallSeg, pine, broad, bamboo, rock, tuft, flower } from "./kit.js";
 import { getTerrainPixelMat, createPixelWaterMat } from "./pixel-tiles.js";
+import { mountProp, loadTownPropsPack } from "./props3d.js";
 export { rng };
 
 /* ---------- 地图要素 ---------- */
@@ -107,6 +108,8 @@ export function buildWorld(scene) {
   const R = rng(20261202);
   const town = new VB(), nature = new VB(), glow = new VB(), small = new VB(), lights = [];
   const W = { herbs: [], petals: [], smoke: [], motes: [], anim: [], labels: [] };
+  const hdProps = getGfxStyle() === "hd";
+  if (hdProps) loadTownPropsPack().catch(() => {});
 
   scene.add(buildTerrain());
 
@@ -130,14 +133,26 @@ export function buildWorld(scene) {
     const flag = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.3, 0.8), new THREE.MeshToonMaterial({ color: C.cloth1 }));
     flag.position.set(x + 5.4, 2.9, z + d / 2 + 1.05); flag.castShadow = true; scene.add(flag); W.anim.push((t) => { flag.rotation.y = Math.sin(t * 1.7) * 0.35; flag.rotation.x = Math.sin(t * 2.3) * 0.08; });
     addCircle(x + 5.4, z + d / 2 + 0.6, 0.2);
-    barrel(town, x - 5.6, z + d / 2 + 0.5); barrel(town, x - 6.2, z + d / 2 + 0.9, 0.85); jar(town, x + 4.2, z + d / 2 + 0.6); jar(town, x + 3.7, z + d / 2 + 0.75, 0x7a5a48);
+    if (hdProps) {
+      mountProp(scene, "Prop_Barrel", x - 5.6, 0, z + d / 2 + 0.5); addCircle(x - 5.6, z + d / 2 + 0.5, 0.32);
+      mountProp(scene, "Prop_Barrel", x - 6.2, 0, z + d / 2 + 0.9, { scale: 0.85, ry: 0.7 }); addCircle(x - 6.2, z + d / 2 + 0.9, 0.32 * 0.85);
+    } else {
+      barrel(town, x - 5.6, z + d / 2 + 0.5); barrel(town, x - 6.2, z + d / 2 + 0.9, 0.85);
+    }
+    jar(town, x + 4.2, z + d / 2 + 0.6); jar(town, x + 3.7, z + d / 2 + 0.75, 0x7a5a48);
     W.labels.push({ x, z: z + d / 2 + 1, y: 6.4, text: "醉仙楼" });
     W.smoke.push([x - 3, 7.2, z - 1]);
   }
   // 豆腐坊（东）
   house(town, glow, 10.6, -4.5, 5.2, 4.2, { windows: [1.5], doorX: -0.9 });
   town.boxB(8.2, 0, -1.6, 1.3, 0.5, 1.3, C.stoneC); town.cyl(8.2, 0.62, -1.6, 0.6, 0.6, 0.26, C.stoneA, 10); town.box(8.75, 0.8, -1.6, 0.9, 0.08, 0.08, C.woodD); addCircle(8.2, -1.6, 0.8);
-  crate(town, 12.6, -1.7, 0.7, 0.3); crate(town, 13.2, -1.2, 0.6, 0.9); W.smoke.push([11.8, 4.6, -5.2]);
+  if (hdProps) {
+    mountProp(scene, "Prop_Crate", 12.6, 0, -1.7, { ry: 0.3, scale: 0.96 }); addCircle(12.6, -1.7, 0.7 * 0.55);
+    mountProp(scene, "Prop_Crate", 13.2, 0, -1.2, { ry: 0.9, scale: 0.82 }); addCircle(13.2, -1.2, 0.6 * 0.55);
+  } else {
+    crate(town, 12.6, -1.7, 0.7, 0.3); crate(town, 13.2, -1.2, 0.6, 0.9);
+  }
+  W.smoke.push([11.8, 4.6, -5.2]);
   // 铁匠铺（西）：牛角铁砧与淬火桶、拱膛风箱锻铁炉、镂空百兵架与铁锤招牌
   house(town, glow, -10.6, -4.5, 5.2, 4.2, { windows: [-1.5], doorX: 0.9, wall: C.plaster2 });
   // 铁铺檐下铁锤幌子招牌
@@ -267,7 +282,12 @@ export function buildWorld(scene) {
     });
   }
   // 茶摊与布摊 + 东街游历女卜者阿萤的临时小卦案与青碧卦幡
-  stall(town, -6.6, 4.6, C.cloth2); stall(town, 6.8, 7.6, C.cloth3);
+  if (hdProps) {
+    mountProp(scene, "Prop_Stall", -6.6, groundH(-6.6, 4.6), 4.6); addBox(-6.6, 4.6, 2.4, 1.1);
+    mountProp(scene, "Prop_Stall", 6.8, groundH(6.8, 7.6), 7.6, { tint: 0xffd6a8 }); addBox(6.8, 7.6, 2.4, 1.1);
+  } else {
+    stall(town, -6.6, 4.6, C.cloth2); stall(town, 6.8, 7.6, C.cloth3);
+  }
   {
     const ax = 8.15, az = 9.05;
     town.boxB(ax, 0, az, 0.92, 0.56, 0.64, C.woodD)
@@ -282,12 +302,26 @@ export function buildWorld(scene) {
     addBox(ax, az, 1.05, 0.76);
   }
   for (const [bx, bz] of [[-8.4, 6.2], [-5.2, 6.3]]) { town.boxB(bx, 0, bz, 1.5, 0.42, 0.34, C.woodL); addBox(bx, bz, 1.5, 0.4); }
-  // 水井
-  town.cyl(4.6, 0.32, 3.4, 0.82, 0.86, 0.64, C.stoneA, 10); town.cyl(4.6, 0.66, 3.4, 0.6, 0.6, 0.06, 0x2c3e55, 10);
-  for (const sx of [-0.75, 0.75]) town.boxB(4.6 + sx, 0, 3.4, 0.12, 1.9, 0.12, C.woodD);
-  town.boxB(4.6, 1.85, 3.4, 1.9, 0.12, 0.16, C.woodD); roof(town, 4.6, 1.97, 3.4, 1.2, 0.7, 2, C.roofA, C.roofB, false); addCircle(4.6, 3.4, 0.95);
-  // 灯柱
-  for (const [lx, lz] of [[-3.2, 2.2], [3.2, -2.6], [-2.6, 9.6], [2.6, 9.6]]) lanternPost(town, glow, lights, lx, lz);
+  // 水井（v2.1 高清赛璐璐飞檐古水井亭，100% 保持原碰撞圆）
+  if (hdProps) {
+    mountProp(scene, "Prop_Well", 4.6, 0, 3.4);
+  } else {
+    town.cyl(4.6, 0.32, 3.4, 0.82, 0.86, 0.64, C.stoneA, 10); town.cyl(4.6, 0.66, 3.4, 0.6, 0.6, 0.06, 0x2c3e55, 10);
+    for (const sx of [-0.75, 0.75]) town.boxB(4.6 + sx, 0, 3.4, 0.12, 1.9, 0.12, C.woodD);
+    town.boxB(4.6, 1.85, 3.4, 1.9, 0.12, 0.16, C.woodD); roof(town, 4.6, 1.97, 3.4, 1.2, 0.7, 2, C.roofA, C.roofB, false);
+  }
+  addCircle(4.6, 3.4, 0.95);
+  // 灯柱（v2.1 高清翘角宫灯柱，100% 保持原碰撞与灯光位置）
+  for (const [lx, lz] of [[-3.2, 2.2], [3.2, -2.6], [-2.6, 9.6], [2.6, 9.6]]) {
+    if (hdProps) {
+      const ly = groundH(lx, lz);
+      mountProp(scene, "Prop_LanternPost", lx, ly, lz);
+      lights.push([lx, ly + 1.9, lz + 0.48]);
+      addCircle(lx, lz, 0.22);
+    } else {
+      lanternPost(town, glow, lights, lx, lz);
+    }
+  }
   // 围墙与城门
   wallSeg(town, TOWN.x0, TOWN.z1, -2.6, TOWN.z1); wallSeg(town, 2.6, TOWN.z1, TOWN.x1, TOWN.z1);
   wallSeg(town, TOWN.x0, TOWN.z0, TOWN.x0, TOWN.z1); wallSeg(town, TOWN.x1, TOWN.z0, TOWN.x1, TOWN.z1);
@@ -295,17 +329,28 @@ export function buildWorld(scene) {
   // 北山道小门：通往青云宗（第二章）
   {
     const gx = NGATE.x, gz = TOWN.z0;
-    for (const sx of [-1.05, 1.05]) { town.boxB(gx + sx, -0.3, gz, 0.5, 3.1, 0.8, C.red); town.boxB(gx + sx, -0.3, gz, 0.62, 0.5, 0.92, C.stoneB); }
-    town.boxB(gx, 2.6, gz, 2.9, 0.3, 0.9, C.wood); town.boxB(gx, 2.15, gz + 0.46, 1.5, 0.4, 0.08, 0x2a1c14); town.boxB(gx, 2.2, gz + 0.5, 1.3, 0.28, 0.06, C.gold);
-    roof(town, gx, 2.9, gz, 2.5, 0.9, 2, C.roofA, C.roofB);
+    if (hdProps) {
+      mountProp(scene, "Prop_NorthGate", gx, 0, gz);
+    } else {
+      for (const sx of [-1.05, 1.05]) { town.boxB(gx + sx, -0.3, gz, 0.5, 3.1, 0.8, C.red); town.boxB(gx + sx, -0.3, gz, 0.62, 0.5, 0.92, C.stoneB); }
+      town.boxB(gx, 2.6, gz, 2.9, 0.3, 0.9, C.wood); town.boxB(gx, 2.15, gz + 0.46, 1.5, 0.4, 0.08, 0x2a1c14); town.boxB(gx, 2.2, gz + 0.5, 1.3, 0.28, 0.06, C.gold);
+      roof(town, gx, 2.9, gz, 2.5, 0.9, 2, C.roofA, C.roofB);
+    }
     for (let i = 0; i < 6; i++) { const z = gz - 0.7 - i * 0.62, y = Math.max(0, groundH(gx, z)) - 0.1; town.boxB(gx, y - 0.4, z, 1.7, 0.55, 0.66, i % 2 ? C.stoneA : C.stoneB); }
     addBox(gx, gz - 1.6, 2.2, 2.4);           // 门外是山坡，不让走进去，用“上山”按钮转场
     W.labels.push({ x: gx, z: gz + 0.5, y: 3.9, text: "北山道" });
   }
-  for (const sx of [-2.35, 2.35]) { town.boxB(sx, -0.3, TOWN.z1, 0.9, 4.0, 1.1, C.red); town.boxB(sx, -0.3, TOWN.z1, 1.05, 0.6, 1.25, C.stoneB); addBox(sx, TOWN.z1, 1.0, 1.2); }
-  town.boxB(0, 3.5, TOWN.z1, 6.2, 0.4, 1.0, C.wood); town.boxB(0, 3.0, TOWN.z1 + 0.5, 2.4, 0.5, 0.1, 0x2a1c14); town.boxB(0, 3.06, TOWN.z1 + 0.54, 2.1, 0.36, 0.08, C.gold);
-  roof(town, 0, 3.9, TOWN.z1, 5.6, 1.2, 3, C.roofA, C.roofB);
-  for (const sx of [-1.6, 1.6]) { hangLantern(town, glow, sx, 2.75, TOWN.z1 + 0.62); lights.push([sx, 2.6, TOWN.z1 + 0.9]); }
+  // 青云镇南门大型曲线飞檐牌坊（100% 保持原双柱碰撞盒与灯笼光源）
+  for (const sx of [-2.35, 2.35]) { addBox(sx, TOWN.z1, 1.0, 1.2); }
+  if (hdProps) {
+    mountProp(scene, "Prop_Archway", 0, 0, TOWN.z1);
+    for (const sx of [-1.6, 1.6]) lights.push([sx, 2.6, TOWN.z1 + 0.9]);
+  } else {
+    for (const sx of [-2.35, 2.35]) { town.boxB(sx, -0.3, TOWN.z1, 0.9, 4.0, 1.1, C.red); town.boxB(sx, -0.3, TOWN.z1, 1.05, 0.6, 1.25, C.stoneB); }
+    town.boxB(0, 3.5, TOWN.z1, 6.2, 0.4, 1.0, C.wood); town.boxB(0, 3.0, TOWN.z1 + 0.5, 2.4, 0.5, 0.1, 0x2a1c14); town.boxB(0, 3.06, TOWN.z1 + 0.54, 2.1, 0.36, 0.08, C.gold);
+    roof(town, 0, 3.9, TOWN.z1, 5.6, 1.2, 3, C.roofA, C.roofB);
+    for (const sx of [-1.6, 1.6]) { hangLantern(town, glow, sx, 2.75, TOWN.z1 + 0.62); lights.push([sx, 2.6, TOWN.z1 + 0.9]); }
+  }
   W.labels.push({ x: 0, z: TOWN.z1 + 0.6, y: 5.6, text: "青云镇" });
   // 镇内桃树与树
   {

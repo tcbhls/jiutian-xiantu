@@ -23,6 +23,10 @@ import bmesh
 import bpy
 from mathutils import Matrix, Quaternion, Vector
 
+# v2.1 引入开源专业 VRM 动漫底模重塑与火影赛璐璐 UV 贴图工具库
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import vrm_retarget_lib as vrmlib
+
 # ---------------------------------------------------------------- 参数
 ARGV = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
@@ -73,8 +77,9 @@ BONE_NAMES = [b[0] for b in BONES]
 BI = {n: i for i, n in enumerate(BONE_NAMES)}
 assert 26 <= len(BONES) <= 30, len(BONES)
 
-MATS = ["skin", "hair", "robe", "robe2", "sash", "pants", "boots", "inner", "eye", "white", "gold", "blush",
-        "mouth", "ribbon", "armor", "trim", "cape", "pants_hi", "sole", "crown", "beard", "apron"]
+MATS = ["skin", "face", "iris", "lash", "hair", "robe", "robe2", "sash", "pants", "boots", "inner", "eye", "white", "gold", "blush",
+        "mouth", "ribbon", "armor", "trim", "cape", "pants_hi", "sole", "crown", "beard", "apron",
+        "tex_dasheng_armor", "tex_duanyue_armor", "tex_bihai_robe", "tex_xuelian_robe", "tex_wuya_robe", "tex_brocade"]
 class _MatIndex(dict):
     """材质槽索引：未登记的 fix_RRGGBB 固定色材质按需自动创建（运行时不随 LOOKS 重着色）。"""
 
@@ -90,9 +95,13 @@ class _MatIndex(dict):
 
 MI = _MatIndex({n: i for i, n in enumerate(MATS)})
 MAT_PREVIEW = {
-    "skin": 0xf3cfa8, "hair": 0x23201e, "robe": 0xf2f0ea, "robe2": 0x4a7fb5, "sash": 0x2f5f8f, "pants": 0x3b4a5c,
+    "skin": 0xf3cfa8, "face": 0xf3cfa8, "iris": 0x3b6e88, "lash": 0x1a1418,
+    "hair": 0x23201e, "robe": 0xf2f0ea, "robe2": 0x4a7fb5, "sash": 0x2f5f8f, "pants": 0x3b4a5c,
     "boots": 0x2a2420, "inner": 0xfbf7ee, "eye": 0x1c1816, "white": 0xffffff, "gold": 0xcaa23a, "blush": 0xf2a08e,
-    "mouth": 0xb4504a, "ribbon": 0x4a7fb5, "armor": 0x6f7780, "trim": 0xcaa23a, "cape": 0x2f3a6a, "pants_hi": 0x3b4a5c, "sole": 0xf2ede0, "crown": 0xcaa23a, "beard": 0xe0dcd4, "apron": 0xf2e6cc,
+    "mouth": 0xb4504a, "ribbon": 0x4a7fb5, "armor": 0x6f7780, "trim": 0xcaa23a, "cape": 0x2f3a6a,
+    "pants_hi": 0x3b4a5c, "sole": 0xf2ede0, "crown": 0xcaa23a, "beard": 0xe0dcd4, "apron": 0xf2e6cc,
+    "tex_dasheng_armor": 0xf2c249, "tex_duanyue_armor": 0x343440, "tex_bihai_robe": 0xeaf6ff,
+    "tex_xuelian_robe": 0x6a1828, "tex_wuya_robe": 0xeef4fa, "tex_brocade": 0x2f5888,
 }
 
 
@@ -239,6 +248,25 @@ class Part:
         bm = self.bm
         bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-6)
         fix_island_orientation(bm)
+        # v2.1 自动生成平滑柱面/平面无缝 UV（在 Three.js Y-up 空间展开后再转换坐标），彻底告别无 UV 单色塑料
+        uv_layer = bm.loops.layers.uv.verify()
+        for f in bm.faces:
+            n = f.normal
+            # 朝上/下接近水平的顶底面走 XZ 平面投影，其余侧面走平滑柱面展开（无拉伸、衣褶竖直自然）
+            flat = abs(n.y) > 0.78
+            ang_list = [math.atan2(lp.vert.co.z, lp.vert.co.x) for lp in f.loops]
+            # 修正跨 ±π 接缝的 UV 回绕拉伸
+            wrap = (max(ang_list) - min(ang_list)) > math.pi
+            for lp, ang in zip(f.loops, ang_list):
+                co = lp.vert.co
+                if flat:
+                    lp[uv_layer].uv = (co.x * 2.2 + 0.5, co.z * 2.2 + 0.5)
+                else:
+                    if wrap and ang < 0:
+                        ang += math.tau
+                    u = (ang / math.tau) + 0.5
+                    v = co.y * 1.45
+                    lp[uv_layer].uv = (u, v)
         # Three -> Blender 坐标
         for v in bm.verts:
             v.co = K3 @ v.co
@@ -310,18 +338,41 @@ def hex_rgba(h):
 
 MATERIALS = {}
 
+# v2.1 与 anime-shader.js 严格对齐的贴图绑定表：
+# - 通用可换色材质（hair/robe/robe2/sash/pants/boots/armor/cape/skin 等）不挂强制覆色贴图，
+#   使全 5 章 50+ 角色各自精准展现 LOOKS 配色 + 享受 batchRigMeshes 合批 + 实时 3D 发丝天使环 + 蒙皮墨黑描边！
+# - 面部（face/iris/lash）与各大传世专属套装（tex_*）挂载全彩手绘火影赛璐璐高清 UV 贴图，直出电影级质感！
+MAT_TEXTURES = {
+    "face": "face_skin_naruto.jpg",
+    "iris": "anime_iris.jpg",
+    "lash": "lash_ink.jpg",
+    "tex_dasheng_armor": "armor_dasheng_gold.jpg",
+    "tex_duanyue_armor": "armor_duanyue_obsidian.jpg",
+    "tex_bihai_robe": "cloth_bihai_silk.jpg",
+    "tex_xuelian_robe": "cloth_xuelian_crimson.jpg",
+    "tex_wuya_robe": "cloth_robe_cloud.jpg",
+    "tex_brocade": "cloth_brocade_trim.jpg",
+}
+
 
 def make_mat(mname):
     m = bpy.data.materials.new(mname)
+    m.use_nodes = True
     col = hex_rgba(MAT_PREVIEW[mname])
     m.diffuse_color = col
     try:
         bsdf = m.node_tree.nodes.get("Principled BSDF") if m.node_tree else None
         if bsdf:
             bsdf.inputs["Base Color"].default_value = col
-            bsdf.inputs["Roughness"].default_value = 0.8
+            bsdf.inputs["Roughness"].default_value = 0.85
+            if "Specular IOR Level" in bsdf.inputs:
+                bsdf.inputs["Specular IOR Level"].default_value = 0.15
     except Exception:
         pass
+    tex_fn = MAT_TEXTURES.get(mname)
+    if tex_fn:
+        # anime-shader.js 对有 map 的材质强制 color=0xffffff，故直接连原彩手绘贴图
+        vrmlib.attach_texture_to_material(m, tex_fn, tint_rgba=None)
     return m
 
 
@@ -440,30 +491,43 @@ def build_hair_bun():
     return P
 
 
-# ---------------------------------------------------------------- 头冠槽 head：青布发带（默认 h_cloth）
+# ---------------------------------------------------------------- 头冠槽 head：v2.1 紧贴额际修仙青云抹额（告别悬浮呼啦圈！）
 def build_head_cloth():
     P = Part("P_head_h_cloth")
     WH = W(Head=1)
-    P.torus((0, 1.566, -0.010), 0.110, 0.0085, "ribbon", WH, seg=14, sseg=4, rot=(0.16, 0, 0))
+    # 贴合 VRM 颅骨椭圆周长的精致抹额带（不再悬空！）
+    P.loft([(0, 1.500, -0.006, 0.095, 0.102, WH),
+            (0, 1.522, -0.008, 0.097, 0.104, WH)], "ribbon", n=18, cap0=False, cap1=False)
+    # 额心鎏金青云云纹额饰
+    P.box((0, 1.512, 0.100), (0.032, 0.024, 0.010), "gold", WH, rot=(-0.10, 0, math.pi / 4))
+    P.ellipsoid((0, 1.512, 0.106), (0.009, 0.009, 0.006), "trim", WH, seg=8, rings=5)
+    # 脑后结扣 + 飘逸青色丝带双尾
+    P.box((0, 1.510, -0.112), (0.034, 0.024, 0.014), "ribbon", WH, rot=(0.25, 0, 0))
     for sx in (-1, 1):
-        P.box((sx * 0.026, 1.48, -0.150), (0.026, 0.20, 0.006), "ribbon", W(HairRoot=0.7, Head=0.3), rot=(0.30, 0, sx * 0.14))
-    P.box((0, 1.570, -0.125), (0.040, 0.030, 0.016), "ribbon", WH, rot=(0.6, 0, 0))
+        pts = []
+        for k in range(5):
+            t = k / 4.0
+            pts.append((sx * (0.018 + 0.024 * t), 1.505 - 0.25 * t, -0.116 - 0.055 * (t ** 1.2),
+                        0.014 * (1 - 0.2 * t), 0.0035, W(HairRoot=0.85 * t + 0.1, Head=max(0.05, 0.9 - 0.85 * t))))
+        P.loft(pts, "ribbon", n=6, cap0=True, cap1=True)
     return P
 
 
-# ---------------------------------------------------------------- 上衣槽 a：长袍广袖（默认道袍）/ 中袍窄袖
+# ---------------------------------------------------------------- 上衣槽 a：v2.1 立体收腰修仙剑客长袍/中袍（彻底告别圆锥纸扎桶！）
 def chest_shape(a, ri):
-    # 前胸微隆、后背平直
+    # 修长侠客胸背解剖曲线：前胸挺拔饱满、后背肩胛利落、腰腹自然收束
     s = math.sin(a)
-    return 1.0 + (0.06 * s if s > 0 else 0.03 * s)
+    c = math.cos(a)
+    fold = 0.018 * math.cos(4 * a) if ri <= 1 else 0.0
+    return 1.0 + (0.08 * s if s > 0 else 0.02 * s) + 0.02 * (c * c) + fold
 
 
 def skirt_wfn_factory(top_hips):
     def wfn(co, w):
-        # 左右分权：x>0 跟随右腿、x<0 跟随左腿，中缝两腿均分（裙摆随步伐撕开而不穿腿）
+        # 左右分权：x>0 跟随右腿、x<0 跟随左腿，中缝两腿均分（分片衣摆随奔跑迈腿自然翻飞不穿腿）
         hips = w.get("Hips", 0)
         legs = 1 - hips
-        wr = smooth(-0.045, 0.045, co.x)
+        wr = smooth(-0.042, 0.042, co.x)
         out = {"Hips": hips} if hips > 0 else {}
         if legs > 0:
             if wr > 1e-3:
@@ -476,79 +540,218 @@ def skirt_wfn_factory(top_hips):
 
 def build_torso(P, armor=False):
     c = "robe"
-    P.loft([(0, 0.90, 0.0, 0.132, 0.098, W(Hips=1)),
-            (0, 1.00, 0.0, 0.122, 0.090, W(Hips=0.5, Spine=0.5)),
-            (0, 1.10, 0.004, 0.136, 0.098, W(Spine=0.6, Chest=0.4)),
-            (0, 1.20, 0.006, 0.152, 0.106, W(Chest=1)),
-            (0, 1.275, 0.004, 0.158, 0.098, W(Chest=1)),
-            (0, 1.322, 0.002, 0.098, 0.074, W(Chest=0.8, Neck=0.2))], c, n=14, cap0=False, shape=chest_shape)
-    # 交领右衽：外襟斜压 + 白色中衣领口
-    P.box((0.010, 1.190, 0.116), (0.028, 0.270, 0.010), "robe2", W(Chest=0.8, Spine=0.2), rot=(-0.12, 0, 0.46))
-    P.box((0.025, 1.275, 0.106), (0.026, 0.090, 0.010), "robe2", W(Chest=1), rot=(-0.22, 0, -0.62))
-    P.box((-0.004, 1.292, 0.098), (0.034, 0.040, 0.008), "inner", W(Chest=1), rot=(-0.30, 0, 0))
-    for sx in (-1, 1):  # 肩头圆润
-        P.ellipsoid((sx * 0.160, 1.272, 0.0), (0.054, 0.036, 0.054), c, W(**{"Shoulder" + ("R" if sx > 0 else "L"): 0.4, "UpperArm" + ("R" if sx > 0 else "L"): 0.6}), seg=10, rings=7)
-    # 腰封 + 前垂双绦
-    P.loft([(0, 0.965, 0, 0.130, 0.097, W(Hips=0.7, Spine=0.3)),
-            (0, 1.045, 0, 0.128, 0.095, W(Hips=0.4, Spine=0.6))], "sash", n=14, cap0=False, cap1=False)
-    P.torus((0, 1.005, 0), 0.130, 0.006, "gold", W(Hips=0.5, Spine=0.5), seg=16, sseg=4, rot=(0, 0, 0))
-    P.box((0.040, 0.875, 0.136), (0.020, 0.18, 0.006), "sash", W(Hips=1), rot=(-0.16, 0, 0.04))
-    P.box((0.068, 0.890, 0.134), (0.018, 0.15, 0.006), "sash", W(Hips=1), rot=(-0.16, 0, -0.06))
-    P.ellipsoid((-0.060, 0.935, 0.126), (0.020, 0.026, 0.010), "trim", W(Hips=1), seg=6, rings=4)  # 玉佩
+    # 收腰宽肩修仙少年体型（腰围收紧 0.106，肩胸挺括 0.150，告别臃肿纸筒）
+    P.loft([(0, 0.905, 0.0, 0.118, 0.086, W(Hips=1)),
+            (0, 0.995, 0.0, 0.106, 0.078, W(Hips=0.5, Spine=0.5)),
+            (0, 1.095, 0.004, 0.124, 0.088, W(Spine=0.55, Chest=0.45)),
+            (0, 1.195, 0.006, 0.146, 0.098, W(Chest=1)),
+            (0, 1.275, 0.004, 0.152, 0.094, W(Chest=1)),
+            (0, 1.325, 0.002, 0.092, 0.070, W(Chest=0.8, Neck=0.2))], c, n=18, cap0=False, shape=chest_shape)
+    # 立体高领中衣领口 + 宽大交领右衽双层领缘（汉服修仙剑客灵魂轮廓）
+    P.loft([(0, 1.305, 0.002, 0.076, 0.064, W(Chest=0.8, Neck=0.2)),
+            (0, 1.352, 0.002, 0.056, 0.052, W(Neck=0.8, Head=0.2))], "inner", n=14, cap0=False, cap1=False)
+    # 右衽斜襟主领条（稳浮于胸廓前表面无 Z-fighting 穿插，利落汉服剑客交领）
+    P.box((0.010, 1.182, 0.109), (0.040, 0.275, 0.012), "robe2", W(Chest=0.75, Spine=0.25), rot=(-0.10, 0, 0.44))
+    P.box((0.005, 1.180, 0.115), (0.009, 0.268, 0.007), "gold", W(Chest=0.75, Spine=0.25), rot=(-0.10, 0, 0.44))
+    P.box((0.030, 1.268, 0.101), (0.034, 0.108, 0.012), "robe2", W(Chest=1), rot=(-0.22, 0, -0.58))
+    P.box((-0.028, 1.268, 0.100), (0.032, 0.102, 0.010), "inner", W(Chest=1), rot=(-0.22, 0, 0.56))
+    # 顺滑溜肩贴合过渡（俯视角自然飘逸修仙窄肩，彻底消除“圆包子肩垫”感！）
+    for s, sx in (("L", -1), ("R", 1)):
+        shw = W(**{"Shoulder" + s: 0.45, "UpperArm" + s: 0.55})
+        P.ellipsoid((sx * 0.146, 1.272, 0.0), (0.048, 0.028, 0.046), c, shw, seg=14, rings=8)
+    # 精工雕花束腰玉带（严格椭圆截面贴合腰围，彻底消灭悬空正圆金环！）
+    P.loft([(0, 0.955, 0, 0.119, 0.089, W(Hips=0.65, Spine=0.35)),
+            (0, 1.005, 0, 0.115, 0.086, W(Hips=0.45, Spine=0.55)),
+            (0, 1.055, 0, 0.119, 0.089, W(Hips=0.25, Spine=0.75))], "sash", n=18, cap0=False, cap1=False)
+    P.loft([(0, 1.046, 0, 0.122, 0.092, W(Hips=0.3, Spine=0.7)),
+            (0, 1.058, 0, 0.122, 0.092, W(Hips=0.25, Spine=0.75))], "gold", n=18, cap0=False, cap1=False)
+    P.loft([(0, 0.952, 0, 0.122, 0.092, W(Hips=0.7, Spine=0.3)),
+            (0, 0.964, 0, 0.122, 0.092, W(Hips=0.65, Spine=0.35))], "gold", n=18, cap0=False, cap1=False)
+    P.box((0, 1.005, 0.092), (0.052, 0.060, 0.020), "gold", W(Hips=0.5, Spine=0.5))
+    P.ellipsoid((0, 1.005, 0.103), (0.017, 0.019, 0.009), "trim", W(Hips=0.5, Spine=0.5), seg=10, rings=6)
+    # 飘逸宽丝绦垂带（自然弯弧下垂，仅随 Hips 微摆绝不拉丝）
+    for dx, l, ang, mat in ((0.036, 0.28, 0.08, "sash"), (0.068, 0.23, -0.07, "ribbon")):
+        pts = []
+        for k in range(5):
+            t = k / 4.0
+            pts.append((dx + math.sin(ang) * t * 0.10, 0.96 - l * t, 0.094 + 0.028 * t + 0.010 * math.sin(t * math.pi),
+                        0.015 * (1 - 0.15 * t), 0.005, W(Hips=max(0.55, 1.0 - 0.45 * t), ThighR=min(0.45, 0.45 * t))))
+        P.loft(pts, mat, n=8, cap0=True, cap1=True)
+    # 左侧温润白玉佩 + 金流苏
+    P.ellipsoid((-0.072, 0.915, 0.096), (0.020, 0.028, 0.010), "trim", W(Hips=0.85, ThighL=0.15), seg=10, rings=6)
+    P.cone((-0.074, 0.852, 0.100), 0.005, 0.013, 0.080, "gold", W(Hips=0.75, ThighL=0.25), seg=6)
     if armor:
-        P.loft([(0, 1.06, 0.004, 0.142, 0.106, W(Spine=0.5, Chest=0.5)),
-                (0, 1.16, 0.008, 0.160, 0.116, W(Chest=1)),
-                (0, 1.26, 0.006, 0.166, 0.110, W(Chest=1))], "armor", n=14, cap0=False, cap1=False, shape=chest_shape)
-        P.ellipsoid((0, 1.17, 0.118), (0.040, 0.040, 0.010), "trim", W(Chest=1), seg=10, rings=6)
+        P.loft([(0, 1.055, 0.004, 0.132, 0.096, W(Spine=0.5, Chest=0.5)),
+                (0, 1.155, 0.008, 0.152, 0.108, W(Chest=1)),
+                (0, 1.258, 0.006, 0.158, 0.104, W(Chest=1))], "armor", n=16, cap0=False, cap1=False, shape=chest_shape)
+        P.ellipsoid((0, 1.168, 0.114), (0.042, 0.042, 0.012), "gold", W(Chest=1), seg=12, rings=6)
+        P.ellipsoid((0, 1.168, 0.122), (0.022, 0.022, 0.008), "trim", W(Chest=1), seg=10, rings=5)
         for s, sx in (("L", -1), ("R", 1)):
-            P.ellipsoid((sx * 0.172, 1.29, 0), (0.074, 0.048, 0.072), "armor", W(**{"UpperArm" + s: 0.75, "Shoulder" + s: 0.25}), seg=10, rings=6)
-            P.torus((sx * 0.172, 1.268, 0), 0.066, 0.007, "trim", W(**{"UpperArm" + s: 1}), seg=12, sseg=4)
+            P.ellipsoid((sx * 0.172, 1.292, 0), (0.076, 0.046, 0.074), "armor", W(**{"UpperArm" + s: 0.75, "Shoulder" + s: 0.25}), seg=12, rings=7)
+            P.torus((sx * 0.172, 1.264, 0), 0.068, 0.008, "gold", W(**{"UpperArm" + s: 1}), seg=14, sseg=5)
 
 
 def build_sleeves(P, wide):
+    """一体无缝连续多环衣袖（肩→大臂→3环平滑肘部→小臂垂坠广袖/束腕战袖），彻底根绝木偶断节！"""
     for s, sx in (("L", -1), ("R", 1)):
         x0, x1, x2 = sx * SH_X, sx * (SH_X + 0.006), sx * (SH_X + 0.010)
         U, F, H = "UpperArm" + s, "Forearm" + s, "Hand" + s
-        P.loft([(x0, 1.288, 0.0, 0.046, 0.046, W(**{U: 0.6, "Shoulder" + s: 0.4})),
-                (x0, 1.230, 0.0, 0.050, 0.052, W(**{U: 1})),
-                (x1, 1.120, 0.0, 0.046, 0.048, W(**{U: 1})),
-                (x1, EL_Y, 0.002, 0.046, 0.048, W(**{U: 0.5, F: 0.5}))], "robe", n=10, cap0=False, cap1=False)
         if wide:
-            P.loft([(x1, EL_Y, 0.002, 0.048, 0.050, W(**{U: 0.5, F: 0.5})),
-                    (x2, 0.950, 0.006, 0.058, 0.064, W(**{F: 1})),
-                    (x2, 0.870, 0.008, 0.074, 0.086, W(**{F: 1})),
-                    (x2, 0.820, 0.010, 0.082, 0.094, W(**{F: 0.85, H: 0.15}))], "robe", n=12, cap0=False, cap1=False)
-            P.loft([(x2, 0.832, 0.010, 0.084, 0.096, W(**{F: 0.9, H: 0.1})),
-                    (x2, 0.808, 0.010, 0.086, 0.098, W(**{F: 0.8, H: 0.2}))], "robe2", n=12, cap0=False, cap1=False)
+            # 同一条连续 loft 从肩一直过渡到广袖口：肘部 3 环柔和权重过渡，屈臂零折角零断缝！
+            def wide_sleeve_shape(a, ri):
+                # 前 4 环（大臂到肘）修身圆润；后 4 环（小臂到袖口）向后下方(-Z)优雅垂展成仙侠剑袖
+                if ri < 4:
+                    return 1.0
+                k = ri - 3
+                back_drop = max(0.0, -math.sin(a))
+                fold = 0.04 * math.cos(5 * a) if ri >= 5 else 0.0
+                return 1.0 + back_drop * (0.14 * k) + fold
+
+            P.loft([
+                (x0 - sx * 0.024, 1.314, 0.0, 0.034, 0.036, W(**{"Shoulder" + s: 0.75, "Chest": 0.25})),
+                (x0 - sx * 0.006, 1.292, 0.0, 0.048, 0.048, W(**{U: 0.55, "Shoulder" + s: 0.45})),
+                (x0, 1.225, 0.0,    0.045, 0.047, W(**{U: 1.0})),
+                (x1, 1.125, 0.0,    0.043, 0.045, W(**{U: 0.92, F: 0.08})),
+                (x1, 1.065, 0.001,  0.044, 0.046, W(**{U: 0.72, F: 0.28})),
+                (x1, EL_Y,  0.002,  0.046, 0.049, W(**{U: 0.50, F: 0.50})),
+                (x1, 1.000, 0.000,  0.050, 0.056, W(**{U: 0.25, F: 0.75})),
+                (x2, 0.940, -0.010, 0.056, 0.070, W(**{F: 1.0})),
+                (x2, 0.880, -0.022, 0.064, 0.088, W(**{F: 0.94, H: 0.06})),
+                (x2, 0.842, -0.028, 0.068, 0.098, W(**{F: 0.88, H: 0.12})),
+            ], "robe", n=14, cap0=False, cap1=False, shape=lambda a, ri: wide_sleeve_shape(a, max(0, ri - 1)))
+            P.loft([
+                (x2, 0.848, -0.027, 0.070, 0.100, W(**{F: 0.90, H: 0.10})),
+                (x2, 0.828, -0.031, 0.072, 0.104, W(**{F: 0.85, H: 0.15})),
+            ], "robe2", n=14, cap0=False, cap1=False, shape=lambda a, ri: wide_sleeve_shape(a, 8))
+            # 内层贴腕白色中衣袖口（在 z=0.81 处利落收口，完美露出下方 VRM 真实五指双手！）
+            P.loft([(x2, 0.895, 0.008, 0.031, 0.033, W(**{F: 1})),
+                    (x2, 0.822, 0.013, 0.026, 0.028, W(**{F: 0.75, H: 0.25}))], "inner", n=10, cap0=False, cap1=False)
+            P.loft([(x2, 0.832, 0.013, 0.028, 0.030, W(**{F: 0.80, H: 0.20})),
+                    (x2, 0.820, 0.014, 0.028, 0.030, W(**{F: 0.72, H: 0.28}))], "gold", n=10, cap0=False, cap1=False)
         else:
-            P.loft([(x1, EL_Y, 0.002, 0.046, 0.048, W(**{U: 0.5, F: 0.5})),
-                    (x2, 0.930, 0.008, 0.040, 0.042, W(**{F: 1})),
-                    (x2, 0.850, 0.010, 0.036, 0.038, W(**{F: 0.9, H: 0.1}))], "robe", n=10, cap0=False, cap1=False)
-            P.loft([(x2, 0.870, 0.010, 0.040, 0.042, W(**{F: 1})),
-                    (x2, 0.830, 0.012, 0.039, 0.041, W(**{F: 0.8, H: 0.2}))], "robe2", n=10, cap0=False, cap1=False)
+            P.loft([
+                (x0 - sx * 0.024, 1.314, 0.0, 0.034, 0.036, W(**{"Shoulder" + s: 0.75, "Chest": 0.25})),
+                (x0 - sx * 0.006, 1.292, 0.0, 0.048, 0.048, W(**{U: 0.55, "Shoulder" + s: 0.45})),
+                (x0, 1.225, 0.0,   0.045, 0.047, W(**{U: 1.0})),
+                (x1, 1.125, 0.0,   0.042, 0.044, W(**{U: 0.92, F: 0.08})),
+                (x1, 1.065, 0.001, 0.041, 0.043, W(**{U: 0.72, F: 0.28})),
+                (x1, EL_Y,  0.002, 0.040, 0.042, W(**{U: 0.50, F: 0.50})),
+                (x1, 1.000, 0.004, 0.039, 0.041, W(**{U: 0.25, F: 0.75})),
+                (x2, 0.920, 0.008, 0.035, 0.037, W(**{F: 1.0})),
+                (x2, 0.828, 0.013, 0.029, 0.031, W(**{F: 0.82, H: 0.18})),
+            ], "robe", n=12, cap0=False, cap1=False)
+            P.loft([(x2, 0.892, 0.010, 0.037, 0.039, W(**{F: 1})),
+                    (x2, 0.824, 0.013, 0.032, 0.034, W(**{F: 0.80, H: 0.20}))], "robe2", n=12, cap0=False, cap1=False)
+            P.loft([(x2, 0.895, 0.010, 0.039, 0.041, W(**{F: 1})),
+                    (x2, 0.882, 0.010, 0.039, 0.041, W(**{F: 1}))], "gold", n=12, cap0=False, cap1=False)
+
+
+def _add_draped_panel(P, ang0, ang1, rows, mat_body, mat_trim, wfn, cols=9, fold_amp=0.012, fold_freq=3.0, trim_band=True):
+    """构建一片带真实垂直波浪布褶、弧角下摆与滚边装饰的立体分层开叉衣摆（彻底消灭圆锥纸扎桶！）。"""
+    grid = []
+    for ri, (y, rx, rz, z_off, w) in enumerate(rows):
+        t_row = ri / max(1, len(rows) - 1)
+        row = []
+        for ci in range(cols):
+            u = ci / (cols - 1)
+            a = ang0 + (ang1 - ang0) * u
+            edge_curve = math.sin(u * math.pi)
+            fold = fold_amp * (0.25 + 0.75 * t_row) * math.sin(u * math.pi * fold_freq) * edge_curve
+            y_cur = y + (0.042 * (1.0 - edge_curve) if ri == len(rows) - 1 else 0.0)
+            r_x = rx + fold
+            r_z = rz + fold
+            co = Vector((math.cos(a) * r_x, y_cur, math.sin(a) * r_z + z_off))
+            v = P.bm.verts.new(co)
+            P.weight(v, wfn(co, w) if wfn else w)
+            row.append(v)
+        grid.append(row)
+    for ri in range(len(grid) - 1):
+        is_hem = trim_band and (ri == len(grid) - 2)
+        mi = MI[mat_trim if is_hem else mat_body]
+        for ci in range(cols - 1):
+            is_side_trim = trim_band and (ci == 0 or ci == cols - 2)
+            f = P.bm.faces.new((grid[ri][ci], grid[ri + 1][ci], grid[ri + 1][ci + 1], grid[ri][ci + 1]))
+            f.material_index = MI[mat_trim] if (is_hem or is_side_trim) else mi
+            f.smooth = True
+
+
+def _panel_wfn_single(side_bone):
+    """单侧分片衣摆专属权重：整片只跟 Hips 与同侧大腿骨（绝不跨腿撕扯成大三角蜘蛛网！）。"""
+    def wfn(co, w):
+        hips = w.get("Hips", 0.5)
+        leg = 1.0 - hips
+        if side_bone is None or leg <= 1e-4:
+            return W(Hips=1.0)
+        return W(**{"Hips": hips, side_bone: leg})
+    return wfn
 
 
 def build_skirt(P, long):
-    wfn = skirt_wfn_factory(True)
+    """五片立体开叉起伏仙侠衣摆（前压襟 + 左右对开燕尾后摆 + 左右侧摆）：奔跑大跨步绝零拉丝蜘蛛网、潇洒翻飞！"""
+    # 前压襟居中，仅柔和随 Hips + 双腿均分微动（不向两边扯裂！）
+    wfn_front = lambda co, w: W(Hips=max(0.65, w.get("Hips", 0.7)), ThighL=(1 - max(0.65, w.get("Hips", 0.7))) * 0.5, ThighR=(1 - max(0.65, w.get("Hips", 0.7))) * 0.5)
+    wfn_L = _panel_wfn_single("ThighL")
+    wfn_R = _panel_wfn_single("ThighR")
     if long:
-        rings = [(0, 1.000, 0.0, 0.126, 0.094, W(Hips=1.0)),
-                 (0, 0.870, 0.0, 0.158, 0.124, W(Hips=0.85, ThighR=0.15)),
-                 (0, 0.640, 0.004, 0.184, 0.150, W(Hips=0.45, ThighR=0.55)),
-                 (0, 0.400, 0.008, 0.204, 0.166, W(Hips=0.28, ThighR=0.72)),
-                 (0, 0.190, 0.010, 0.216, 0.176, W(Hips=0.22, ThighR=0.78))]
-        hem = [(0, 0.205, 0.010, 0.219, 0.179, W(Hips=0.22, ThighR=0.78)),
-               (0, 0.165, 0.010, 0.222, 0.182, W(Hips=0.22, ThighR=0.78))]
+        # 1) 前压襟片（面朝 +Z，优雅窄前襟）
+        front_rows = [
+            (0.985, 0.118, 0.090, 0.002, W(Hips=1.0)),
+            (0.840, 0.142, 0.116, 0.010, W(Hips=0.88)),
+            (0.620, 0.162, 0.136, 0.020, W(Hips=0.76)),
+            (0.400, 0.175, 0.148, 0.026, W(Hips=0.70)),
+            (0.250, 0.184, 0.155, 0.030, W(Hips=0.66)),
+            (0.205, 0.188, 0.158, 0.032, W(Hips=0.65)),
+        ]
+        _add_draped_panel(P, math.radians(60), math.radians(120), front_rows, "robe", "robe2", wfn_front, cols=7, fold_amp=0.009, fold_freq=3.0)
+        # 2) 后幅中开燕尾双摆（左后片仅随 ThighL，右后片仅随 ThighR，奔跑时左右后摆自然分叉飘扬、零拉丝！）
+        back_rows = [
+            (0.985, 0.120, 0.092, -0.004, W(Hips=1.0)),
+            (0.830, 0.148, 0.122, -0.012, W(Hips=0.78)),
+            (0.600, 0.174, 0.150, -0.024, W(Hips=0.50)),
+            (0.370, 0.194, 0.172, -0.036, W(Hips=0.35)),
+            (0.215, 0.206, 0.184, -0.044, W(Hips=0.28)),
+            (0.168, 0.210, 0.188, -0.048, W(Hips=0.25)),
+        ]
+        _add_draped_panel(P, math.radians(212), math.radians(268), back_rows, "robe", "robe2", wfn_L, cols=6, fold_amp=0.012, fold_freq=3.0)
+        _add_draped_panel(P, math.radians(272), math.radians(328), back_rows, "robe", "robe2", wfn_R, cols=6, fold_amp=0.012, fold_freq=3.0)
+        # 3) 左右双侧开叉护摆（各跟同侧大腿）
+        side_rows = [
+            (0.985, 0.122, 0.094, 0.0, W(Hips=1.0)),
+            (0.840, 0.146, 0.116, 0.0, W(Hips=0.75)),
+            (0.620, 0.170, 0.136, 0.0, W(Hips=0.45)),
+            (0.420, 0.186, 0.148, 0.0, W(Hips=0.32)),
+            (0.300, 0.194, 0.154, 0.0, W(Hips=0.26)),
+            (0.260, 0.198, 0.158, 0.0, W(Hips=0.24)),
+        ]
+        _add_draped_panel(P, math.radians(-36), math.radians(48), side_rows, "robe", "robe2", wfn_R, cols=6, fold_amp=0.009, fold_freq=2.0)
+        _add_draped_panel(P, math.radians(132), math.radians(216), side_rows, "robe", "robe2", wfn_L, cols=6, fold_amp=0.009, fold_freq=2.0)
     else:
-        rings = [(0, 1.000, 0.0, 0.126, 0.094, W(Hips=1.0)),
-                 (0, 0.860, 0.0, 0.156, 0.122, W(Hips=0.85, ThighR=0.15)),
-                 (0, 0.680, 0.004, 0.178, 0.144, W(Hips=0.45, ThighR=0.55)),
-                 (0, 0.540, 0.006, 0.188, 0.152, W(Hips=0.35, ThighR=0.65))]
-        hem = [(0, 0.555, 0.006, 0.191, 0.155, W(Hips=0.35, ThighR=0.65)),
-               (0, 0.525, 0.006, 0.193, 0.157, W(Hips=0.35, ThighR=0.65))]
-    P.loft(rings, "robe", n=16, cap0=False, cap1=False, wfn=wfn, phase=math.pi / 16)
-    P.loft(hem, "robe2", n=16, cap0=False, cap1=False, wfn=wfn, phase=math.pi / 16)
-    # 前襟中缝金线
-    P.box((0.0, 0.78 if long else 0.80, 0.150 if long else 0.135), (0.012, 0.36 if long else 0.26, 0.006), "robe2", W(Hips=0.6, ThighR=0.2, ThighL=0.2), rot=(-0.10, 0, 0))
+        f_mid = [
+            (0.985, 0.118, 0.090, 0.002, W(Hips=1.0)),
+            (0.840, 0.140, 0.114, 0.008, W(Hips=0.86)),
+            (0.675, 0.160, 0.132, 0.014, W(Hips=0.74)),
+            (0.575, 0.168, 0.138, 0.016, W(Hips=0.70)),
+            (0.535, 0.172, 0.142, 0.018, W(Hips=0.68)),
+        ]
+        _add_draped_panel(P, math.radians(56), math.radians(124), f_mid, "robe", "robe2", wfn_front, cols=6, fold_amp=0.008, fold_freq=2.0)
+        b_mid = [
+            (0.985, 0.120, 0.092, -0.004, W(Hips=1.0)),
+            (0.835, 0.146, 0.120, -0.010, W(Hips=0.78)),
+            (0.660, 0.168, 0.142, -0.018, W(Hips=0.52)),
+            (0.555, 0.178, 0.150, -0.022, W(Hips=0.40)),
+            (0.515, 0.182, 0.154, -0.024, W(Hips=0.35)),
+        ]
+        _add_draped_panel(P, math.radians(214), math.radians(268), b_mid, "robe", "robe2", wfn_L, cols=5, fold_amp=0.009, fold_freq=2.0)
+        _add_draped_panel(P, math.radians(272), math.radians(326), b_mid, "robe", "robe2", wfn_R, cols=5, fold_amp=0.009, fold_freq=2.0)
+        s_mid = [
+            (0.985, 0.122, 0.094, 0.0, W(Hips=1.0)),
+            (0.845, 0.144, 0.116, 0.0, W(Hips=0.76)),
+            (0.685, 0.166, 0.134, 0.0, W(Hips=0.48)),
+            (0.590, 0.174, 0.140, 0.0, W(Hips=0.38)),
+            (0.555, 0.178, 0.144, 0.0, W(Hips=0.34)),
+        ]
+        _add_draped_panel(P, math.radians(-36), math.radians(46), s_mid, "robe", "robe2", wfn_R, cols=5, fold_amp=0.007, fold_freq=2.0)
+        _add_draped_panel(P, math.radians(134), math.radians(216), s_mid, "robe", "robe2", wfn_L, cols=5, fold_amp=0.007, fold_freq=2.0)
 
 
 def build_a(name, long, wide, armor=False):
@@ -583,48 +786,97 @@ def build_cape():
     return P
 
 
-# ---------------------------------------------------------------- 裤槽 legs：束脚长裤
+# ---------------------------------------------------------------- 裤槽 legs：v2.1 修身束脚仙侠长裤（绝不穿出腰袍两侧）
 def build_legs(name="P_legs_l_cloth"):
     P = Part(name)
     for s, sx in (("L", -1), ("R", 1)):
         T, S, Fo = "Thigh" + s, "Shin" + s, "Foot" + s
         x = sx * LEG_X
-        P.loft([(x * 0.85, 0.900, 0.0, 0.082, 0.080, W(Hips=0.8, **{T: 0.2})),
-                (x, 0.820, 0.0, 0.074, 0.074, W(Hips=0.3, **{T: 0.7})),
-                (x, 0.680, 0.002, 0.066, 0.068, W(**{T: 1})),
-                (x, KNEE_Y, 0.006, 0.052, 0.054, W(**{T: 0.5, S: 0.5})),
-                (x, 0.330, 0.002, 0.050, 0.052, W(**{S: 1})),
-                (x, 0.170, -0.008, 0.040, 0.042, W(**{S: 1}))], "pants", n=10, cap0=False, cap1=True)
-    # 大腿上段与裆部单独材质 pants_hi：穿长袍时运行时隐藏，彻底杜绝迈腿时裤腿顶穿袍面
+        P.loft([(x * 0.72, 0.895, 0.0, 0.066, 0.066, W(Hips=0.8, **{T: 0.2})),
+                (x * 0.92, 0.810, 0.0, 0.062, 0.064, W(Hips=0.3, **{T: 0.7})),
+                (x, 0.680, 0.002, 0.058, 0.060, W(**{T: 1})),
+                (x, KNEE_Y, 0.006, 0.048, 0.050, W(**{T: 0.5, S: 0.5})),
+                (x, 0.330, 0.002, 0.046, 0.048, W(**{S: 1})),
+                (x, 0.170, -0.008, 0.038, 0.040, W(**{S: 1}))], "pants", n=12, cap0=False, cap1=True)
+    # 仅隐藏髋顶/骨盆（y>0.78），保留完整大腿：五片开叉仙侠长袍大步奔跑时腿部完整连贯绝不显断截！
     for f in P.bm.faces:
-        if f.material_index == MI["pants"] and f.calc_center_median().y > 0.50:
+        if f.material_index == MI["pants"] and f.calc_center_median().y > 0.78:
             f.material_index = MI["pants_hi"]
-    P.ellipsoid((0, 0.86, 0.0), (0.100, 0.060, 0.075), "pants_hi", W(Hips=1), seg=10, rings=5)
+    P.ellipsoid((0, 0.86, 0.0), (0.090, 0.056, 0.068), "pants_hi", W(Hips=1), seg=10, rings=5)
     return P
 
 
-# ---------------------------------------------------------------- 鞋槽 feet：青云布靴
+# ---------------------------------------------------------------- 鞋槽 feet：v2.1 精致国风贴合薄底翘头剑靴（告别白色大平板鞋底！）
 def build_feet(name="P_feet_f_cloth"):
     P = Part(name)
     for s, sx in (("L", -1), ("R", 1)):
         S, Fo, To = "Shin" + s, "Foot" + s, "Toe" + s
-        x = sx * (LEG_X + 0.006)
-        P.loft([(x, 0.215, -0.010, 0.046, 0.048, W(**{S: 1})),
-                (x, 0.120, -0.012, 0.044, 0.046, W(**{S: 0.7, Fo: 0.3})),
-                (x, 0.070, -0.010, 0.046, 0.050, W(**{Fo: 1}))], "boots", n=10, cap0=False, cap1=False)
-        P.loft([(x, 0.218, -0.010, 0.050, 0.052, W(**{S: 1})),
-                (x, 0.196, -0.010, 0.050, 0.052, W(**{S: 1}))], "trim", n=10, cap0=False, cap1=False)
-        P.loft([(x, 0.050, -0.050, 0.040, 0.042, W(**{Fo: 1})),
-                (x, 0.048, 0.010, 0.046, 0.042, W(**{Fo: 1})),
-                (x, 0.040, 0.085, 0.044, 0.036, W(**{Fo: 0.5, To: 0.5})),
-                (x, 0.030, 0.150, 0.034, 0.026, W(**{To: 1}))], "boots", n=10, axis="z", cap0=True, cap1=True,
-               phase=math.pi / 10)
-        P.box((x, 0.008, 0.045), (0.088, 0.016, 0.22), "sole", W(**{Fo: 0.6, To: 0.4}))
+        x = sx * (LEG_X + 0.004)
+        P.loft([(x, 0.220, -0.010, 0.044, 0.046, W(**{S: 1})),
+                (x, 0.120, -0.012, 0.042, 0.044, W(**{S: 0.7, Fo: 0.3})),
+                (x, 0.065, -0.010, 0.043, 0.046, W(**{Fo: 1}))], "boots", n=12, cap0=False, cap1=False)
+        P.loft([(x, 0.224, -0.010, 0.048, 0.050, W(**{S: 1})),
+                (x, 0.198, -0.010, 0.048, 0.050, W(**{S: 1}))], "trim", n=12, cap0=False, cap1=False)
+        # 流线型修仙剑靴鞋面（微翘云头）
+        P.loft([(x, 0.046, -0.048, 0.038, 0.038, W(**{Fo: 1})),
+                (x, 0.044, 0.012, 0.042, 0.038, W(**{Fo: 1})),
+                (x, 0.038, 0.088, 0.039, 0.031, W(**{Fo: 0.5, To: 0.5})),
+                (x, 0.036, 0.148, 0.026, 0.020, W(**{To: 1}))], "boots", n=12, axis="z", cap0=True, cap1=True,
+               phase=math.pi / 12)
+        # 紧贴鞋掌轮廓的微弧薄千层底（绝不向四周突兀伸出）
+        P.loft([(x, 0.010, -0.042, 0.035, 0.010, W(**{Fo: 1})),
+                (x, 0.010, 0.015, 0.039, 0.010, W(**{Fo: 0.8, To: 0.2})),
+                (x, 0.010, 0.090, 0.036, 0.010, W(**{Fo: 0.4, To: 0.6})),
+                (x, 0.013, 0.142, 0.024, 0.009, W(**{To: 1}))], "sole", n=10, axis="z", cap0=True, cap1=True)
     return P
 
 
-# ---------------------------------------------------------------- 组装导出
-parts = [build_body(), build_hair_bun(), build_head_cloth(),
+# ---------------------------------------------------------------- 组装导出（v2.1：核心素体/脸型/核心发型全部改用开源专业 VRM 人类雕刻底模！）
+# 预注册五官专用固定色眼线材质
+_ = MI["fix_181316"]
+
+vrm_objs = []
+# 1) P_body_base：开源专业人类雕刻 VRM 瓜子动漫脸 + 球面法线防脏影 + 零废边火影剑眉星瞳 + 微握五指双手
+body_vrm_obj, _body_meta = vrmlib.build_vrm_body_and_face(arm_obj, BONE_NAMES, MATERIALS, MI, "HairSample_Male.glb")
+vrm_objs.append(body_vrm_obj)
+
+# 2) 主角默认发型 P_hair_bun：开源专业人类雕刻少年碎发刘海 + 立体古风高束发髻/鎏金冠/白玉簪/脑后飘逸马尾
+vrm_objs.append(vrmlib.build_vrm_hair_part(
+    "P_hair_bun", "HairSample_Male.glb", arm_obj, BONE_NAMES, MATERIALS,
+    keep_slots={0}, decimate_ratio=0.34, add_topknot=True, add_back_strands=True
+))
+
+# 3) 核心道侣/女修/仙侠 NPC 高颜值专业分层发型（覆盖 rig3d_npc_parts.py 中的锥体假发）
+VRM_HAIR_OVERRIDES = {
+    "P_hair_long": lambda: vrmlib.build_vrm_hair_part(
+        "P_hair_long", "AvatarSample_B.glb", arm_obj, BONE_NAMES, MATERIALS,
+        keep_slots={0, 1}, decimate_ratio=0.26, strip_mode="strip_side_bows", scale_adjust=1.03, z_offset=-0.004
+    ),
+    "P_hair_saintess": lambda: vrmlib.build_vrm_hair_part(
+        "P_hair_saintess", "AvatarSample_B.glb", arm_obj, BONE_NAMES, MATERIALS,
+        keep_slots={0, 1}, decimate_ratio=0.24, strip_mode="strip_side_bows", add_hairpins=True, scale_adjust=1.03, z_offset=-0.004
+    ),
+    "P_hair_pony": lambda: vrmlib.build_vrm_hair_part(
+        "P_hair_pony", "HairSample_Female.glb", arm_obj, BONE_NAMES, MATERIALS,
+        keep_slots={0}, decimate_ratio=0.25, strip_mode="strip_catears", add_ponytail=True, scale_adjust=1.01
+    ),
+    "P_hair_loose": lambda: vrmlib.build_vrm_hair_part(
+        "P_hair_loose", "AvatarSample_A.glb", arm_obj, BONE_NAMES, MATERIALS,
+        keep_slots={0, 1, 2, 3}, decimate_ratio=0.30, scale_adjust=1.03, z_offset=-0.003
+    ),
+    "P_hair_topknot": lambda: vrmlib.build_vrm_hair_part(
+        "P_hair_topknot", "HairSample_Male.glb", arm_obj, BONE_NAMES, MATERIALS,
+        keep_slots={0}, decimate_ratio=0.30, add_topknot=True, add_crown="crown"
+    ),
+    "P_hair_crown": lambda: vrmlib.build_vrm_hair_part(
+        "P_hair_crown", "HairSample_Male.glb", arm_obj, BONE_NAMES, MATERIALS,
+        keep_slots={0}, decimate_ratio=0.28, add_crown="tall"
+    ),
+}
+for _hname, _hfn in VRM_HAIR_OVERRIDES.items():
+    vrm_objs.append(_hfn())
+
+parts = [build_head_cloth(),
          build_a("P_a_long_wide", True, True), build_a("P_a_mid_narrow", False, False),
          build_a("P_a_long_armor", True, False, armor=True), build_a("P_a_mid_armor", False, False, armor=True),
          build_cape(), build_legs(), build_feet()]
@@ -633,8 +885,13 @@ exec(compile(open(objs_src, encoding="utf-8").read(), objs_src, "exec"), globals
 parts += [fn() for fn in ARMOR_PARTS]
 npc_src = os.path.join(os.path.dirname(os.path.abspath(__file__)), "rig3d_npc_parts.py")
 exec(compile(open(npc_src, encoding="utf-8").read(), npc_src, "exec"), globals())
-parts += [fn() for fn in NPC_PARTS]
-objs = [p.finalize(arm_obj) for p in parts]
+for fn in NPC_PARTS:
+    p = fn()
+    if p.name in VRM_HAIR_OVERRIDES:
+        p.bm.free()
+        continue
+    parts.append(p)
+objs = vrm_objs + [p.finalize(arm_obj) for p in parts]
 tri_total = {}
 for o in objs:
     me = o.data
@@ -839,9 +1096,9 @@ def preview(clip_name, frame, out_png, show=None, yaw=0.3):
     cam.rotation_euler = direction.to_track_quat("-Z", "Y").to_euler()
     scene.render.engine = "BLENDER_WORKBENCH"
     scene.display.shading.light = "STUDIO"
-    scene.display.shading.color_type = "MATERIAL"
+    scene.display.shading.color_type = "TEXTURE"
     scene.display.shading.show_object_outline = True
-    scene.render.resolution_x, scene.render.resolution_y = 420, 520
+    scene.render.resolution_x, scene.render.resolution_y = 640, 800
     scene.render.filepath = out_png
     bpy.ops.render.render(write_still=True)
 
@@ -856,8 +1113,9 @@ for o in bpy.context.scene.objects:
     o.select_set(o.type in ("ARMATURE", "MESH"))
 
 kwargs = dict(filepath=OUT, export_format="GLB", use_selection=True, export_yup=True, export_apply=False,
-              export_animations=True, export_skins=True, export_morph=False, export_texcoords=False,
-              export_normals=True, export_tangents=False, export_materials="EXPORT", export_cameras=False,
+              export_animations=True, export_skins=True, export_morph=False, export_texcoords=True,
+              export_normals=True, export_tangents=False, export_materials="EXPORT", export_image_format="WEBP",
+              export_image_quality=82, export_cameras=False,
               export_lights=False, export_animation_mode="NLA_TRACKS", export_force_sampling=True,
               export_frame_step=1, export_optimize_animation_size=True, export_anim_single_armature=True,
               export_def_bones=False, export_rest_position_armature=True, export_vertex_color="NONE")
@@ -878,13 +1136,29 @@ print("[rig3d] 已导出:", OUT, os.path.getsize(OUT), "bytes")
 if PREVIEW_DIR:
     os.makedirs(PREVIEW_DIR, exist_ok=True)
     base = ["P_body_base", "P_hair_bun", "P_head_h_cloth", "P_a_long_wide", "P_legs_l_cloth", "P_feet_f_cloth"]
-    preview("Idle", 0, os.path.join(PREVIEW_DIR, "idle_front.png"), base, yaw=0.3)
-    preview("Idle", 0, os.path.join(PREVIEW_DIR, "idle_back.png"), base, yaw=0.3 + math.pi)
-    preview("Walk", 15, os.path.join(PREVIEW_DIR, "walk15.png"), base, yaw=1.2)
-    preview("Run", 10, os.path.join(PREVIEW_DIR, "run10.png"), base, yaw=1.4)
-    preview("Meditate", 0, os.path.join(PREVIEW_DIR, "meditate.png"), base, yaw=0.5)
-    preview("Idle", 0, os.path.join(PREVIEW_DIR, "armor_mid.png"),
-            ["P_body_base", "P_hair_bun", "P_a_mid_armor", "P_legs_l_cloth", "P_feet_f_cloth", "P_cape_default"], yaw=0.6)
+    preview("Idle", 0, os.path.join(PREVIEW_DIR, "idle_front.png"), base, yaw=0.25)
+    preview("Idle", 0, os.path.join(PREVIEW_DIR, "idle_back.png"), base, yaw=0.25 + math.pi)
+    preview("Run", 10, os.path.join(PREVIEW_DIR, "run10.png"), base, yaw=1.35)
+    # 主角齐天锁子黄金甲全身 + 道侣云裳长发造型预览
+    preview("Idle", 0, os.path.join(PREVIEW_DIR, "dasheng_front.png"),
+            ["P_body_base", "P_hair_bun", "P_head_dasheng", "P_a_dasheng", "P_legs_dasheng", "P_feet_dasheng", "P_cape_default"], yaw=0.35)
+    preview("Idle", 0, os.path.join(PREVIEW_DIR, "ycs_front.png"),
+            ["P_body_base", "P_hair_long", "P_a_long_wide", "P_legs_l_cloth", "P_feet_f_cloth"], yaw=0.25)
+    # 脸部超近景特写盲审（检验五官神采、剑眉星瞳、球面平滑法线无黑三角）
+    cam = bpy.data.objects.get("PrevCam")
+    if cam:
+        cam.data.ortho_scale = 0.48
+        tgt = V3(0, 1.48, 0.02)
+        cam.location = V3(0.08, 1.50, 1.8)
+        cam.rotation_euler = (tgt - cam.location).to_track_quat("-Z", "Y").to_euler()
+        for o in objs:
+            o.hide_render = o.name not in ("P_body_base", "P_hair_bun", "P_head_h_cloth", "P_a_long_wide")
+        for t in arm_obj.animation_data.nla_tracks:
+            t.mute = t.name != "Idle"
+        scene.frame_set(0)
+        scene.render.resolution_x, scene.render.resolution_y = 640, 640
+        scene.render.filepath = os.path.join(PREVIEW_DIR, "face_closeup.png")
+        bpy.ops.render.render(write_still=True)
 
 # ---------------------------------------------------------------- 四足妖兽母骨架（独立 GLB）
 beast_src = os.path.join(os.path.dirname(os.path.abspath(__file__)), "rig3d_beast_parts.py")
