@@ -20,6 +20,7 @@ export async function rig3d({ j, P, G, EQ, start, wear, ok }) {
     }
     return Math.max(...out) - Math.min(...out);
   };
+  sample({ speed: 0 }, 60, 0); // 先让上一组遗留的步速平滑与动画权重完全回落
   ok(sample({ speed: 0 }, 60, 0) < 0.15, "待机腿骨稳定");
   ok(sample({ speed: 1 }, 90, 5.3) > 0.6, "奔跑大腿大步迈动");
   ok(sample({ speed: 0.3 }, 90, 1.5) > 0.3, "行走大腿迈动");
@@ -53,8 +54,9 @@ export async function rig3d({ j, P, G, EQ, start, wear, ok }) {
   // 妖兽骨架
   const f = G.spawnFoe(-1, ["wolf", 0, 6]);
   ok(f.a.rig && f.a.rig.ready && f.a.rig.beast && Object.keys(f.a.rig.bones).length === 16, "青狼 16 骨四足骨架");
-  const hip = []; for (let i = 0; i < 60; i++) { j.actors.animateWolf(f.a, 1 / 60, { speed: 1 }); hip.push(f.a.rig.bones.HipFL.quaternion.x); }
-  ok(Math.max(...hip) - Math.min(...hip) > 0.1, "妖兽对角小跑腿骨摆动");
+  j.actors.animateWolf(f.a, 1 / 60, { speed: 0 }); const q0 = f.a.rig.bones.HipFL.quaternion.clone(), hip = [];
+  for (let i = 0; i < 60; i++) { j.actors.animateWolf(f.a, 1 / 60, { speed: 1 }); hip.push(f.a.rig.bones.HipFL.quaternion.angleTo(q0)); }
+  ok(Math.max(...hip) > 0.3, "妖兽对角小跑腿骨摆动 " + Math.max(...hip).toFixed(2));
   G.removeFoe(f);
   // 核心 NPC
   const npc = j.npcs.find((n) => n.a.rig && n.a.rig.ready);
@@ -65,7 +67,8 @@ export async function rig3d({ j, P, G, EQ, start, wear, ok }) {
   // GPU 资源零泄漏：反复换装重建 6 次
   const info = j.gfx.renderer.info.memory;
   const snap = () => { j.gfx.render(); return [info.geometries, info.textures]; };
-  wear("a_cloth"); const a0 = snap();
+  // 模板几何由 GLB 共享常驻：先各穿一次完成首次上传，再测循环重建是否增长
+  wear("a_qingming_coat"); snap(); wear("a_cloth"); const a0 = snap();
   for (let i = 0; i < 6; i++) { wear(i % 2 ? "a_cloth" : "a_qingming_coat"); snap(); }
   wear("a_cloth"); const a1 = snap();
   ok(a1[0] <= a0[0] && a1[1] <= a0[1], "反复换装零 GPU 泄漏 " + a0 + "→" + a1);

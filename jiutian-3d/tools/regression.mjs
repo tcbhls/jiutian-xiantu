@@ -25,11 +25,12 @@ import { linkWindows, movement, artsCombat, gates4 } from "./regression-movement
 import { gear4 } from "./regression-gear4.mjs";
 import { silhouettes, combos, comboHits } from "./regression-combos.mjs";
 import { sets } from "./regression-sets.mjs";
+import { rig3d } from "./regression-rig3d.mjs";
 import { withGame } from "./browser-harness.mjs";
 
 async function main() {
   return withGame(async ({evalJS,errors,mobile,cdp})=>{
-    const suites = [foundation, linkWindows, movement, artsCombat, gates4, cities, comboHits, combos, silhouettes, spirits, seaStory, alternate, seaArts, combatAI, stability, gear4, story4, dust, bond, abode, bounty, events, encounterDates, minimap, music, slots, gear5, foes5, story5, war, fuzz, follow, upgrades, gm, ziwei, ziweiStats, cutin, updater, sets, layout];
+    const suites = [foundation, linkWindows, movement, artsCombat, gates4, cities, comboHits, combos, silhouettes, spirits, seaStory, alternate, seaArts, combatAI, stability, gear4, story4, dust, bond, abode, bounty, events, encounterDates, minimap, music, slots, gear5, foes5, story5, war, fuzz, follow, upgrades, gm, ziwei, ziweiStats, cutin, updater, sets, rig3d, layout];
     const run = suite => evalJS("(" + runner + ")(" + suite + ")");
     const selected = process.argv.find(s => s.startsWith("--suite="))?.slice(8).split(",");
     if (selected?.some(name => !suites.some(f => f.name === name))) throw Error("未找到指定回归组：" + selected);
