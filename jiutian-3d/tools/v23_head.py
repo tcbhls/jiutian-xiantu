@@ -4,7 +4,7 @@ from v23_surface import Part, blend, smooth, pair, spline, clamp
 from v23_colors import uv
 
 
-def base(detail=1., face='face', ears=True):
+def base(detail=1., face='face', ears=True, qingyun=False):
     p = Part('face' if face=='face' else 'face_npc',detail)
     # 柔和平颊至尖颏的过渡，眼高处加宽正面平区；微翘鼻只有几毫米起伏。
     rows = [
@@ -12,15 +12,34 @@ def base(detail=1., face='face', ears=True):
         (.753,.269,.269,0,.039),(.810,.292,.289,0,.027),(.888,.305,.302,0,.015),
         (.990,.308,.308,0,.006),(1.079,.305,.299,0,0),(1.15,.275,.274,0,-.006),
         (1.205,.235,.22,0,-.016),(1.255,.156,.14,0,-.017),(1.273,.064,.058,0,-.021)]
+    if qingyun:
+        # 冠顶—靴底 393px 标尺：鼻尖在 44%，颈线在 55%，面中段近乎垂直。
+        rows=[(.660,.052,.056,0,.144),(.666,.106,.119,0,.132),
+              (.682,.166,.182,0,.108),(.711,.227,.222,0,.083),
+              (.756,.265,.256,0,.062),(.815,.287,.279,0,.048),
+              (.881,.296,.287,0,.039),(.978,.300,.302,0,.032),
+              (1.067,.300,.3,0,.026),(1.146,.270,.265,0,.009),
+              (1.205,.222,.212,0,-.004),(1.255,.156,.14,0,-.017),(1.273,.064,.058,0,-.021)]
     def nose(x,y,z,a,j):
         if z>0:
-            z+=.023*exp(-(x/.044)**2-((y-.81)/.035)**2)
+            z+=.023*exp(-(x/.044)**2-((y-(.79 if qingyun else .81))/.035)**2)
             z-=.021*smooth((abs(x)-.085)/.16)*smooth((z-.1)/.1)
         else:
             z*=1-.24*smooth((.924-y)/.175)
         return (x,y,z)
-    p.loft(spline(rows,2), 'face', 'Head', n=56 if face=='blind' else 48, power=.86,
-           paint=lambda u,v,x,y,z:uv('face',x,min(1.184,y)), warp=nose)
+    def features(u,v,x,y,z):
+        if qingyun:
+            # 单片面部 UV：不重绘共用图集，眼距、眼线、嘴部和眉心分别注册。
+            d=abs(x)
+            # 保住两瞳中心；颧骨向耳根卷曲的区域加快 U 增长，斜视不拖长腮红。
+            x*=.93+(.093*(d-.155)/max(.055,d))*smooth((d-.063)/.047)
+            x*=1+.15*smooth((d-.197)/.071)*smooth((.835-y)/.050)
+            y+=.027+.012*smooth((y-.749)/.07)-.012*smooth((y-.922)/.078)
+            y+=(y-.965)*.18*smooth((y-.923)/.033)
+            y+=.007*smooth((.17-d)/.09)*smooth((y-.93)/.024)
+        return uv('face',x,min(1.184,y))
+    p.loft(spline(rows,2), 'face', 'Head', n=56 if face=='blind' or qingyun else 48, power=.86,
+           paint=features, warp=nose)
     if face!='face':
         from v23_expression import layout
         col,row=layout(face)
@@ -38,7 +57,11 @@ def base(detail=1., face='face', ears=True):
                                   v*(1-t)+(row+.12-.18*(y-1.08))*256*t)
         p.role='face'
     for s,side in pair:
-        if ears:
+        if qingyun:
+            p.oval((s*.320,.875,-.047),(.054,.071,.067),'skin','Head',20,12,.80)
+            p.oval((s*.352,.88,-.018),(.024,.042,.039),'ear','Head',16,10)
+            p.oval((s*.354,.852,-.010),(.023,.021,.032),'skin','Head',14,8)
+        elif ears:
             p.oval((s*.326,.862,.035),(.057,.078,.058),'sea' if face=='tide' else 'skin','Head',16,10)
             p.oval((s*.355,.865,.066),(.028,.041,.028),'teal' if face=='tide' else 'ear','Head',14,8)
             p.oval((s*.353,.847,.072),(.026,.021,.024),'sea' if face=='tide' else 'skin','Head',12,7)
@@ -48,11 +71,11 @@ def base(detail=1., face='face', ears=True):
     return p
 
 
-def hair(detail=1., color='hair', accent='lock', covered=False):
+def hair(detail=1., color='hair', accent='lock', covered=False, qingyun=False):
     p = Part('hair',detail)
     # 极角曲面：前缘宽且连续，太阳穴处才下降。后脑一直包到颈线，不用任何投影补洞。
     rings=[]
-    n=max(32,round(64*detail/4)*4)
+    n=96 if qingyun else max(32,round(64*detail/4)*4)
     for row in [-2,-1]+[i/14 for i in range(15)]:
         ring=[]
         for i in range(n):
@@ -60,6 +83,10 @@ def hair(detail=1., color='hair', accent='lock', covered=False):
             t=abs(a)
             edge=1.121-.027*exp(-(a/.22)**2)-.018*smooth((t-.52)/.26)
             edge-=.155*smooth((t-.75)/.48)+.218*smooth((t-1.21)/.57)+.041*smooth((t-1.78)/.62)
+            if qingyun:
+                edge=1.085-.034*exp(-(t/.208)**2)-.009*smooth((t-.51)/.23)
+                edge-=.093*smooth((t-.840)/.146)+.053*smooth((t-1.24)/.132)
+                edge-=.201*smooth((t-1.64)/.38)+.062*smooth((t-2.00)/.50)
             phi=acos((edge-.994)/.342)*(1.-.971*max(row,0))
             r=sin(phi)
             d=1.+(.012*cos(a*12)+.007*cos(a*18))*r
@@ -69,6 +96,20 @@ def hair(detail=1., color='hair', accent='lock', covered=False):
             y=.994+.342*cos(phi)+(.022 if row==-2 else -.006 if row==-1 else 0)
             x=.345*sin(a)*r*d
             z=(.368 if cos(a)>0 else .344)*cos(a)*r*d-.027
+            if qingyun:
+                x*=.949+.063*exp(-((y-1.133)/.081)**2)
+                z=(.345 if cos(a)>0 else .302)*cos(a)*r*d-.006
+                if z>0:
+                    z+=.009*smooth((1.255-y)/.138)*smooth((z-.11)/.19)
+                    z+=.035*exp(-((y-1.192)/.064)**2)*smooth((z-.163)/.101)
+                else:
+                    z*=1-.355*smooth((.854-y)/.147)
+                y-=.008*smooth((y-1.235)/.091)
+                # 后脑收圆，不让颈后的发壳垂到衣领。
+                y+=.018*smooth((.854-y)/.16)*smooth((t-1.57)/.45)
+                # 收紧后颈接缝，背视时不让前颊的轮廓透出发壳。
+                x*=1+.092*smooth((.832-y)/.142)*smooth((t-1.72)/.32)
+                y-=.013*smooth((.822-y)/.14)*smooth((t-1.7)/.32)
             if covered:
                 inset=1-.023*smooth((y-1.)/.085)
                 x*=inset
@@ -77,6 +118,21 @@ def hair(detail=1., color='hair', accent='lock', covered=False):
             ring.append((x,y,z))
         rings.append(ring)
     p.rings(rings,color,'Head',lambda u,v,x,y,z:uv(color,u,clamp(.2+(y-.86)*1.25+.035*cos(24*pi*u))))
+    if qingyun:
+        p.sweep([(0,1.044,.332,.006,.004),(0,1.070,.326,.058,.013),
+                 (0,1.134,.304,.114,.032),(0,1.208,.258,.133,.030),
+                 (0,1.283,.17,.113,.018),(0,1.323,.061,.055,.008)],accent,'Head',18,4)
+        for s,_ in pair:
+            # 额角留直边，鬓片向耳朵前方收尖，在正视和侧视中保持同一个发际线。
+            p.sweep([(s*.287,.824,.051,.009,.012),(s*.297,.878,.059,.023,.037),
+                     (s*.297,.955,.071,.034,.053),(s*.272,1.024,.158,.052,.066),
+                     (s*.229,1.082,.206,.060,.061),(s*.177,1.169,.22,.058,.055),
+                     (s*.11,1.261,.172,.044,.044),(s*.04,1.326,.029,.014,.011)],
+                    color,'Head',16,4,axis=(.83*s,0,-.55))
+            p.sweep([(s*.229,1.072,.232,.006,.01),(s*.209,1.111,.246,.051,.029),
+                     (s*.156,1.175,.254,.055,.031),(s*.109,1.255,.189,.059,.021),
+                     (s*.082,1.316,.045,.02,.01)],accent,'Head',12,4)
+        return p
     if covered:
         for s,_ in pair:
             p.sweep([(s*.292,.861,.118,.006,.008),(s*.299,.949,.131,.031,.053),
@@ -121,8 +177,54 @@ def topknot(p, band='teal', lock='hair'):
             (1.334,.133,.127,0,-.117),(1.344,.123,.12,0,-.117)],band,'Head',24)
 
 
-def jade(detail=1.):
+def qingyun_jade(p):
+    # 侧视冠和簪均附在发髻，不再从前额上方悬出。玉座向后成弧扣住髻底。
+    p.oval((0,1.385,-.154),(.137,.092,.12),'hair','Head',32,16,.69,
+           paint=lambda u,v,x,y,z:uv('hair',u,clamp(.18+.41*v+.245*exp(-((v-.62)/.091)**2)+.06*cos(12*pi*u))))
+    p.loft([(1.268,.089,.082,0,-.139),(1.281,.111,.105,0,-.139),
+            (1.298,.131,.118,0,-.139),(1.313,.126,.113,0,-.139)],'teal','Head',32)
+    p.sweep([(-.263,1.339,-.148,.014),(-.122,1.331,-.148,.012),
+             (.143,1.331,-.148,.011),(.26,1.334,-.148,.005)],'ice','Head',14,4,(0,1,0))
+    p.oval((-.236,1.348,-.148),(.038,.041,.036),'teal','Head',16,10,.81)
+    p.oval((-.241,1.357,-.119),(.022,.021,.016),'ice','Head',12,8)
+    for s,_ in pair:
+        p.sweep([(0,1.335,-.012,.013),(s*.056,1.335,-.021,.018),
+                 (s*.105,1.335,-.06,.014),(s*.135,1.33,-.148,.011),
+                 (s*.113,1.314,-.207,.012),(s*.049,1.288,-.236,.018),
+                 (s*.003,1.285,-.241,.018)],'teal','Head',12,4,(0,1,0))
+        p.oval((s*.075,1.351,-.035),(.023,.024,.024),'ice','Head',14,10)
+        # 同一根丝带的两种自然垂势。先生成等拓扑截面，再在骨骼摆动之前插值。
+        def ribbon(spread):
+            tie=Part('crown',p.detail)
+            tips=([(s*.312,.575+s*.03,-.357+s*.05,.032,.017),
+                   (s*.340,.638+s*.018,-.366+s*.062,.037,.023),
+                   (s*.315,.717,-.335+s*.044,.035,.023),
+                   (s*.245,.812,-.339+s*.024,.034,.015),
+                   (s*.151,.941,-.323+s*.012,.031,.013)] if spread else
+                  [(s*.140,.544+s*.012,-.362+s*.052,.044,.017),
+                   (s*.147,.624,-.361+s*.062,.045,.023),
+                   (s*.135,.712,-.34+s*.046,.038,.023),
+                   (s*.097,.816,-.335+s*.026,.035,.015),
+                   (s*.075,.951,-.327+s*.012,.031,.013)])
+            tie.sweep(tips+[(s*.05,1.089,-.301,.032,.012),
+                            (s*.035,1.191,-.265,.029,.013),(s*.027,1.283,-.222,.024,.014)],
+                      'ribbon',silk_weight,14,4,axis=(1,.14*s,.92*s),
+                      paint=lambda u,v,*_:uv('ribbon',.5+.458*sin(2*pi*(u-.5)),.17+.76*v))
+            return tie
+        closed=ribbon(False)
+        closed.shapes['SilkSpread']=dict(enumerate(ribbon(True).verts))
+        p.extend(closed)
+    p.oval((0,1.364,-.024),(.054,.065,.031),'teal','Head',18,12)
+    p.oval((0,1.365,-.003),(.041,.048,.022),'ice','Head',18,12)
+    p.oval((0,1.359,.014),(.024,.031,.014),'teal','Head',14,10)
+    p.oval((-.006,1.367,.026),(.011,.015,.005),'pure','Head',10,8)
+    return p
+
+
+def jade(detail=1.,qingyun=False):
     p=Part('crown',detail)
+    if qingyun:
+        return qingyun_jade(p)
     topknot(p)
     tails(p)
     p.sweep([(-.261,1.338,-.077,.014),(-.12,1.332,-.058,.012),

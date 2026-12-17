@@ -39,7 +39,7 @@ def materials():
 
 def hero():
     outfit = dict(zip(['P_body_base','P_hair_bun','P_head_h_cloth','P_a_long_wide',
-                       'P_legs_l_cloth','P_feet_f_cloth'], [base(),hair(),jade(),*clothes()]))
+                       'P_legs_l_cloth','P_feet_f_cloth'], [base(qingyun=True),hair(qingyun=True),jade(qingyun=True),*clothes()]))
     whole = Part()
     for part in outfit.values():
         whole.extend(part)
@@ -73,7 +73,7 @@ def export(path,arm,parts,animated):
     path.parent.mkdir(parents=True,exist_ok=True)
     temp = path.with_suffix('.building.glb')
     bpy.ops.export_scene.gltf(filepath=str(temp),export_format='GLB',export_yup=True,
-        export_skins=True,export_morph=False,export_normals=True,export_extras=True,
+        export_skins=True,export_morph=animated,export_morph_normal=True,export_normals=True,export_extras=True,
         export_materials='EXPORT',export_image_format='AUTO',export_vertex_color='NONE',
         export_animations=animated,export_animation_mode='NLA_TRACKS',
         export_force_sampling=True,export_frame_step=1,export_optimize_animation_size=True,

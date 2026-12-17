@@ -44,6 +44,7 @@ class Part:
         self.role = role
         self.detail = detail
         self.verts, self.faces, self.weights, self.tex, self.roles = [], [], [], [], []
+        self.shapes = {}
 
     def extend(self, other):
         base = len(self.verts)
@@ -52,6 +53,8 @@ class Part:
         self.faces.extend(tuple(base+i for i in face) for face in other.faces)
         self.tex.extend(other.tex)
         self.roles.extend(other.roles)
+        for name,patch in other.shapes.items():
+            self.shapes.setdefault(name,{}).update({base+i:v for i,v in patch.items()})
         return self
 
     def rings(self, rings, color, bone, paint=None):
@@ -149,6 +152,12 @@ class Part:
         tex.uv.foreach_set('vector', [v for u,w in self.tex for v in (u/1024.,1-w/1024.)])
         ob = bpy.data.objects.new(name,me)
         bpy.context.scene.collection.objects.link(ob)
+        if self.shapes:
+            ob.shape_key_add(name='Basis')
+            for target,patch in self.shapes.items():
+                key=ob.shape_key_add(name=target,from_mix=False)
+                for i,value in patch.items():
+                    key.data[i].co=value
         buckets = defaultdict(list)
         for i,weights in enumerate(self.weights):
             if not weights or abs(sum(weights.values()) - 1)>.0001 or len(weights)>4:

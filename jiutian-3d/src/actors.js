@@ -2080,6 +2080,7 @@ function bindPart(node, owner) {
           proxy = new THREE.SkinnedMesh(node.geometry, pMat);
           proxy.bindMode = node.bindMode;
           proxy.bind(node.skeleton, node.bindMatrix);
+          if (node.morphTargetInfluences) proxy.morphTargetInfluences = node.morphTargetInfluences;
           proxy.boundingSphere = node.boundingSphere;
           proxy.frustumCulled = node.frustumCulled;
         } else proxy = new THREE.Mesh(node.geometry, pMat);

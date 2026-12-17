@@ -211,6 +211,19 @@ export function addAnimeOutline(mesh, kind = "actor") {
 // 同一套版型只合一次；颜色通过角色自己的调色板上传，不烘到共享几何。
 // 同图集、同绑定空间的图元保留原始 UV，第四分量继续区分面、发、布料与玉石。
 const batches = new Map();
+// Flow 的正视带尾在肩外，背视则垂在肩内。仅在玉冠的两个实体带尾间连续插值。
+// 忽略俯仰角：从正上方看时保留中间垂势，不因接近极点而翻转。
+function poseSilk(mesh) {
+  const i = mesh.morphTargetDictionary?.SilkSpread;
+  if (i === undefined) return;
+  const forward = new THREE.Vector3(), view = new THREE.Vector3();
+  mesh.onBeforeRender = (_, scene, camera) => {
+    forward.setFromMatrixColumn(mesh.matrixWorld, 2).normalize();
+    view.setFromMatrixColumn(camera.matrixWorld, 2).normalize();
+    mesh.morphTargetInfluences[i] = THREE.MathUtils.smoothstep(forward.dot(view), -.96, .96);
+  };
+}
+
 function joinBatch(entries, rig) {
   entries.sort((a,b) => a.mesh.geometry.id - b.mesh.geometry.id);
   const key = entries.map(e => e.mesh.geometry.id).join(",");
@@ -241,6 +254,7 @@ export function batchRigMeshes(entries, rig, apply) {
   rig.releaseBatches = [];
   for (const e of entries) {
     const {mesh,role} = e, m = mesh.material, g = mesh.geometry;
+    if (role === "crown") poseSilk(mesh);
     if (m.alphaMap || m.transparent || m.alphaTest || !m.depthWrite ||
         mesh.children.length || mesh.morphTargetInfluences || Object.keys(g.morphAttributes).length ||
         Object.values(g.attributes).some(a => a.isInterleavedBufferAttribute)) {

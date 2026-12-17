@@ -558,15 +558,7 @@ export function updateRig(A, st, dt) {
     A.weapon.quaternion.premultiply(_q);
   }
   if (rig.isHero && holding && !act && !st.fly && !st.dash) {
-    if (L.weapon === "ruyi") {
-      // 以拳心为原点在身体坐标里斜扛，消除走跑摆肩带来的棍尾扎地。
-      // 高阶棍身更长，棍首向肩后稍放平；低阶沿用朝前的握姿。
-      const stage = L.rodStage || 1;
-      const tilt = stage < 3 ? -.72 + .08 * sp : -2.45 - .026 * (stage - 1) - .08 * sp;
-      _q.copy(A.chest.quaternion).multiply(A.armR.quaternion).multiply(A.foreR.quaternion).invert();
-      A.weapon.rotation.set(tilt, stage < 3 ? .1 : .24, .1);
-      A.weapon.quaternion.premultiply(_q);
-    } else if (L.special === "xuelian" && !walking) {
+    if (L.special === "xuelian" && !walking) {
       // 让护手探出广袖，整条刀柄仍绕拳心转动。
       A.weapon.rotation.x += .27 * rig.wUp;
       A.weapon.rotation.y -= .34 * rig.wUp;
@@ -586,6 +578,19 @@ export function updateRig(A, st, dt) {
   rig.wLow = walking ? 0 : approach(rig.wLow, wLow, blendRate);
   rig.wSpine = approach(rig.wSpine, wSpine, blendRate); rig.wHead = approach(rig.wHead, wHead, blendRate);
   if (rig.wUp + rig.wLeft + rig.wLow + rig.wSpine + rig.wHead > 0.002) applyProcedural(rig, A);
+
+  // 金箍棒以混合后的实际手姿反解。换装可能继承上一把武器的拔出进度，
+  // 收拔中棍身也已经伸长；手臂尚未抬起时从水平扛棒渐入原握姿。
+  if (rig.isHero && L.weapon === "ruyi" && !stowNow && A.weapon.visible &&
+      !st.dead && !st.sit && !st.fly && !st.dash && !st.attack && !st.cast && !st.aim) {
+    const stage = L.rodStage || 1;
+    const tilt = stage < 3 ? -.72 + .08 * sp : -2.45 - .026 * (stage - 1) - .08 * sp;
+    const hand = rig._world?.get(rig.bones.HandR) || rig.C.HandR;
+    _q.copy(hand).multiply(rig.sockets.handR.quaternion).invert();
+    A.weapon.rotation.set(THREE.MathUtils.lerp(stage < 3 ? 0 : -Math.PI, tilt, rig.wUp),
+      stage < 3 ? .1 : .24, .1);
+    A.weapon.quaternion.premultiply(_q);
+  }
 
   // 4) 受击白闪同步（程序化身体共用 A.mat.emissive）
   const e = A.mat.emissive;
