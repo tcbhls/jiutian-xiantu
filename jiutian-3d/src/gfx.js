@@ -1,4 +1,4 @@
-// 渲染管线：低分辨率渲染 + 深度/法线描边 + 最近邻放大（像素 3D），以及建模用的小工具。
+// 高清档：原生分辨率 + 反壳描边 + 同通道边缘抗锯齿；像素档：深度/法线描边 + 最近邻放大。
 // 描边算法改编自 three.js 示例 RenderPixelatedPass（MIT，作者 Kody King）。
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
@@ -276,13 +276,13 @@ export class Gfx {
         tDiffuse: { value: null }, tDepth: { value: null }, tNormal: { value: null },
         res: { value: new THREE.Vector4() }, sub: { value: this.sub }, scl: { value: new THREE.Vector2(1, 1) },
         air: { value: new THREE.Vector4(0,0,0,0) },
-        normalEdge: { value: 0.045 }, depthEdge: { value: 0.72 },
+        hd: { value: false }, normalEdge: { value: 0.045 }, depthEdge: { value: 0.72 },
         tint: { value: new THREE.Vector3(1, 1, 1) }, fade: { value: 0 }, vig: { value: 0.14 }, ew: { value: 1 }
       },
       vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
       fragmentShader: `
         uniform sampler2D tDiffuse, tDepth, tNormal; uniform vec4 res; uniform vec2 sub, scl;
-        uniform vec4 air;
+        uniform vec4 air; uniform bool hd;
         uniform float normalEdge, depthEdge, fade, vig, ew; uniform vec3 tint; varying vec2 vUv;
         float getDepth(vec2 uv, int x, int y){ return texture2D(tDepth, uv + vec2(x, y) * res.zw * ew).r; }
         vec3 getNormal(vec2 uv, int x, int y){ return texture2D(tNormal, uv + vec2(x, y) * res.zw * ew).rgb * 2.0 - 1.0; }
@@ -311,24 +311,43 @@ export class Gfx {
           ind += neighborNormalEdgeIndicator(uv, 1, 0, depth, normal);
           return step(0.1, ind);
         }
+        // 在原合成通道内沿高反差边缘的切向取两点；低反差区、细线中心不做整屏模糊。
+        float lumaAt(vec2 uv) { return dot(texture2D(tDiffuse,uv).rgb, vec3(.299,.587,.114)); }
+        vec3 smoothInk(vec2 uv, vec3 center) {
+          vec2 stepUV = res.zw * .75;
+          float nw = lumaAt(uv + vec2(-stepUV.x, stepUV.y));
+          float ne = lumaAt(uv + stepUV);
+          float sw = lumaAt(uv - stepUV);
+          float se = lumaAt(uv + vec2(stepUV.x, -stepUV.y));
+          vec2 tangent = vec2(sw + se - nw - ne, ne + se - nw - sw);
+          float contrast = dot(tangent,tangent);
+          if (contrast < .012) return center;
+          vec2 offset = .70 * res.zw * tangent * inversesqrt(contrast);
+          vec3 sides = texture2D(tDiffuse,uv + offset).rgb + texture2D(tDiffuse,uv - offset).rgb;
+          return mix(center, sides*.5, .6 * smoothstep(.012,.24,contrast));
+        }
         void main(){
           vec2 uv = vUv * scl + (1.0 + sub) * res.zw;
-          uv = (floor(uv * res.xy) + 0.5) * res.zw;               // 对齐到低分辨率纹素中心
+          if (!hd) uv = (floor(uv * res.xy) + 0.5) * res.zw;
           vec4 texel = texture2D(tDiffuse, uv);
           float depth = getDepth(uv, 0, 0);
-          vec3 normal = getNormal(uv, 0, 0);
-          float dei = depthEdge > 0.0 ? depthEdgeIndicator(uv, depth) : 0.0;
-          float nei = normalEdge > 0.0 ? normalEdgeIndicator(uv, depth, normal) : 0.0;
-          // 元气骑士风描边：大幅弱化方块内部折棱亮边，外轮廓混入干净深墨紫黑描边
-          vec3 baseCol = texel.rgb * (1.0 + normalEdge * nei);
-          vec3 inkCol = vec3(0.085, 0.072, 0.115);
-          vec3 outlined = dei > 0.0 ? mix(baseCol, inkCol, clamp(depthEdge * dei, 0.0, 0.85)) : baseCol;
-          // 明亮暖阳高饱和微调：提升国风像素色彩通透感
-          float luma = dot(outlined, vec3(0.299, 0.587, 0.114));
-          outlined = mix(vec3(luma), outlined, 1.09);
+          vec3 outlined;
+          if (hd) {
+            outlined = smoothInk(uv,texel.rgb);
+          } else {
+            vec3 normal = getNormal(uv, 0, 0);
+            float dei = depthEdgeIndicator(uv, depth);
+            float nei = normalEdgeIndicator(uv, depth, normal);
+            vec3 baseCol = texel.rgb * (1.0 + normalEdge * nei);
+            vec3 inkCol = vec3(0.085, 0.072, 0.115);
+            outlined = mix(baseCol, inkCol, clamp(depthEdge * dei, 0.0, 0.85));
+            float luma = dot(outlined, vec3(0.299, 0.587, 0.114));
+            outlined = mix(vec3(luma), outlined, 1.09);
+          }
           float rawDist = max(0., depth * 199.9 + .1 - 61.5);
           float distanceToPlane = rawDist * air.w;
-          float mist = min(0.64, 1. - exp(-distanceToPlane * distanceToPlane));
+          // 反壳保持深度只读，远处背景不能把人物剪影洗成雾色。
+          float mist = min(0.64, 1. - exp(-distanceToPlane * distanceToPlane)) * (hd ? texel.a : 1.);
           vec3 col = mix(outlined, air.rgb, mist) * tint;
           vec2 q = vUv - 0.5; col *= 1.0 - vig * dot(q, q) * 1.45;   // 柔和暗角
           col = mix(col, vec3(0.0), fade);
@@ -370,20 +389,20 @@ export class Gfx {
     // 深度描边和角色模板共用同一张 D24S8 纹理，避免深度附件与模板附件不匹配。
     const depthTexture = new THREE.DepthTexture(rw, rh, THREE.UnsignedInt248Type);
     depthTexture.format = THREE.DepthStencilFormat;
-    this.rtColor = new THREE.WebGLRenderTarget(rw, rh, {
-      minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthTexture, stencilBuffer: true
-    });
     this.style = getGfxStyle();
     const hd = this.style === "hd";
+    const filter = hd ? THREE.LinearFilter : THREE.NearestFilter;
+    this.rtColor = new THREE.WebGLRenderTarget(rw, rh, {
+      minFilter: filter, magFilter: filter, depthTexture, stencilBuffer: true
+    });
     setAnimeHeight(h);
     this.rtNormal = hd ? null : new THREE.WebGLRenderTarget(rw, rh, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
     const u = this.fsMat.uniforms;
     u.tDiffuse.value = this.rtColor.texture; u.tDepth.value = this.rtColor.depthTexture; u.tNormal.value = this.rtNormal?.texture || null;
     u.res.value.set(rw, rh, 1 / rw, 1 / rh);
     u.scl.value.set(w / px / rw, h / px / rh);
-    // 高清档用几何墨线，只保留一像素的浅景深分界，不重复绘制全场法线与阴影。
-    u.normalEdge.value = hd ? 0 : .045;
-    u.depthEdge.value = hd ? .34 : .72;
+    // 高清档只画几何墨线，避免深度分界再次给颊侧、耳朵和袖口描出锯齿。
+    u.hd.value = hd;
     u.ew.value = 1;
     this.w = w; this.h = h; this.portrait = h > w;
     this._frustum();
@@ -423,6 +442,10 @@ export class Gfx {
     c.position.set(tx + dir.x * 60, ty + dir.y * 60, tz + dir.z * 60);
     c.lookAt(tx, ty, tz);
     c.updateMatrixWorld();
+    if (this.style === "hd") {
+      this.sub.set(0, 0);
+      return;
+    }
     const e = c.matrixWorld.elements, t = this.texel;
     const rx = e[0], ry = e[1], rz = e[2], ux = e[4], uy = e[5], uz = e[6];
     const pr = c.position.x * rx + c.position.y * ry + c.position.z * rz;

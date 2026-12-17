@@ -3,14 +3,26 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
 const faceDetail = /^(eye|iris|pupil|lash|brow|white|blush|lip|mouth|teeth|eyebrow|eyelash)/i;
+const fineDetail = /^(trim|jade|gold|crown|ribbon|jewel|gem|buckle|pin|bead|ornament|filigree)/i;
 const defaultRim = { c: { value: new THREE.Color(0xffefce) }, b: { value: 1 } };
+// 对应 v23_colors.py。右侧色卡宽 32、上下留白 9 像素；极细的飘带边缘只留了 4 像素。
+// 在这些区域限制采样足迹，避免缩小时混入隔壁色块。脸和大幅云纹仍使用完整 mip 链。
+const atlasSample = `
+  vec2 dxUV = dFdx(vMapUv), dyUV = dFdy(vMapUv);
+  float span2 = max(dot(dxUV,dxUV),dot(dyUV,dyUV));
+  float guard = vMapUv.y >= 616./1024. && vMapUv.x >= 528./1024. ? 4. :
+      (vMapUv.x >= .75 ? 8. : 1024.);
+  float limit = min(1., guard / 1024. * inversesqrt(max(span2,1.e-12)));
+  diffuseColor *= textureGrad(map, vMapUv, dxUV * limit, dyUV * limit);
+`;
 const lightModel = `
   vec3 n = normalize(normal);
   vec3 view = isOrthographic ? vec3(0.,0.,1.) : normalize(vViewPosition);
-  vec3 key = normalize(vec3(-.53,.72,.46));
+  // 相机左上方的柔光箱保证俯视也有面光；日光只使受光侧略有偏转。
+  vec3 key = normalize(vec3(-.48,.66,.70));
   vec3 sun = vec3(1.);
   #if NUM_DIR_LIGHTS > 0
-    key = normalize(directionalLights[0].direction + vec3(0.,.18,.24));
+    key = normalize(key + directionalLights[0].direction * .24);
     sun = mix(vec3(1.), clamp(directionalLights[0].color * .50, vec3(.28), vec3(1.1)), .33);
   #endif
   float nl = dot(n,key);
@@ -23,24 +35,41 @@ const lightModel = `
     // 发束高光跟随绑定姿态，不给整身原画、脸或未提供头骨的部件画横线。
     float y = vBindPos.y + .012*cos(39.*vBindPos.x) + .012*sin(26.*vBindPos.z);
     #ifdef USE_MAP
-      float band = 1. - smoothstep(0.,.048,abs(y-uHairBandY));
+      // 光带沿发壳弧线弯曲，不跨越肤色、眉眼或头冠。
+      vec2 radial = vBindPos.xz + vec2(0.,.035);
+      float azimuth = atan(radial.x, radial.y + .00001);
+      // 分束高光随头骨一起转：每瓣只点亮中段，发缝保留墨色。
+      float locks = cos(12.*azimuth + 2.2*(vBindPos.y-uHairBandY));
+      float band = 1. - smoothstep(.007,.031,abs(y-uHairBandY-.038 + .28*vBindPos.x*vBindPos.x - .009*locks));
+      band *= .20 + .80*smoothstep(-.85,.18,locks);
     #else
       float band = 1. - smoothstep(.009,.02,abs(y-uHairBandY));
     #endif
     sheen = band * smoothstep(-.12,.57,nl) * smoothstep(.08,.48,nv);
   }
   #ifdef USE_MAP
-  // Flow 贴图已手绘明暗。仅乘轻冷暖二阶色，不叠日光强度、AO 或加性白边；
-  // 线性空间逐通道限幅，保住深色墨线；受击白闪单独叠加，不参与限幅。
-  float light = smoothstep(-.32,.24,nl);
-  vec3 tone = mix(vec3(.89,.92,.975),vec3(1.035,1.015,.995),light);
+  // 无损图集直接提供固有色。仅衣甲分色阶；面部用宽、浅的暖色过渡，五官不吃阴影。
+  // 线性空间计算，受击白闪独立于材质色。这里不再叠加地图的 AO、阴影贴图或日照强度。
+  float aa = clamp(fwidth(nl), .012, .10);
+  float light = smoothstep(-.18-aa,.04+aa,nl);
+  vec3 tone = mix(vec3(.88,.915,.975),vec3(1.01,1.,.99),light);
+  tone += vec3(.023,.013,.008) * smoothstep(.45-aa,.58+aa,nl);
+  vec3 shine = vec3(0.);
   if (style == 3) tone = vec3(1.);
-  else if (style == 1) tone = mix(vec3(1.),tone,.36);
-  else {
-    tone += uRimColor * rim * (.015 + .025*facing) * uRimBoost;
-    tone += vec3(.025,.03,.045) * sheen;
+  else if (style == 1) {
+    tone = mix(vec3(.99,.927,.92),vec3(1.028,1.012,1.),smoothstep(-.7,.65,nl+.23*nv));
+  } else if (style == 2) {
+    shine = vec3(.055,.060,.075) * sheen + vec3(.011,.014,.021) * rim * facing;
+  } else {
+    tone += uRimColor * rim * (.012 + .019*facing) * uRimBoost;
+    if (style == 4) {
+      float glint = max(dot(n,normalize(key+view)),0.);
+      // 冠槽也可能包含深色顶髻与衬里；保留暗部，不让珠光落成头顶白斑。
+      float enamel = smoothstep(.13,.42,max(base.r,max(base.g,base.b)));
+      shine = vec3(.19,.17,.125) * enamel * smoothstep(.94,.993,glint);
+    }
   }
-  outgoingLight = base * clamp(tone,vec3(.88),vec3(1.06)) + totalEmissiveRadiance;
+  outgoingLight = base * clamp(tone,vec3(.88),vec3(1.06)) + shine + totalEmissiveRadiance;
   #else
   // 只在一像素的分界处抗闪，保持三阶色块；暗面用靛青补色。
   float aa = clamp(fwidth(nl)*.52,.008,.045);
@@ -64,12 +93,14 @@ const lightModel = `
 function styleFor(role) {
   if (faceDetail.test(role)) return 3;
   if (/^(face|skin)/i.test(role)) return 1;
+  if (/^(gold|jade|gem|jewel|crown|pin|bead)/i.test(role)) return 4;
   return /^hair/i.test(role) ? 2 : 0;
 }
 
 /** 原材质的贴图优先于换色；不同角色共享程序，不共享白闪、自发光和套装共鸣状态。 */
 export function animeMaterial(source, color, role, rim = defaultRim, palette = null, hairBandY = 0) {
   const map = source.map || null;
+  const atlas = !!map && source.userData?.flowAtlas === 23;
   const mat = new THREE.MeshToonMaterial({
     map, color: map ? 0xffffff : color, vertexColors: !!source.vertexColors,
     transparent: source.transparent, opacity: source.opacity, alphaTest: source.alphaTest,
@@ -79,6 +110,7 @@ export function animeMaterial(source, color, role, rim = defaultRim, palette = n
   Object.assign(mat.userData, { anime: true, rigOwned: true, role, hairBandY });
   mat.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, { uRimColor:rim.c, uRimBoost:rim.b, uStyle:{value:styleFor(role)}, uHairBandY:{value:hairBandY} });
+    if (atlas) sh.fragmentShader = sh.fragmentShader.replace("#include <map_fragment>", atlasSample);
     // 贴图颜色不再乘烘焙顶点色，但保留顶点透明度供镂空发梢使用。
     if (map) sh.fragmentShader = sh.fragmentShader.replace("#include <color_fragment>",
       "#ifdef USE_COLOR_ALPHA\n diffuseColor.a *= vColor.a;\n#endif");
@@ -95,7 +127,7 @@ export function animeMaterial(source, color, role, rim = defaultRim, palette = n
     sh.fragmentShader = declarations + "uniform vec3 uRimColor; uniform float uRimBoost, uHairBandY; uniform int uStyle;\n" +
       sh.fragmentShader.replace("#include <opaque_fragment>", tint + lightModel + "\n#include <opaque_fragment>");
   };
-  mat.customProgramCacheKey = () => palette ? "anime-dyes-v22" : "anime-v22";
+  mat.customProgramCacheKey = () => "anime-v23:" + (palette ? "dye" : "single") + (atlas ? ":atlas" : "");
   return mat;
 }
 
@@ -109,11 +141,13 @@ function inkMaterial(kind) {
   const mat = new THREE.ShaderMaterial({
     name: "anime-ink-" + kind, side:THREE.BackSide, depthWrite:false, depthTest:true,
     uniforms: {
-      uHeight:cssHeight, uWidth:{ value:prop ? .48 : kind === "weapon" ? .88 : 1.10 },
-      uInk:{ value:new THREE.Color(prop ? 0x433036 : 0x181216) }
+      uHeight:cssHeight, uWidth:{ value:prop ? .48 : kind === "fine" ? .66 : kind === "weapon" ? .62 : 1.12 },
+      uPush:{ value:prop ? .68 : kind === "actor" ? 2.8 : 1.7 },
+      uInk:{ value:new THREE.Color(prop ? 0x433036 : 0x1c1824) },
+      uCoverage:{ value:prop ? 1 : 0 }
     },
     vertexShader:`
-      uniform float uHeight, uWidth;
+      uniform float uHeight, uWidth, uPush;
       #include <common>
       #include <morphtarget_pars_vertex>
       #include <skinning_pars_vertex>
@@ -129,15 +163,20 @@ function inkMaterial(kind) {
         #include <project_vertex>
         // 避开 BackSide 在 defaultnormal_vertex 内的反号，取朝外且已蒙皮的法线。
         vec3 dir = normalMatrix * objectNormal;
+        dir *= inversesqrt(max(dot(dir,dir),1e-9));
         float meters = 2. * gl_Position.w / (uHeight * projectionMatrix[1][1]);
-        float width = min(.044, meters * uWidth * clamp(pow(.024/max(meters,.00001),.28),.96,2.2));
-        mvPosition.xyz += dir * (width * inversesqrt(max(dot(dir,dir),1e-9)));
+        float width = min(.026, meters * uWidth * clamp(pow(.024/max(meters,.00001),.48),.96,2.8));
+        // 只沿屏幕平面外扩，向远处略退笔，避免刘海、眼角与青玉小件之间积墨。
+        mvPosition.xy += dir.xy * width;
+        mvPosition.z -= min(.032, width * uPush);
         gl_Position = projectionMatrix * mvPosition;
       }`,
     fragmentShader:`
       uniform vec3 uInk;
+      uniform float uCoverage;
       void main() {
-        gl_FragColor = vec4(uInk,1.);
+        // 不写深度/模板。离屏颜色附件的 alpha 标记反壳，避免后处理误用后方天空的深度。
+        gl_FragColor = vec4(uInk,uCoverage);
         #include <colorspace_fragment>
       }`
   });
@@ -153,7 +192,7 @@ export function addAnimeOutline(mesh, kind = "actor") {
       mesh.userData.isAnimeOutline || mesh.userData.isSilhouette || !mesh.layers.isEnabled(0) ||
       !m || Array.isArray(m) || m.transparent || !m.depthWrite || m.opacity < 1 || m.alphaTest > 0 ||
       faceDetail.test(m.name) || mesh.children.some(c=>c.userData.isAnimeOutline)) return;
-  const ink = inkMaterial(kind);
+  const ink = inkMaterial(kind === "actor" && fineDetail.test(m.name) ? "fine" : kind);
   const hull = mesh.isSkinnedMesh ? new THREE.SkinnedMesh(mesh.geometry,ink) : new THREE.Mesh(mesh.geometry,ink);
   if (mesh.isSkinnedMesh) {
     hull.bindMode = mesh.bindMode;
@@ -170,7 +209,7 @@ export function addAnimeOutline(mesh, kind = "actor") {
 }
 
 // 同一套版型只合一次；颜色通过角色自己的调色板上传，不烘到共享几何。
-// 只合并同一绑定空间内、属性一致的纯色图元，贴图/透明/表情部件走独立路径。
+// 同图集、同绑定空间的图元保留原始 UV，第四分量继续区分面、发、布料与玉石。
 const batches = new Map();
 function joinBatch(entries, rig) {
   entries.sort((a,b) => a.mesh.geometry.id - b.mesh.geometry.id);
@@ -202,7 +241,7 @@ export function batchRigMeshes(entries, rig, apply) {
   rig.releaseBatches = [];
   for (const e of entries) {
     const {mesh,role} = e, m = mesh.material, g = mesh.geometry;
-    if (m.map || m.alphaMap || m.transparent || m.alphaTest || !m.depthWrite ||
+    if (m.alphaMap || m.transparent || m.alphaTest || !m.depthWrite ||
         mesh.children.length || mesh.morphTargetInfluences || Object.keys(g.morphAttributes).length ||
         Object.values(g.attributes).some(a => a.isInterleavedBufferAttribute)) {
       apply(e, role); continue;
@@ -212,10 +251,13 @@ export function batchRigMeshes(entries, rig, apply) {
     const body = styleFor(role) || /^(robe|pants|pants_hi|boots|armor|cape|robe2)$/.test(role);
     let group = "trim";
     if (detail) group = "eye";
+    else if (m.map) group = fineDetail.test(role) ? "trim" : "robe";
     else if (body) group = rig.isHero ? role : "body";
     else if (rig.isHero && role === "sash") group = role;
     const attrs = Object.entries(g.attributes).map(([k,a]) => [k,a.itemSize,a.normalized,a.array.constructor.name].join(":"));
-    const key = [group, m.side, m.vertexColors, !!g.index, ...attrs, ...mesh.bindMatrix.elements, ...mesh.matrixWorld.elements].join(",");
+    // 拼装件只在同一槽内合并，不把头冠并入底发，也不让某一件衣裳带走靴子。
+    const slot = rig.sel.whole ? "" : (mesh.parent.name.startsWith("P_") ? mesh.parent.name : mesh.name);
+    const key = [group, m.map?.uuid, m.map ? slot : "", m.side, m.vertexColors, !!g.index, ...attrs, ...mesh.bindMatrix.elements, ...mesh.matrixWorld.elements].join(",");
     if (!groups.has(key)) groups.set(key, { group, list:[] });
     groups.get(key).list.push(e);
   }
@@ -225,12 +267,13 @@ export function batchRigMeshes(entries, rig, apply) {
       if (part.length === 1 || !joinBatch(part,rig)) {
         for (const e of part) apply(e, group === "eye" ? group : e.role);
       } else {
-        // 第四分量存明暗模型：NPC 的发、脸、衣同批提交，主角仍保留独立换装材质。
+        // 同图集不同角色的染色分量恒为白；明暗模型不从肤色或亮度反推。
         const style = e => group === "eye" ? 3 : styleFor(e.role);
-        const uniform = part.every(e => e.color === part[0].color && style(e) === styleFor(group));
+        const mapped = !!part[0].mesh.material.map;
+        const uniform = part.every(e => (mapped || e.color === part[0].color) && style(e) === styleFor(group));
         const palette = uniform ? null : new Float32Array(32*4);
         if (palette) part.forEach((e,n) => {
-          new THREE.Color(e.color).toArray(palette,4*n);
+          new THREE.Color(mapped ? 0xffffff : e.color).toArray(palette,4*n);
           palette[4*n+3] = style(e);
         });
         apply(part[0], group, palette);

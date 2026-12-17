@@ -221,14 +221,15 @@ def build_duanyue_saber():
     GOLD_DARK = 0xC89632
 
     # 双手重柄与魔龙尾环 (-0.22 .. +0.16)
-    sc.add_cone((0, 0, -0.02), 0.032, 0.036, 0.34, 8, OBS_DARK, (math.pi / 2, 0, 0))
+    # bmesh 圆锥的原生轴已经是 Z，不能像 Three 的 CylinderGeometry 那样再转 X。
+    sc.add_cone((0, 0, -0.02), 0.032, 0.036, 0.36, 12, OBS_DARK)
     for k in range(4):
         sc.add_torus((0, 0, -0.14 + k * 0.075), 0.036, 0.008, 10, 5, LAVA_RED)
     sc.add_torus((0, 0, -0.22), 0.052, 0.014, 12, 6, GOLD_DARK, (0, math.pi / 2, 0))
     sc.add_cone((0, -0.07, -0.24), 0.018, 0.004, 0.14, 5, LAVA_RED, (0.35, 0, 0))
 
     # 狰狞黑龙吞口护手 (z = 0.16 .. 0.28)
-    sc.add_box((0, 0.01, 0.19), (0.14, 0.22, 0.08), OBS_DARK)
+    sc.add_box((0, 0.01, 0.20), (0.14, 0.22, 0.10), OBS_DARK)
     sc.add_cone((0, 0.14, 0.23), 0.045, 0.008, 0.16, 5, SCALE_PURP, (-0.55, 0, 0))
     sc.add_cone((0, -0.13, 0.22), 0.042, 0.008, 0.15, 5, GOLD_DARK, (0.52, 0, 0))
     for sx in (-1, 1):
@@ -274,12 +275,12 @@ def build_qingming_sword():
     ABYSS_METAL = 0x1C242B
 
     # 剑柄与幽魂灯坠 (-0.13 .. +0.15)
-    sc.add_cone((0, 0, 0.04), 0.023, 0.025, 0.20, 8, ABYSS_METAL, (math.pi / 2, 0, 0))
+    sc.add_cone((0, 0, 0.04), 0.023, 0.025, 0.22, 12, ABYSS_METAL)
     sc.add_icosphere((0, 0, -0.09), 0.034, 1, GOLD_PALE, (1.0, 0.85, 1.2))
     sc.add_icosphere((0, 0, -0.135), 0.022, 1, SOUL_FLAME)
 
     # 蝠翼冥蛇双曲护手 (z = 0.15 .. 0.24)
-    sc.add_box((0, 0, 0.165), (0.08, 0.07, 0.05), GOLD_PALE)
+    sc.add_box((0, 0, 0.165), (0.08, 0.07, 0.06), GOLD_PALE)
     for sy in (-1, 1):
         sc.add_tube([
             (0, sy * 0.025, 0.16, 0.024),
@@ -323,7 +324,7 @@ def build_bihai_sword():
     PEARL_WHITE = 0xFFFFFF
 
     # 鲛绡浅蓝剑柄与沧海明珠剑首 (-0.11 .. +0.15)
-    sc.add_cone((0, 0, 0.045), 0.022, 0.024, 0.19, 8, SEA_DEEP, (math.pi / 2, 0, 0))
+    sc.add_cone((0, 0, 0.04), 0.022, 0.024, 0.23, 12, SEA_DEEP)
     sc.add_torus((0, 0, -0.075), 0.030, 0.009, 12, 5, SILVER_MOON, (0, math.pi / 2, 0))
     sc.add_icosphere((0, 0, -0.082), 0.022, 1, PEARL_WHITE)
 
@@ -380,8 +381,8 @@ def build_wuya_box_body():
         sc.add_box((sx * 0.195, -0.02, 0), (0.042, 0.98, 0.205), GOLD_TRIM)
 
     # 匣背中央天罡罗盘机关轮与沧桑剑痕 (朝 -Z 外侧)
-    sc.add_cone((0, 0.0, -0.112), 0.135, 0.145, 0.032, 8, GOLD_TRIM, (math.pi / 2, 0, math.pi / 8))
-    sc.add_cone((0, 0.0, -0.125), 0.088, 0.095, 0.025, 8, ARRAY_CYAN, (math.pi / 2, 0, 0))
+    sc.add_cone((0, 0.0, -0.112), 0.135, 0.145, 0.032, 8, GOLD_TRIM, (0, 0, math.pi / 8))
+    sc.add_cone((0, 0.0, -0.125), 0.088, 0.095, 0.025, 8, ARRAY_CYAN)
     # 交错生死剑痕浮雕
     scars = [
         (-0.08, 0.33, 0.24, 0.62), (0.09, 0.30, 0.20, -0.48),
@@ -429,13 +430,13 @@ def build_longhun_staff():
     PEARL_AURA = 0x5CE0FF
 
     # 八棱沧溟青铜灵木长杖身：握点 (0,0,0) 置于杖身黄金分割中上段（约 61% 处），下端尾箍 -0.87，上端龙珠 +0.75..+0.93
-    sc.add_cone((0, 0, -0.14), 0.027, 0.024, 1.38, 8, ABYSS_TEAL, (math.pi / 2, 0, 0))
+    sc.add_cone((0, 0, -0.14), 0.027, 0.024, 1.38, 12, ABYSS_TEAL)
     for zp in (-0.66, -0.12, 0.14, 0.50):
         sc.add_torus((0, 0, zp), 0.031, 0.008, 10, 5, GOLD_DRAGON)
-    sc.add_cone((0, 0, -0.87), 0.034, 0.006, 0.11, 6, GOLD_DRAGON, (-math.pi / 2, 0, 0))
+    sc.add_cone((0, 0, -0.87), 0.006, 0.034, 0.11, 8, GOLD_DRAGON)
 
     # 杖首莲座与双色深海珊瑚盘龙枝 (z = 0.54 .. 0.93)
-    sc.add_cone((0, 0, 0.56), 0.034, 0.068, 0.08, 8, GOLD_DRAGON, (math.pi / 2, 0, 0))
+    sc.add_cone((0, 0, 0.56), 0.034, 0.068, 0.08, 12, GOLD_DRAGON)
     # 赤珊瑚左盘枝 + 侧分叉
     sc.add_tube([
         (-0.02, 0.01, 0.58, 0.030),
@@ -487,15 +488,15 @@ def build_zhenhai_gauntlet():
     sc.add_box((0, -0.068, 0.006), (0.168, 0.030, 0.184), GOLD_HEAVY)
     sc.add_box((0, -0.192, 0.006), (0.164, 0.028, 0.180), GOLD_HEAVY)
     # 龟甲六棱背板与后肘破浪鳍翼
-    sc.add_cone((0, -0.13, 0.095), 0.068, 0.052, 0.032, 6, XUANWU_SHELL, (math.pi / 2, 0, 0))
+    sc.add_cone((0, -0.13, 0.095), 0.068, 0.052, 0.032, 6, XUANWU_SHELL)
     sc.add_cone((0, -0.075, -0.105), 0.045, 0.008, 0.11, 4, WATER_CYAN, (-0.75, 0, 0))
 
     # 拳峰玄武龙龟兽首重拳面 (y = -0.245, 朝 +Z 迎敌)
     sc.add_box((0, -0.242, 0.022), (0.144, 0.118, 0.156), XUANWU_SHELL)
-    sc.add_cone((0, -0.245, 0.112), 0.066, 0.038, 0.065, 6, GOLD_HEAVY, (math.pi / 2, 0, math.pi / 6))
+    sc.add_cone((0, -0.245, 0.112), 0.066, 0.038, 0.065, 6, GOLD_HEAVY, (0, 0, math.pi / 6))
     for sx in (-1, 1):
         sc.add_icosphere((sx * 0.042, -0.222, 0.098), 0.018, 1, WATER_CYAN)
-        sc.add_cone((sx * 0.036, -0.275, 0.118), 0.014, 0.003, 0.045, 4, FANG_WHITE, (math.pi / 2 + 0.25, 0, 0))
+        sc.add_cone((sx * 0.036, -0.275, 0.134), 0.014, 0.003, 0.045, 4, FANG_WHITE, (0.55, 0, 0))
     return sc.finalize_object()
 
 
@@ -758,13 +759,13 @@ def build_coral_trident():
     CORAL_CRIMSON = 0xD83E48
     BLADE_CYAN = 0x7AF8FF
 
-    sc.add_cone((0, 0, 0.22), 0.028, 0.026, 1.56, 8, SHAFT_ABYSS, (math.pi / 2, 0, 0))
-    sc.add_cone((0, 0, -0.60), 0.036, 0.006, 0.14, 6, GOLD_SEA, (-math.pi / 2, 0, 0))
+    sc.add_cone((0, 0, 0.22), 0.028, 0.026, 1.56, 12, SHAFT_ABYSS)
+    sc.add_cone((0, 0, -0.60), 0.006, 0.036, 0.14, 8, GOLD_SEA)
     sc.add_torus((0, 0, 0.98), 0.055, 0.016, 10, 5, GOLD_SEA)
     sc.add_icosphere((0, 0, 1.04), 0.055, 1, CORAL_CRIMSON)
 
     # 中央破海主戟锋 + 左右珊瑚倒刺分叉戟翼
-    sc.add_cone((0, 0, 1.26), 0.042, 0.005, 0.42, 4, BLADE_CYAN, (math.pi / 2, 0, math.pi / 4))
+    sc.add_cone((0, 0, 1.26), 0.042, 0.005, 0.42, 4, BLADE_CYAN, (0, 0, math.pi / 4))
     for sy in (-1, 1):
         sc.add_tube([
             (0, sy * 0.03, 1.02, 0.028),

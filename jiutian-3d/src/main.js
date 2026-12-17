@@ -243,17 +243,35 @@ function checkQuests() {
   for (const id in QUESTS) { const st = S.q[id]; if (st == null || st === "done") continue; const s = QUESTS[id].steps[st]; if (s.done && s.done(S) && st < QUESTS[id].steps.length - 1) { S.q[id] = st + 1; sfx.quest(); ui.toast("任务更新 · " + QUESTS[id].n); } }
   ui.setQuest(questHtml()); markNpcs();
 }
-/* 主线指引：脚下一枚金色箭头指向当前主线目标（同一张图、距离较远时显示） */
-const guide = new THREE.Group(), guideCone = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.46, 3), glowMat(0xffe08a, 0.85));
-guideCone.rotation.x = Math.PI / 2; guideCone.layers.set(LAYER_FX); guide.add(guideCone); guide.visible = false; gfx.scene.add(guide);
+/* 主线指引：贴地的弧光与朝 +Z 的小箭头，整组绕脚心转向。 */
+const guide = new THREE.Group();
+const pointer = new THREE.Shape();
+pointer.moveTo(-.135, -.63);
+pointer.lineTo(0, -.85);
+pointer.lineTo(.135, -.63);
+pointer.lineTo(0, -.68);
+pointer.closePath();
+const guideTip = new THREE.Mesh(new THREE.ShapeGeometry(pointer), glowMat(0xffdb77, .68));
+const guideArc = new THREE.Mesh(new THREE.RingGeometry(.605, .627, 32, 1, -2.62, 2.1), glowMat(0xffce66, .42));
+for (const mark of [guideTip, guideArc]) {
+  mark.rotation.x = -Math.PI / 2;
+  mark.layers.set(LAYER_FX);
+  guide.add(mark);
+}
+guide.visible = false;
+gfx.scene.add(guide);
 function updateGuide(T) {
   const t = mode === "play" && !ui.dlgOpen && !P.dead ? mainTarget(S,mapId) : null;
   if (t && t.map !== mapId) { const p = (W.portals || []).find((o) => o.to === t.map); if (p) { t.at = [p.x, p.z]; t.map = mapId; } }      // 目标在别的图：先指向通往那张图的路口
   const ok = t && t.map === mapId && Math.hypot(t.at[0] - P.x, t.at[1] - P.z) > 4.5;
   guide.visible = !!ok; if (!ok) return;
-  const a = Math.atan2(t.at[0] - P.x, t.at[1] - P.z), r = 1.15 + Math.sin(T * 4) * 0.08;
-  guide.position.set(P.x + Math.sin(a) * r, P.y + 0.12, P.z + Math.cos(a) * r); guide.rotation.y = a;
-  guideCone.material.opacity = 0.55 + Math.sin(T * 4) * 0.25;
+  guide.position.set(P.x, groundH(P.x, P.z) + .035, P.z);
+  guide.rotation.y = Math.atan2(t.at[0] - P.x, t.at[1] - P.z);
+  // 远侧地面在俯视镜头中会投影到脸上。弧线始终绕足，箭头按方位逐渐外移越过头顶。
+  const behind = Math.max(0, -Math.cos(guide.rotation.y - CAM_YAW));
+  guideTip.position.z = 1.65 * behind ** 3;
+  guideArc.material.opacity = .36 - .18 * behind;
+  guideTip.material.opacity = .62 + .14 * Math.sin(T * 4);
 }
 
 /* ---------- 剧情接口（对话脚本里的 A.xxx） ---------- */
